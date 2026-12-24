@@ -144,3 +144,40 @@ test('kvartsbetyg från Goodreads läses in och sparas exakt', () => {
   assert.equal(s.update(['goodreads:1'], { set: { rating: 0.25 } })[0].rating, 0.25);
   assert.throws(() => s.update(['goodreads:1'], { set: { rating: 3.8 } }));
 });
+
+test('Letterboxd: egna val följer med när en film förs in i dagboken', () => {
+  const row = (key, o) => ({ key, type: 'film', title: 'Heat', released: 1995, date: '2024-05-01', rating: 3, ...o });
+  const old = row('film|Heat|1995', { date: '2020-01-01', unsure: true });
+  const start = (...changes) => {
+    const s = new Store(fs.mkdtempSync(path.join(os.tmpdir(), 'anno-')));
+    s.import('letterboxd', [old], { full: true });
+    for (const c of changes) s.update(['letterboxd:film|Heat|1995'], c);
+    return s;
+  };
+  const a = row('dagbok|a'), b = row('dagbok|b', { date: '2024-06-01' }), again = row('dagbok|c', { detail: 'Omtitt' });
+
+  let s = start({ set: { rating: 4.5 } }, { action: 'hide' });
+  assert.equal(s.import('letterboxd', [b, a], { full: true, dry: true }).added, 1);
+  assert.deepEqual(Object.keys(s.items), ['letterboxd:film|Heat|1995'], 'torrkörning ändrar inget');
+  s.import('letterboxd', [b, a], { full: true });
+  assert.equal(s.all().length, 2);
+  let first = s.view('letterboxd:dagbok|a');
+  assert.deepEqual([first.rating, first.hidden, first.date, first.unsure], [4.5, true, '2024-05-01', false]);
+  assert.equal(s.view('letterboxd:dagbok|b').rating, 3);
+
+  s = start({ set: { date: '2019' } });
+  s.import('letterboxd', [a], { full: true });
+  assert.deepEqual(s.all().map(i => i.date), ['2019'], 'eget datum gäller');
+
+  s = start({ action: 'delete' });
+  s.import('letterboxd', [a], { full: true });
+  assert.deepEqual(s.all().map(i => i.deleted), [true]);
+
+  s = start({ set: { rating: 4.5 } });
+  s.import('letterboxd', [again], { full: true });
+  assert.deepEqual(s.all().map(i => i.rating).sort(), [3, 4.5], 'omtitt behåller båda');
+
+  s = start({ set: { rating: 4.5 } });
+  s.import('letterboxd', [{ ...a, released: 1986 }], { full: true });
+  assert.equal(s.all().length, 2, 'annan film med samma namn');
+});

@@ -25,7 +25,7 @@ Bilder till film och serier kommer från TMDB (`TMDB_TOKEN` i `.env`) och hämta
 
 Exportfilerna läses i webbläsaren och kan läsas in hur många gånger som helst. Egna ändringar och borttagningar ligger kvar.
 
-- **Letterboxd**: zip-filen. Dagboksposter får datumet då filmen sågs. Övriga filmer får datumet då de markerades eller betygsattes och visas som "Osäkert datum".
+- **Letterboxd**: zip-filen. Dagboksposter får datumet då filmen sågs. Övriga filmer får datumet då de markerades eller betygsattes och visas som "Osäkert datum". Förs filmen in i dagboken senare följer dina egna ändringar med till dagboksposten.
 - **Goodreads**: csv-filen, bara hyllan "read". Saknas läsdatum används datumet då boken lades till, också som "Osäkert datum".
 - **Trakt**: zip- eller json-filer. En rad per serie och år. En säsong räknas till året då den sågs klart. Filmer hoppas över.
 
