@@ -2,38 +2,42 @@
 @font-face { font-family: Familjen; src: url(/fonts/familjen-latin-ext.woff2) format("woff2"); font-weight: 400 700; font-display: swap;
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+2C60-2C7F, U+A720-A7FF; }
 
+/* Färgerna kommer från en rosa handkontroll: skal, avtryckare, styrkors, knappar och vit baksida. */
 :root {
   color-scheme: light dark;
-  --ground: #F1E9F4; --raised: #FCF9FD; --ink: #2A1136; --soft: #6B5377; --line: #D6C6DD;
-  --film: #C22B1A; --series: #2447D8; --book: #0A6B49; --danger: #B0203A;
-  --gutter: clamp(1rem, 4vw, 4rem);
+  --shell: #F6AFC7; --shell-ink: #17191D; --trigger: #35B8D0; --on-trigger: #17191D;
+  --ground: #FFFFFF; --raised: #FFFFFF; --ink: #17191D; --soft: #5D626B; --line: #E3E5E9;
+  --film: #C6257B; --series: #007A91; --book: #17191D; --star: #DB3F93; --danger: #B3202C;
+  --side: clamp(0px, 3vw, 3rem); --pad: clamp(1rem, 3vw, 2.5rem); --gutter: calc(var(--side) + var(--pad));
 }
 @media (prefers-color-scheme: dark) {
-  :root { --ground: #21102B; --raised: #301A3D; --ink: #F5ECF8; --soft: #B9A3C4; --line: #4A3157;
-    --film: #FF8A73; --series: #9FB1FF; --book: #63D3A2; --danger: #FF8FA3; }
+  :root { --shell: #17191D; --shell-ink: #F6AFC7;
+    --ground: #23262C; --raised: #2E323A; --ink: #FFFFFF; --soft: #B4BAC4; --line: #434852;
+    --film: #FF8FC0; --series: #4FD0E6; --book: #FFFFFF; --star: #FF7DB6; --danger: #FF9A9A; }
 }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { -webkit-text-size-adjust: 100%; scrollbar-gutter: stable; }
-body { margin: 0; background: var(--ground); color: var(--ink); font: 400 1.0625rem/1.45 Familjen, system-ui, sans-serif; padding-bottom: 6rem; }
+html { background: var(--shell); -webkit-text-size-adjust: 100%; scrollbar-gutter: stable; }
+body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; color: var(--ink); font: 400 1.0625rem/1.45 Familjen, system-ui, sans-serif; }
+.panel { --gutter: var(--pad); flex: 1; margin: clamp(1rem, 2vw, 1.5rem) var(--side) 0; padding-bottom: 6rem; background: var(--ground); border-radius: clamp(1.5rem, 3vw, 2.5rem) clamp(1.5rem, 3vw, 2.5rem) 0 0; overflow: clip; }
 button, input, select { font: inherit; color: inherit; }
 button, select, label:has(input[type=checkbox]) { cursor: pointer; }
-:focus-visible { outline: 3px solid var(--series); outline-offset: 2px; border-radius: 4px; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
 .spacer { flex: 1; }
 
 /* Årtalet */
 .top { padding: clamp(1.25rem, 4vw, 3rem) var(--gutter) 0; }
-h1 { margin: 0 0 0 -.04em; font-size: clamp(4rem, 19vw, 15rem); line-height: .82; font-weight: 700; letter-spacing: -.055em; font-variant-numeric: lining-nums; }
+h1 { color: var(--shell-ink); margin: 0 0 0 -.04em; font-size: clamp(4rem, 19vw, 15rem); line-height: .82; font-weight: 700; letter-spacing: -.055em; font-variant-numeric: lining-nums; }
 .years { display: flex; gap: .25rem; overflow-x: auto; margin: clamp(1rem, 2.5vw, 2rem) calc(-1 * var(--gutter)) 0; padding: .25rem var(--gutter); scrollbar-width: none; }
 .years::-webkit-scrollbar { display: none; }
 .years button { flex: none; min-height: 2.75rem; padding: 0 .8rem; border: 0; border-radius: 99px; background: none; font-size: 1.125rem; font-variant-numeric: tabular-nums; }
-.years button:hover { background: var(--line); }
-.years button[aria-current] { background: var(--ink); color: var(--ground); font-weight: 600; }
+.years button:hover { background: color-mix(in srgb, var(--ground) 45%, transparent); }
+.years button[aria-current] { background: var(--trigger); color: var(--on-trigger); font-weight: 600; }
 
 /* Filter och sortering */
-.controls { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 2rem; padding: .6rem var(--gutter); background: var(--ground); border-bottom: 1px solid var(--line); margin-top: .75rem; }
+.controls { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 2rem; padding: .6rem var(--gutter); background: var(--ground); border-bottom: 1px solid var(--line); }
 .types, .sorts, .tools { display: flex; align-items: center; }
 .types { gap: clamp(.9rem, 2.5vw, 1.75rem); }
 .types button, .sorts button { min-height: 2.75rem; border: 0; background: none; padding: 0; white-space: nowrap; color: var(--soft); }
@@ -68,7 +72,7 @@ main { padding: .75rem var(--gutter) 0; }
 
 .stars { display: inline-block; position: relative; width: 6.25rem; height: 1.25rem; vertical-align: middle; }
 .stars svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.stars .off { fill: var(--line); } .stars .on { fill: var(--ink); }
+.stars .off { fill: var(--line); } .stars .on { fill: var(--star); }
 .none { color: var(--soft); }
 
 /* Redigering */
@@ -81,12 +85,12 @@ main { padding: .75rem var(--gutter) 0; }
 .btn:disabled { opacity: .5; cursor: default; }
 .field-inline { display: inline-flex; align-items: center; gap: .5rem; }
 select, input:not([type=checkbox], [type=search], [type=file]) { min-height: 2.75rem; padding: 0 .75rem; border: 1px solid var(--soft); border-radius: 8px; background: var(--raised); }
-input[type=checkbox] { width: 1.3rem; height: 1.3rem; accent-color: var(--ink); flex: none; margin: 0; }
+input[type=checkbox] { width: 1.3rem; height: 1.3rem; accent-color: var(--trigger); flex: none; margin: 0; }
 .all-row { display: inline-flex; align-items: center; gap: .75rem; min-height: 2.75rem; color: var(--soft); }
 .admin .row { grid-template-columns: 1.6rem minmax(0, 1fr) 5.5rem 6.5rem auto; gap: 0 1rem; align-items: center; border-top: 1px solid var(--line); padding: .5rem 0; }
 .admin .row .title { font-size: 1.25rem; line-height: 1.2; letter-spacing: -.01em; }
 .admin .row select { width: 100%; }
-.row .flag { color: var(--danger); }
+.row .flag { color: var(--ink); font-weight: 600; }
 .row.gone .title { text-decoration: line-through; opacity: .65; }
 
 .bulk { position: fixed; z-index: 10; inset: auto 0 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem; padding: .75rem var(--gutter) calc(.75rem + env(safe-area-inset-bottom)); background: var(--raised); border-top: 2px solid var(--ink); }
@@ -96,7 +100,7 @@ input[type=checkbox] { width: 1.3rem; height: 1.3rem; accent-color: var(--ink); 
 body:has(.bulk:not([hidden])) .toast { bottom: 9.5rem; }
 
 dialog { width: min(36rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow: auto; padding: clamp(1.1rem, 4vw, 2rem); border: 0; border-radius: 18px; background: var(--ground); color: var(--ink); }
-dialog::backdrop { background: rgb(33 16 43 / .6); }
+dialog::backdrop { background: rgb(23 25 29 / .6); }
 dialog h2 { margin: 0 0 1.1rem; font-size: 1.75rem; line-height: 1.1; letter-spacing: -.03em; }
 dialog form > label, dialog .pair label { display: grid; gap: .3rem; margin-bottom: .9rem; font-weight: 600; align-content: end; }
 dialog label input, dialog label select { width: 100%; font-weight: 400; }
@@ -107,7 +111,7 @@ dialog label small { font-weight: 400; color: var(--soft); font-size: .9rem; }
 .howto { margin: 0 0 1.25rem; } .howto dt { font-weight: 700; } .howto dd { margin: 0 0 .6rem; color: var(--soft); }
 .drop { position: relative; display: grid; place-items: center; min-height: 7rem; padding: 1rem; border: 2px dashed var(--soft); border-radius: 12px; text-align: center; font-weight: 600; }
 .drop input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
-.drop:has(:focus-visible), .drop.over { border-color: var(--series); background: var(--raised); }
+.drop:has(:focus-visible), .drop.over { border-color: var(--trigger); background: var(--raised); }
 #preview section { margin-top: 1.1rem; } #preview h3 { margin: 0; } #preview p { margin: .1rem 0 .4rem; }
 #preview label { display: flex; align-items: center; gap: .6rem; } #preview label input { width: 1.3rem; }
 .empty { padding: 3rem 0; font-size: 1.35rem; max-width: 34ch; } .empty p { margin: 0 0 1rem; }

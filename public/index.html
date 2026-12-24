@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Anno</title>
 <meta name="description" content="Filmer, serier och böcker, år för år.">
-<meta name="theme-color" content="#F1E9F4" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#21102B" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F6AFC7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17191D" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/familjen-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
@@ -35,6 +35,7 @@
   <button type="button" id="logout" class="btn quiet">Logga ut</button>
 </section>
 
+<div class="panel">
 <div class="controls">
   <div id="types" class="types" role="group" aria-label="Typ"></div>
   <div class="tools">
@@ -49,6 +50,7 @@
   <ol id="list" class="list"></ol>
   <div id="empty" class="empty" hidden></div>
 </main>
+</div>
 
 <div id="bulk" class="bulk" role="region" aria-label="Markerade poster" hidden>
   <strong id="bulk-count"></strong>
