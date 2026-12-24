@@ -1,6 +1,6 @@
-# Anno
+# Kulturbokslutet
 
-Filmer, serier och böcker, år för år. Publik lista på `/`, redigering med lösenord på `/redigera`.
+Fin- och fulkultur, år för år: filmer, serier och böcker med betyg. Publik lista på `/`, redigering med lösenord på `/redigera`.
 
 ## Köra lokalt
 

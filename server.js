@@ -114,7 +114,7 @@ export function createApp({ dataDir, password }) {
       }
       if (route === 'GET /api/backup')
         return send(req, res, 200, JSON.stringify({ version: 1, items: store.items }, null, 1), {
-          ...noStore, 'Content-Disposition': `attachment; filename="anno-${new Date().toISOString().slice(0, 10)}.json"`,
+          ...noStore, 'Content-Disposition': `attachment; filename="kulturbokslutet-${new Date().toISOString().slice(0, 10)}.json"`,
         });
       return send(req, res, 404, { error: 'Finns inte' });
     }
@@ -143,5 +143,5 @@ if (import.meta.main ?? process.argv[1] === import.meta.filename) {
     dataDir: process.env.DATA_DIR || path.join(import.meta.dirname, 'data'),
     password: process.env.ADMIN_PASSWORD,
   });
-  app.listen(port, process.env.HOST || '127.0.0.1', () => console.log(`Anno körs på http://localhost:${port}`));
+  app.listen(port, process.env.HOST || '127.0.0.1', () => console.log(`Kulturbokslutet körs på http://localhost:${port}`));
 }

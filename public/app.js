@@ -136,8 +136,8 @@ function render(fresh = false) {
   if (state.year !== 'alla' && !years.includes(state.year)) state.year = dated[0] ?? 'alla';
 
   const heading = state.year === 'alla' ? 'Alla år' : state.year === 'utan' ? 'Utan år' : state.year;
-  $('#heading').textContent = state.items.length ? heading : 'Anno';
-  document.title = state.items.length ? `${heading}, Anno` : 'Anno';
+  $('#heading').textContent = state.items.length ? heading : String(new Date().getFullYear());
+  document.title = state.items.length ? `${heading}, Kulturbokslutet` : 'Kulturbokslutet';
   const nav = $('#years'), scroll = nav.scrollLeft;
   const options = [...dated.map(y => [y, y]), ...(years.includes('utan') ? [['utan', 'Utan år']] : []), ['alla', 'Alla år']];
   nav.replaceChildren(...(state.items.length ? options : []).map(([v, t]) =>
