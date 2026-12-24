@@ -15,6 +15,10 @@ Kräver Node 22 eller senare. Inga paket behöver installeras.
 Allt ligger i `data/anno.json`. En kopia sparas i `data/backup` före varje import och före dagens första ändring (de 30 senaste behålls).
 `data/` och `.env` ligger inte i git.
 
+Posters ligger i `data/posters`, med förteckningen i `data/posters.json`. **Hela `data/` kan kopieras till en annan maskin** (stoppa appen först), då följer listor, ändringar, årsval och bilder med utan att något hämtas igen.
+
+Bilder till film och serier kommer från TMDB (`TMDB_TOKEN` i `.env`) och hämtas om efter 150 dagar, eftersom TMDB tillåter lagring i högst sex månader. Bokomslag kommer från Open Library. Egna val av bild ligger kvar.
+
 Exportfilerna läses i webbläsaren och kan läsas in hur många gånger som helst. Egna ändringar och borttagningar ligger kvar.
 
 - **Letterboxd**: zip-filen. Dagboksposter får datumet då filmen sågs. Övriga filmer får datumet då de markerades eller betygsattes och visas som "Osäkert datum".
@@ -24,5 +28,7 @@ Exportfilerna läses i webbläsaren och kan läsas in hur många gånger som hel
 ## Container
 
     docker compose up -d --build   # 127.0.0.1:18090
+
+Containern använder `./data` och kör som användare 1000, som måste få skriva där.
 
 Bakom nginx behövs `proxy_set_header X-Forwarded-Proto https;` (för säker kaka) och `client_max_body_size 16m;` (för import).

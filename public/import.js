@@ -81,6 +81,7 @@ export function goodreads(rows) {
       creator: r.Author.replace(/\s+/g, ' ').trim() || null,
       released: int(r['Original Publication Year']) ?? int(r['Year Published']),
       date: date ?? isoDate(r['Date Added']), unsure: !date, rating: stars(r['My Rating']),
+      isbn: (r.ISBN13 || r.ISBN || '').replace(/[^\dXx]/g, '') || null,
       url: `https://www.goodreads.com/book/show/${encodeURIComponent(r['Book Id'])}`,
     };
   });
@@ -146,7 +147,7 @@ export function trakt(lists) {
     const show = shows.get(r.id);
     return {
       key, type: 'series', title: show.title, released: int(show.year), detail: seasonsText(r.seasons),
-      date: r.date, rating: ratings.get(r.id) ?? null,
+      date: r.date, rating: ratings.get(r.id) ?? null, tmdb: int(show.ids?.tmdb),
       url: show.ids?.slug ? `https://trakt.tv/shows/${encodeURIComponent(show.ids.slug)}` : null,
     };
   });

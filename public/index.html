@@ -22,6 +22,7 @@
 <section id="adminbar" class="adminbar" aria-label="Redigering" hidden>
   <button type="button" id="open-import" class="btn solid">Läs in filer</button>
   <button type="button" id="open-new" class="btn">Lägg till</button>
+  <button type="button" id="open-settings" class="btn">Välj år</button>
   <label class="field-inline">Visa
     <select id="status">
       <option value="">Allt</option>
@@ -46,11 +47,17 @@
 </div>
 
 <main>
+  <p id="poster-status" class="poster-status" hidden></p>
   <p id="status-line" class="sr" role="status"></p>
   <label id="all-row" class="all-row" hidden><input type="checkbox" id="select-all"> <span>Markera alla i listan</span></label>
   <ol id="list" class="list"></ol>
   <div id="empty" class="empty" hidden></div>
 </main>
+<footer class="credits">
+  <a href="https://www.themoviedb.org/" target="_blank" rel="noopener"><img src="/tmdb.svg" alt="TMDB" height="14"></a>
+  <p lang="en">This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
+  <p>Bokomslag från <a href="https://openlibrary.org/" target="_blank" rel="noopener">Open Library</a>.</p>
+</footer>
 </div>
 
 <div id="bulk" class="bulk" role="region" aria-label="Markerade poster" hidden>
@@ -78,6 +85,7 @@
 <dialog id="editor" aria-labelledby="editor-h">
   <form id="editor-form">
     <h2 id="editor-h">Redigera</h2>
+    <div class="poster-edit" id="poster-edit"><span id="editor-poster"></span><button type="button" class="btn" id="open-posters">Byt bild</button></div>
     <label>Titel <input name="title" required maxlength="500"></label>
     <div class="pair">
       <label>Typ <select name="type"><option value="film">Film</option><option value="series">Serie</option><option value="book">Bok</option></select></label>
@@ -115,6 +123,29 @@
   <p class="error" role="alert"></p>
   <div id="preview"></div>
   <div class="actions"><button type="button" class="btn quiet" data-close>Stäng</button><button type="button" class="btn solid" id="do-import" hidden>Läs in</button></div>
+</dialog>
+<dialog id="settings" aria-labelledby="settings-h">
+  <form id="settings-form">
+    <h2 id="settings-h">År på sidan</h2>
+    <label>Visa först <select name="defaultYear"></select></label>
+    <fieldset>
+      <legend>År som går att välja</legend>
+      <p class="hint">Dolda år syns bara för dig. Nya år visas automatiskt.</p>
+      <div class="quick"><button type="button" class="btn quiet" data-all="1">Markera alla</button><button type="button" class="btn quiet" data-all="">Avmarkera alla</button></div>
+      <div id="year-boxes" class="year-boxes"></div>
+    </fieldset>
+    <p class="error" role="alert"></p>
+    <div class="actions"><button type="button" class="btn quiet" data-close>Avbryt</button><button class="btn solid">Spara</button></div>
+  </form>
+</dialog>
+
+<dialog id="posters" aria-labelledby="posters-h">
+  <h2 id="posters-h">Byt bild</h2>
+  <form id="poster-search" class="inline"><input name="q" aria-label="Sök bild" required maxlength="300"><button class="btn solid">Sök</button></form>
+  <p class="error" role="alert"></p>
+  <div id="candidates" class="candidates"></div>
+  <form id="poster-url" class="inline"><input name="url" type="url" placeholder="Eller klistra in en bildlänk" aria-label="Bildlänk" pattern="https://.*" title="Länken måste börja med https://" required><button class="btn">Använd</button></form>
+  <div class="actions"><button type="button" class="btn quiet" id="poster-none">Ingen bild</button><button type="button" class="btn quiet" id="poster-auto">Välj automatiskt</button><span class="spacer"></span><button type="button" class="btn quiet" data-close>Stäng</button></div>
 </dialog>
 <noscript>Listan behöver JavaScript för att visas.</noscript>
 </body>

@@ -4,19 +4,26 @@ import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { createHmac, scryptSync, timingSafeEqual, randomBytes } from 'node:crypto';
 import { Store, InputError } from './lib/store.js';
+import { Posters } from './lib/posters.js';
 
 const ROOT = path.join(import.meta.dirname, 'public');
 const MAX_BODY = 15 * 1024 * 1024;
 const SESSION_DAYS = 90;
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
 };
 
-export function createApp({ dataDir, password }) {
+export function createApp({ dataDir, password, posterOptions }) {
   if (!password || password.length < 12) throw new Error('ADMIN_PASSWORD måste vara satt och minst 12 tecken.');
   const store = new Store(dataDir);
+
+  const posters = new Posters(dataDir, { ...posterOptions, getItems: () => store.all() });
+  if (posterOptions) posters.start();
+  const syncPosters = () => { if (posterOptions) posters.sync(); };
+  const withPoster = i => ({ ...i, poster: posters.fileFor(i) });
 
   const saltFile = path.join(dataDir, 'secret');
   if (!fs.existsSync(saltFile)) fs.writeFileSync(saltFile, randomBytes(32), { mode: 0o600 });
@@ -57,7 +64,7 @@ export function createApp({ dataDir, password }) {
       'Content-Length': data.length, 'Vary': 'Accept-Encoding, Cookie',
       'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'strict-origin-when-cross-origin',
-      'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+      'Content-Security-Policy': CSP,
       ...headers,
     });
     res.end(req.method === 'HEAD' ? undefined : data);
@@ -85,7 +92,10 @@ export function createApp({ dataDir, password }) {
     const noStore = { 'Cache-Control': 'private, no-store' };
 
     if (route === 'GET /api/items')
-      return send(req, res, 200, { admin, items: admin ? store.all() : store.public() }, noStore);
+      return send(req, res, 200, {
+        admin, settings: admin ? store.settings : store.publicSettings(),
+        items: (admin ? store.all() : store.public()).map(withPoster),
+      }, noStore);
 
     if (route === 'POST /api/login') {
       const given = (await body(req)).password;
@@ -103,28 +113,65 @@ export function createApp({ dataDir, password }) {
 
     if (pathname.startsWith('/api/')) {
       if (!admin) return send(req, res, 401, { error: 'Du är inte inloggad' });
-      if (route === 'POST /api/items') return send(req, res, 201, store.create(await body(req)), noStore);
+      if (route === 'POST /api/items') {
+        const made = store.create(await body(req));
+        syncPosters();
+        return send(req, res, 201, withPoster(made), noStore);
+      }
+      if (route === 'PUT /api/settings') return send(req, res, 200, store.configure(await body(req)), noStore);
+      if (route === 'GET /api/posters') return send(req, res, 200, posters.status(), noStore);
+      if (route === 'POST /api/posters/search' || route === 'PUT /api/posters') {
+        const b = await body(req);
+        if (typeof b.id !== 'string' || !Object.hasOwn(store.items, b.id)) throw new InputError('Posten finns inte längre');
+        const item = store.view(b.id);
+        try {
+          if (route.startsWith('PUT')) {
+            await posters.choose(item, b.ref);
+            return send(req, res, 200, { ok: true }, noStore);
+          }
+          const q = typeof b.q === 'string' ? b.q.trim().slice(0, 300) : '';
+          if (!q) throw new InputError('Skriv något att söka på');
+          return send(req, res, 200, { results: await posters.candidates(item, q) }, noStore);
+        } catch (e) {
+          if (e instanceof InputError) throw e;
+          console.error(e.message);
+          return send(req, res, 502, { error: /TMDB/.test(e.message) ? e.message : 'Bildtjänsten svarar inte. Försök igen om en stund.' });
+        }
+      }
       if (route === 'PATCH /api/items') {
         const b = await body(req);
-        return send(req, res, 200, { items: store.update(b.ids, b) }, noStore);
+        const items = store.update(b.ids, b);
+        syncPosters();
+        return send(req, res, 200, { items: items.map(withPoster) }, noStore);
       }
       if (route === 'POST /api/import') {
         const b = await body(req);
-        return send(req, res, 200, store.import(b.source, b.items, { full: b.full === true, dry: b.dry === true }), noStore);
+        const dry = b.dry === true, count = store.import(b.source, b.items, { full: b.full === true, dry });
+        if (!dry) syncPosters();
+        return send(req, res, 200, count, noStore);
       }
       if (route === 'GET /api/backup')
-        return send(req, res, 200, JSON.stringify({ version: 1, items: store.items }, null, 1), {
+        return send(req, res, 200, JSON.stringify({ version: 1, settings: store.settings, items: store.items }, null, 1), {
           ...noStore, 'Content-Disposition': `attachment; filename="kulturbokslutet-${new Date().toISOString().slice(0, 10)}.json"`,
         });
       return send(req, res, 404, { error: 'Finns inte' });
     }
 
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(req, res, 405, { error: 'Metoden stöds inte' });
+    const poster = /^\/posters\/([a-f0-9]{24}\.(jpg|png|webp))$/.exec(pathname);
+    if (poster) {
+      const full = path.join(posters.dir, poster[1]);
+      if (fs.existsSync(full)) return send(req, res, 200, fs.readFileSync(full), {
+        'Content-Type': poster[2] === 'jpg' ? 'image/jpeg' : `image/${poster[2]}`, 'Cache-Control': 'public, max-age=2592000',
+      });
+    }
     const file = files.get(pathname === '/' || pathname === '/redigera' ? '/index.html' : pathname);
     if (!file) return send(req, res, 404, 'Sidan finns inte', { 'Content-Type': MIME['.txt'] });
     const ext = path.extname(file);
     send(req, res, 200, fs.readFileSync(file), {
       'Content-Type': MIME[ext] ?? 'application/octet-stream',
+      // Bildväljaren visar förslag direkt från källorna. Besökare laddar aldrig något utifrån.
+      ...(pathname === '/redigera' && { 'Content-Security-Policy': CSP.replace("img-src 'self'", "img-src 'self' https://image.tmdb.org https://covers.openlibrary.org https://archive.org https://*.archive.org") }),
       ...(ext === '.woff2' && { 'Cache-Control': 'public, max-age=31536000' }),
     });
   }
@@ -142,6 +189,7 @@ if (import.meta.main ?? process.argv[1] === import.meta.filename) {
   const app = createApp({
     dataDir: process.env.DATA_DIR || path.join(import.meta.dirname, 'data'),
     password: process.env.ADMIN_PASSWORD,
+    posterOptions: { token: process.env.TMDB_TOKEN?.trim() },
   });
   app.listen(port, process.env.HOST || '127.0.0.1', () => console.log(`Kulturbokslutet körs på http://localhost:${port}`));
 }

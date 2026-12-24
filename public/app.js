@@ -7,7 +7,7 @@ const grade = n => String(n).replace('.', ',');
 
 const query = new URLSearchParams(location.search);
 const state = {
-  items: [], admin: false, selected: new Set(), status: '', search: '',
+  items: [], settings: { defaultYear: 'latest', hiddenYears: [] }, admin: false, selected: new Set(), status: '', search: '',
   year: query.get('ar'),
   type: URL_TYPES[query.get('typ')] ?? '',
   sort: query.get('sort') === 'datum' ? 'date' : 'rating',
@@ -102,6 +102,11 @@ function ratingOptions(select, value) {
   return select;
 }
 
+function posterEl(i) {
+  if (i.poster) return el('img', { class: 'poster', src: `/posters/${i.poster}`, alt: '', loading: 'lazy', decoding: 'async', width: 72, height: 108 });
+  return el('span', { class: 'poster blank', 'aria-hidden': 'true' }, [...i.title][0].toLocaleUpperCase('sv'));
+}
+
 function rowEl(i) {
   const label = state.type ? null : { film: 'Film', series: 'Serie', book: 'Bok' }[i.type];
   const meta = [i.creator, i.detail, i.released, label].filter(v => v != null && v !== '').map(v => el('span', {}, String(v)));
@@ -110,10 +115,11 @@ function rowEl(i) {
   const text = el('div', { class: 'text' }, title, meta.length ? el('p', { class: 'meta' }, ...meta) : null);
   const date = el('div', { class: 'date' }, dateText(i.date));
   const cls = `row ${i.type} s${(i.rating ?? 0) * 2}${i.deleted ? ' gone' : ''}`;
-  if (!state.admin) return el('li', { class: cls }, text, el('div', { class: 'rate' }, starsEl(i.rating)), date);
+  if (!state.admin) return el('li', { class: cls }, posterEl(i), text, el('div', { class: 'rate' }, starsEl(i.rating)), date);
   return el('li', { class: cls },
     el('input', { type: 'checkbox', checked: state.selected.has(i.id), 'aria-label': `Markera ${i.title}`,
       onchange: e => { state.selected[e.target.checked ? 'add' : 'delete'](i.id); renderBulk(); } }),
+    posterEl(i),
     text,
     el('div', { class: 'rate' }, ratingOptions(el('select', { 'aria-label': `Betyg för ${i.title}`,
       onchange: attempt(async e => {
@@ -133,7 +139,9 @@ function render(fresh = false) {
   $('#adminbar').hidden = !state.admin;
   const years = [...new Set(state.items.filter(alive).map(yearOf))].sort().reverse();
   const dated = years.filter(y => y !== 'utan');
-  if (state.year !== 'alla' && !years.includes(state.year)) state.year = dated[0] ?? 'alla';
+  const hidden = new Set(state.settings.hiddenYears ?? []), start = state.settings.defaultYear;
+  const available = y => y === 'alla' || years.includes(y);
+  if (!available(state.year)) state.year = available(start) ? start : dated.find(y => !hidden.has(y)) ?? dated[0] ?? 'alla';
 
   const heading = state.year === 'alla' ? 'Alla år' : state.year === 'utan' ? 'Utan år' : state.year;
   $('#heading').textContent = state.items.length ? heading : String(new Date().getFullYear());
@@ -141,7 +149,9 @@ function render(fresh = false) {
   const nav = $('#years'), scroll = nav.scrollLeft;
   const options = [...dated.map(y => [y, y]), ...(years.includes('utan') ? [['utan', 'Utan år']] : []), ['alla', 'Alla år']];
   nav.replaceChildren(...(state.items.length ? options : []).map(([v, t]) =>
-    el('button', { type: 'button', 'data-key': v, 'aria-current': v === state.year ? 'true' : null, onclick: () => go({ year: v }) }, t)));
+    el('button', { type: 'button', 'data-key': v, 'aria-current': v === state.year ? 'true' : null,
+      class: hidden.has(v) ? 'hidden-year' : null, title: hidden.has(v) ? 'Dolt för besökare' : null, onclick: () => go({ year: v }) },
+    t, hidden.has(v) && el('span', { class: 'sr' }, ' dolt'))));
   nav.scrollLeft = scroll;
   // Rulla bara årsraden i sidled, aldrig själva sidan.
   const now = nav.querySelector('[aria-current]');
@@ -206,6 +216,7 @@ function go(change) {
 async function load(fresh) {
   const data = await api('GET', '/api/items');
   state.items = data.items;
+  state.settings = data.settings;
   state.admin = editing && data.admin;
   if (editing && !data.admin) {
     showLogin();
@@ -213,6 +224,7 @@ async function load(fresh) {
   }
   if (!editing) state.items = state.items.filter(i => !i.deleted && i.date);
   render(fresh);
+  if (state.admin) watchPosters();
 }
 
 // --- Redigering ---
@@ -221,6 +233,7 @@ async function patch(ids, body, redraw = true) {
   const byId = new Map(items.map(i => [i.id, i]));
   state.items = state.items.map(i => byId.get(i.id) ?? i);
   if (redraw) render();
+  watchPosters();
 }
 const count = n => n === 1 ? '1 post' : `${n} poster`;
 async function remove(ids) {
@@ -252,6 +265,8 @@ function openEditor(item) {
   f.type.value = item?.type ?? (state.type || 'film');
   if (!item) f.date.value = localToday();
   ratingOptions(f.rating, item?.rating);
+  $('#poster-edit').hidden = !item;
+  if (item) $('#editor-poster').replaceChildren(posterEl(item));
   $('#editor-delete').hidden = !item || item.deleted;
   $('#editor-reset').hidden = !item?.edited || item.source === 'manual';
   $('#editor .error').textContent = '';
@@ -275,6 +290,7 @@ $('#editor-form').addEventListener('submit', async e => {
     } else {
       const made = await api('POST', '/api/items', set);
       state.items.push(made);
+      watchPosters();
       go({ year: yearOf(made), type: '', status: $('#status').value = '', search: $('#search').value = '' });
     }
     $('#editor').close();
@@ -303,6 +319,91 @@ for (const b of document.querySelectorAll('[data-bulk]')) b.onclick = attempt(as
   toast(action === 'restore' ? `${count(ids.length)} tillbaka i listan` : 'Datumen är bekräftade');
 });
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
+
+// --- Posters ---
+let posterTimer;
+async function watchPosters() {
+  clearTimeout(posterTimer);
+  const line = $('#poster-status');
+  let s;
+  try { s = await api('GET', '/api/posters'); } catch { return; }
+  const was = line.dataset.busy;
+  line.dataset.busy = s.pending ? '1' : '';
+  line.textContent = s.pending ? `Hämtar bilder, ${s.pending} kvar` : s.error ?? '';
+  line.hidden = !line.textContent;
+  if (s.pending) posterTimer = setTimeout(watchPosters, 2500);
+  if (was && !s.pending) await refreshPosters();
+}
+async function refreshPosters() {
+  state.items = (await api('GET', '/api/items')).items;
+  render();
+}
+async function searchPosters() {
+  const err = $('#posters .error'), box = $('#candidates');
+  err.textContent = '';
+  box.replaceChildren(el('p', {}, 'Söker'));
+  try {
+    const { results } = await api('POST', '/api/posters/search', { id: editItem.id, q: $('#poster-search').elements.q.value });
+    box.replaceChildren(...results.map(r => el('button', { type: 'button', title: r.label, onclick: () => choosePoster(r.ref) },
+      el('img', { src: r.thumb, alt: '', loading: 'lazy' }), el('span', {}, r.label))));
+    if (!results.length) box.replaceChildren(el('p', {}, 'Inga träffar. Prova originaltiteln.'));
+  } catch (x) { box.replaceChildren(); err.textContent = x.message; }
+}
+async function choosePoster(ref) {
+  $('#posters .error').textContent = '';
+  try {
+    await api('PUT', '/api/posters', { id: editItem.id, ref });
+    await refreshPosters();
+    editItem = state.items.find(i => i.id === editItem.id);
+    $('#editor-poster').replaceChildren(posterEl(editItem));
+    $('#posters').close();
+    toast(ref === null ? 'Bilden är borttagen' : ref === 'auto' && !editItem.poster ? 'Hittade ingen bild' : 'Bilden är bytt');
+  } catch (x) { $('#posters .error').textContent = x.message; }
+}
+$('#open-posters').onclick = () => {
+  $('#poster-search').elements.q.value = editItem.title;
+  $('#poster-url').reset();
+  $('#posters').showModal();
+  searchPosters();
+};
+$('#poster-search').onsubmit = e => { e.preventDefault(); searchPosters(); };
+$('#poster-url').onsubmit = e => { e.preventDefault(); choosePoster('url:' + e.target.elements.url.value.trim()); };
+$('#poster-none').onclick = () => choosePoster(null);
+$('#poster-auto').onclick = () => choosePoster('auto');
+
+// --- Årsinställningar ---
+function yearChoices(selected) {
+  const shown = [...document.querySelectorAll('#year-boxes input:checked')].map(b => b.value);
+  const s = $('#settings-form').elements.defaultYear;
+  s.replaceChildren(el('option', { value: 'latest' }, 'Senaste året'), ...shown.map(y => el('option', { value: y }, y)), el('option', { value: 'alla' }, 'Alla år'));
+  s.value = [...s.options].some(o => o.value === selected) ? selected : 'latest';
+}
+$('#open-settings').onclick = () => {
+  const counts = {};
+  for (const i of state.items) if (!i.deleted && i.date) counts[yearOf(i)] = (counts[yearOf(i)] ?? 0) + 1;
+  $('#year-boxes').replaceChildren(...Object.keys(counts).sort().reverse().map(y => el('label', {},
+    el('input', { type: 'checkbox', value: y, checked: !state.settings.hiddenYears.includes(y) }), y, el('small', {}, String(counts[y])))));
+  yearChoices(state.settings.defaultYear);
+  $('#settings .error').textContent = '';
+  $('#settings').showModal();
+};
+$('#year-boxes').onchange = () => yearChoices($('#settings-form').elements.defaultYear.value);
+for (const b of document.querySelectorAll('[data-all]')) b.onclick = () => {
+  for (const c of document.querySelectorAll('#year-boxes input')) c.checked = !!b.dataset.all;
+  yearChoices($('#settings-form').elements.defaultYear.value);
+};
+$('#settings-form').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    state.settings = await api('PUT', '/api/settings', {
+      defaultYear: e.target.elements.defaultYear.value,
+      hiddenYears: [...document.querySelectorAll('#year-boxes input:not(:checked)')].map(c => c.value),
+    });
+    $('#settings').close();
+    render();
+    toast('Åren är sparade');
+  } catch (x) { $('#settings .error').textContent = x.message; }
+};
 
 // --- Import ---
 const NAMES = { letterboxd: 'Letterboxd', goodreads: 'Goodreads', trakt: 'Trakt' };
