@@ -29,6 +29,7 @@
       <option value="unrated">Utan betyg</option>
       <option value="unsure">Osäkert datum</option>
       <option value="edited">Ändrade av mig</option>
+      <option value="hidden">Dolda för besökare</option>
       <option value="deleted">Borttagna</option>
     </select>
   </label>
@@ -65,6 +66,8 @@
   <label class="field-inline">Flytta till år <input id="bulk-year" type="number" min="1900" max="2100" inputmode="numeric"></label>
   <button type="button" class="btn" id="bulk-move">Flytta</button>
   <button type="button" class="btn" data-bulk="confirm" id="bulk-confirm">Datumet stämmer</button>
+  <button type="button" class="btn" data-bulk="hide" id="bulk-hide">Dölj</button>
+  <button type="button" class="btn" data-bulk="show" id="bulk-show">Visa</button>
   <button type="button" class="btn danger" data-bulk="delete" id="bulk-delete">Ta bort</button>
   <button type="button" class="btn" data-bulk="restore" id="bulk-restore">Återställ</button>
   <button type="button" class="btn quiet" id="bulk-clear">Avmarkera</button>
@@ -101,6 +104,7 @@
     </div>
     <label>Notering, till exempel säsong <input name="detail" maxlength="300"></label>
     <label>Länk <input name="url" type="url" maxlength="1000"></label>
+    <label class="check"><input type="checkbox" name="visible"> <span>Visa för besökare</span></label>
     <p class="error" role="alert"></p>
     <div class="actions">
       <button type="button" class="btn danger" id="editor-delete">Ta bort</button>

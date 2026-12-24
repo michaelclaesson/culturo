@@ -104,3 +104,18 @@ test('servern: skrivning kräver inloggning och publika svar saknar interna fäl
   assert.ok(!('source' in pub.items[0]) && !('deleted' in pub.items[0]));
   assert.equal((await fetch(base + '/..%2fserver.js')).status, 404);
 });
+
+test('dolda titlar syns bara för mig, och förblir dolda efter ny import', () => {
+  const d = dir(), s = new Store(d), a = { key: 'a', type: 'film', title: 'A', date: '2024-01-01' }, b = { ...a, key: 'b', title: 'B' };
+  s.import('letterboxd', [a, b], { full: true });
+  s.update(['letterboxd:a'], { action: 'hide', set: { rating: 2 } });
+  assert.deepEqual(s.public().map(i => i.title), ['B']);
+  s.import('letterboxd', [b], { full: true });
+  s.import('letterboxd', [a, b], { full: true });
+  const again = new Store(d);
+  assert.deepEqual(again.public().map(i => i.title), ['B']);
+  assert.equal(again.all().find(i => i.title === 'A').hidden, true);
+  again.update(['letterboxd:a'], { action: 'show' });
+  assert.equal(again.public().length, 2);
+  assert.throws(() => again.update(['letterboxd:a'], { action: 'påhitt', set: { rating: 1 } }));
+});

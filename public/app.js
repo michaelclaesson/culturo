@@ -62,7 +62,7 @@ const attempt = fn => async (...a) => { try { return await fn(...a); } catch (e)
 // --- Urval och sortering ---
 const yearOf = i => i.date ? i.date.slice(0, 4) : 'utan';
 const alive = i => state.status === 'deleted' ? i.deleted : !i.deleted;
-const STATUS = { unrated: i => i.rating == null, unsure: i => i.unsure, edited: i => i.edited };
+const STATUS = { unrated: i => i.rating == null, unsure: i => i.unsure, edited: i => i.edited, hidden: i => i.hidden };
 
 function compare(a, b) {
   const dir = state.asc ? 1 : -1;
@@ -111,10 +111,11 @@ function rowEl(i) {
   const label = state.type ? null : { film: 'Film', series: 'Serie', book: 'Bok' }[i.type];
   const meta = [i.creator, i.detail, i.released, label].filter(v => v != null && v !== '').map(v => el('span', {}, String(v)));
   if (state.admin && i.unsure) meta.push(el('span', { class: 'flag' }, 'Osäkert datum'));
+  if (state.admin && i.hidden) meta.push(el('span', { class: 'flag' }, 'Dold'));
   const title = el('h2', { class: 'title' }, i.url ? el('a', { href: i.url, target: '_blank', rel: 'noopener' }, i.title) : i.title);
   const text = el('div', { class: 'text' }, title, meta.length ? el('p', { class: 'meta' }, ...meta) : null);
   const date = el('div', { class: 'date' }, dateText(i.date));
-  const cls = `row ${i.type} s${(i.rating ?? 0) * 2}${i.deleted ? ' gone' : ''}`;
+  const cls = `row ${i.type} s${(i.rating ?? 0) * 2}${i.deleted ? ' gone' : ''}${i.hidden ? ' concealed' : ''}`;
   if (!state.admin) return el('li', { class: cls }, posterEl(i), text, el('div', { class: 'rate' }, starsEl(i.rating)), date);
   return el('li', { class: cls },
     el('input', { type: 'checkbox', checked: state.selected.has(i.id), 'aria-label': `Markera ${i.title}`,
@@ -194,6 +195,9 @@ function renderBulk(rows = current().rows) {
   $('#bulk-count').textContent = n === 1 ? '1 markerad' : `${n} markerade`;
   $('#bulk-delete').hidden = $('#bulk-confirm').hidden = gone;
   $('#bulk-restore').hidden = !gone;
+  const picked = state.items.filter(i => state.selected.has(i.id));
+  $('#bulk-hide').hidden = gone || picked.every(i => i.hidden);
+  $('#bulk-show').hidden = gone || !picked.some(i => i.hidden);
   $('#all-row').hidden = !state.admin || !rows.length;
   $('#select-all').checked = n > 0 && n === rows.length;
   $('#select-all').indeterminate = n > 0 && n < rows.length;
@@ -222,7 +226,7 @@ async function load(fresh) {
     showLogin();
     return;
   }
-  if (!editing) state.items = state.items.filter(i => !i.deleted && i.date);
+  if (!editing) state.items = state.items.filter(i => !i.deleted && !i.hidden && i.date && !(data.settings.hiddenYears ?? []).includes(yearOf(i)));
   render(fresh);
   if (state.admin) watchPosters();
 }
@@ -265,6 +269,7 @@ function openEditor(item) {
   f.type.value = item?.type ?? (state.type || 'film');
   if (!item) f.date.value = localToday();
   ratingOptions(f.rating, item?.rating);
+  f.visible.checked = !item?.hidden;
   $('#poster-edit').hidden = !item;
   if (item) $('#editor-poster').replaceChildren(posterEl(item));
   $('#editor-delete').hidden = !item || item.deleted;
@@ -282,14 +287,17 @@ $('#editor-form').addEventListener('submit', async e => {
     released: f.released.value ? Number(f.released.value) : null, detail: f.detail.value.trim() || null,
     url: f.url.value.trim() || null, rating: f.rating.value ? Number(f.rating.value) : null,
   };
+  const visible = f.visible.checked;
   try {
     if (editItem) {
       // Skicka bara det som ändrats, så att resten fortsätter följa källan.
       for (const k of Object.keys(set)) if (set[k] === (editItem[k] ?? null)) delete set[k];
-      if (Object.keys(set).length) await patch([editItem.id], { set });
+      const body = { ...(Object.keys(set).length && { set }), ...(visible === !!editItem.hidden && { action: visible ? 'show' : 'hide' }) };
+      if (Object.keys(body).length) await patch([editItem.id], body);
     } else {
       const made = await api('POST', '/api/items', set);
       state.items.push(made);
+      if (!visible) await patch([made.id], { action: 'hide' });
       watchPosters();
       go({ year: yearOf(made), type: '', status: $('#status').value = '', search: $('#search').value = '' });
     }
@@ -316,7 +324,10 @@ for (const b of document.querySelectorAll('[data-bulk]')) b.onclick = attempt(as
   await patch(ids, { action });
   state.selected.clear();
   render();
-  toast(action === 'restore' ? `${count(ids.length)} tillbaka i listan` : 'Datumen är bekräftade');
+  toast({
+    restore: `${count(ids.length)} tillbaka i listan`, confirm: 'Datumen är bekräftade',
+    hide: `${count(ids.length)} ${ids.length === 1 ? 'dold' : 'dolda'} för besökare`, show: `${count(ids.length)} visas för besökare`,
+  }[action], action === 'hide' || action === 'show' ? attempt(() => patch(ids, { action: action === 'hide' ? 'show' : 'hide' })) : null);
 });
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
 
