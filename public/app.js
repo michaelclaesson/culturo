@@ -163,8 +163,12 @@ function render(fresh = false) {
     if (b.left < a.left + 16 || b.right > a.right - 16) nav.scrollLeft += b.left - a.left - a.width / 2 + b.width / 2;
   }
 
+  // Besökare ser bara kategorier som finns det valda året. Sökningen räknas inte, så knapparna ligger still medan man skriver.
+  const present = new Set(state.items.filter(i => state.year === 'alla' || yearOf(i) === state.year).map(i => i.type));
+  const shown = v => state.admin || !v || present.has(v);
+  if (!shown(state.type)) state.type = '';
   const { inYear, rows } = current();
-  $('#types').replaceChildren(...TYPES.map(([v, t]) => el('button',
+  $('#types').replaceChildren(...TYPES.filter(([v]) => shown(v)).map(([v, t]) => el('button',
     { type: 'button', class: v, 'data-key': v || 'allt', 'aria-pressed': String(state.type === v), onclick: () => go({ type: v }) },
     t, ' ', el('small', {}, String(v ? inYear.filter(i => i.type === v).length : inYear.length)))));
   $('#sorts').replaceChildren(...[['rating', 'Betyg', 'högst', 'lägst'], ['date', 'Datum', 'senast', 'tidigast']].map(([v, t, desc, asc]) => {
