@@ -110,7 +110,12 @@ input[type=checkbox] { width: 1.3rem; height: 1.3rem; accent-color: var(--trigge
 .bulk strong { margin-right: .75rem; } #bulk-year { width: 6rem; }
 .toast { position: fixed; z-index: 20; left: 50%; bottom: calc(1.5rem + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: .5rem; max-width: calc(100vw - 2rem); padding: .4rem 1.2rem; min-height: 3rem; border-radius: 99px; background: var(--ink); color: var(--ground); }
 .toast .btn { color: inherit; text-decoration: underline; }
-body:has(.bulk:not([hidden])) .toast { bottom: 9.5rem; }
+body:has(.bulk:not([hidden])) .toast { bottom: calc(5.75rem + env(safe-area-inset-bottom)); }
+@media (max-width: 72rem) {
+  .bulk { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
+  .bulk > * { flex: none; }
+  .bulk strong { order: -2; margin: 0; } #bulk-clear { order: -1; }
+}
 
 dialog { width: min(36rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow: auto; padding: clamp(1.1rem, 4vw, 2rem); border: 0; border-radius: 18px; background: var(--ground); color: var(--ink); }
 dialog::backdrop { background: rgb(23 25 29 / .6); }

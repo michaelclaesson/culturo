@@ -28,6 +28,7 @@
       <option value="">Allt</option>
       <option value="unrated">Utan betyg</option>
       <option value="unsure">Osäkert datum</option>
+      <option value="undated">Saknar datum</option>
       <option value="edited">Ändrade av mig</option>
       <option value="hidden">Dolda för besökare</option>
       <option value="deleted">Borttagna</option>
@@ -66,6 +67,7 @@
   <label class="field-inline">Flytta till år <input id="bulk-year" type="number" min="1900" max="2100" inputmode="numeric"></label>
   <button type="button" class="btn" id="bulk-move">Flytta</button>
   <button type="button" class="btn" data-bulk="confirm" id="bulk-confirm">Datumet stämmer</button>
+  <button type="button" class="btn" id="bulk-undate">Ta bort datum</button>
   <button type="button" class="btn" data-bulk="hide" id="bulk-hide">Dölj</button>
   <button type="button" class="btn" data-bulk="show" id="bulk-show">Visa</button>
   <button type="button" class="btn danger" data-bulk="delete" id="bulk-delete">Ta bort</button>
@@ -95,8 +97,8 @@
       <label>Betyg <select name="rating"></select></label>
     </div>
     <label>Datum
-      <input name="date" inputmode="numeric" placeholder="2026-03-14 eller 2026" pattern="\d{4}(-\d{2}-\d{2})?" title="ÅÅÅÅ-MM-DD eller bara ÅÅÅÅ" aria-describedby="date-help">
-      <small id="date-help">Datumet avgör vilket år posten hamnar på. Det räcker med årtalet.</small>
+      <span class="inline"><input name="date" inputmode="numeric" placeholder="2026-03-14 eller 2026" pattern="\d{4}(-\d{2}-\d{2})?" title="ÅÅÅÅ-MM-DD eller bara ÅÅÅÅ" aria-describedby="date-help"><button type="button" class="btn" id="editor-undate">Ta bort datum</button></span>
+      <small id="date-help">Datumet avgör vilket år posten hamnar på. Det räcker med årtalet. Utan datum syns posten bara för dig.</small>
     </label>
     <div class="pair">
       <label>Författare eller regissör <input name="creator" maxlength="300"></label>

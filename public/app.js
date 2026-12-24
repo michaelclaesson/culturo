@@ -62,7 +62,7 @@ const attempt = fn => async (...a) => { try { return await fn(...a); } catch (e)
 // --- Urval och sortering ---
 const yearOf = i => i.date ? i.date.slice(0, 4) : 'utan';
 const alive = i => state.status === 'deleted' ? i.deleted : !i.deleted;
-const STATUS = { unrated: i => i.rating == null, unsure: i => i.unsure, edited: i => i.edited, hidden: i => i.hidden };
+const STATUS = { undated: i => !i.date, unrated: i => i.rating == null, unsure: i => i.unsure, edited: i => i.edited, hidden: i => i.hidden };
 
 function compare(a, b) {
   const dir = state.asc ? 1 : -1;
@@ -90,7 +90,7 @@ function starsEl(r) {
   return el('span', { class: 'stars', role: 'img', 'aria-label': `${grade(r)} av 5`, title: `${grade(r)} av 5` }, svg('0 0 100 20', STAR, 'off'), on);
 }
 function dateText(d) {
-  if (!d) return 'Utan datum';
+  if (!d) return 'Saknar datum';
   if (d.length === 4) return d;
   return new Date(d + 'T12:00:00').toLocaleDateString('sv-SE',
     { day: 'numeric', month: 'short', ...(state.year === 'alla' && { year: 'numeric' }) });
@@ -198,6 +198,7 @@ function renderBulk(rows = current().rows) {
   const picked = state.items.filter(i => state.selected.has(i.id));
   $('#bulk-hide').hidden = gone || picked.every(i => i.hidden);
   $('#bulk-show').hidden = gone || !picked.some(i => i.hidden);
+  $('#bulk-undate').hidden = gone || !picked.some(i => i.date);
   $('#all-row').hidden = !state.admin || !rows.length;
   $('#select-all').checked = n > 0 && n === rows.length;
   $('#select-all').indeterminate = n > 0 && n < rows.length;
@@ -305,10 +306,11 @@ $('#editor-form').addEventListener('submit', async e => {
     toast('Sparat');
   } catch (x) { err.textContent = x.message; }
 });
+$('#editor-undate').onclick = () => { const d = $('#editor-form').elements.date; d.value = ''; d.focus(); };
 $('#editor-delete').onclick = attempt(async () => { await remove([editItem.id]); $('#editor').close(); });
 $('#editor-reset').onclick = attempt(async () => { await patch([editItem.id], { action: 'reset' }); $('#editor').close(); toast('Originalet är återställt'); });
 
-$('#status').onchange = e => go({ status: e.target.value });
+$('#status').onchange = e => go({ status: e.target.value, ...(e.target.value === 'undated' && { year: 'alla' }) });
 $('#search').oninput = e => { state.search = e.target.value; render(); };
 $('#select-all').onchange = e => { state.selected = new Set(e.target.checked ? current().rows.map(i => i.id) : []); render(); };
 $('#bulk-clear').onclick = () => { state.selected.clear(); render(); };
@@ -317,6 +319,18 @@ $('#bulk-move').onclick = attempt(async () => {
   if (!/^\d{4}$/.test(y)) return $('#bulk-year').focus();
   await patch(ids, { set: { date: y } });
   toast(`${count(ids.length)} flyttad till ${y}`.replace('er flyttad', 'er flyttade'));
+});
+$('#bulk-undate').onclick = attempt(async () => {
+  const before = state.items.filter(i => state.selected.has(i.id) && i.date);
+  await patch(before.map(i => i.id), { set: { date: null } });
+  state.selected.clear();
+  render();
+  toast(`Datum borttaget för ${count(before.length)}`, attempt(async () => {
+    // Osäkra datum läggs tillbaka som osäkra, övriga får sitt gamla värde.
+    const groups = new Map();
+    for (const i of before) { const k = i.unsure ? '' : i.date; groups.set(k, [...groups.get(k) ?? [], i]); }
+    for (const [date, items] of groups) await patch(items.map(i => i.id), date ? { set: { date } } : { action: 'resetDate' });
+  }));
 });
 for (const b of document.querySelectorAll('[data-bulk]')) b.onclick = attempt(async () => {
   const ids = [...state.selected], action = b.dataset.bulk;

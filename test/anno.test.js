@@ -119,3 +119,17 @@ test('dolda titlar syns bara för mig, och förblir dolda efter ny import', () =
   assert.equal(again.public().length, 2);
   assert.throws(() => again.update(['letterboxd:a'], { action: 'påhitt', set: { rating: 1 } }));
 });
+
+test('borttaget datum: syns inte utåt, ligger kvar vid import tills källan har ett riktigt', () => {
+  const s = new Store(dir()), b = { key: '1', type: 'book', title: 'B', date: '2021-04-10', unsure: true }, id = 'goodreads:1';
+  s.import('goodreads', [b]);
+  s.update([id], { set: { date: null } });
+  assert.equal(s.public().length, 0);
+  s.import('goodreads', [b]);
+  assert.equal(s.view(id).date, null);
+  s.update([id], { action: 'resetDate' });
+  assert.deepEqual([s.view(id).date, s.view(id).unsure], ['2021-04-10', true]);
+  s.update([id], { set: { date: null } });
+  s.import('goodreads', [{ ...b, date: '2019-07-01', unsure: false }]);
+  assert.equal(s.view(id).date, '2019-07-01');
+});
