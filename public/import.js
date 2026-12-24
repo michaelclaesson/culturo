@@ -47,7 +47,7 @@ export function parseCSV(text) {
 }
 
 const int = v => /^-?\d+$/.test(String(v ?? '').trim()) ? Number(v) : null;
-const stars = v => { const n = Math.round(Number(v) * 2) / 2; return n >= 0.5 && n <= 5 ? n : null; };
+const stars = v => { const n = Math.round(Number(v) * 4) / 4; return n >= 0.25 && n <= 5 ? n : null; };
 const isoDate = v => { const s = String(v ?? '').trim().replaceAll('/', '-'); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null; };
 
 export function letterboxd({ diary = [], ratings = [], watched = [] }) {

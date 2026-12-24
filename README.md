@@ -10,6 +10,10 @@ Kräver Node 22 eller senare. Inga paket behöver installeras.
     npm run dev            # http://localhost:3000
     npm test
 
+## Utseende
+
+Kugghjulet på sidan låter alla välja ljust eller mörkt och stänga av titlarnas färg och storlek. Valen sparas i webbläsaren. Under "Sidans inställningar" på `/redigera` väljer du hur titlarna ser ut från början.
+
 ## Data
 
 Allt ligger i `data/anno.json`. En kopia sparas i `data/backup` före varje import och före dagens första ändring (de 30 senaste behålls).
@@ -24,6 +28,8 @@ Exportfilerna läses i webbläsaren och kan läsas in hur många gånger som hel
 - **Letterboxd**: zip-filen. Dagboksposter får datumet då filmen sågs. Övriga filmer får datumet då de markerades eller betygsattes och visas som "Osäkert datum".
 - **Goodreads**: csv-filen, bara hyllan "read". Saknas läsdatum används datumet då boken lades till, också som "Osäkert datum".
 - **Trakt**: zip- eller json-filer. En rad per serie och år. En säsong räknas till året då den sågs klart. Filmer hoppas över.
+
+**Svenska boktitlar**: markera böckerna på `/redigera` och välj "Hämta svensk titel". Titeln hämtas från Libris när originaltiteln stämmer exakt. Övriga skrivs in under Redigera. Titlar som redan är ifyllda skrivs aldrig över.
 
 ## Container
 

@@ -7,14 +7,27 @@
 <meta name="description" content="Fin- och fulkultur, år för år. Filmer, serier och böcker med betyg.">
 <meta name="theme-color" content="#F6AFC7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#17191D" media="(prefers-color-scheme: dark)">
+<script src="/theme.js"></script>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/familjen-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script type="module" src="/app.js"></script>
 </head>
 <body>
 <header class="top">
-  <p class="brand"><a href="/">Kulturbokslutet</a> <span>Fin- och fulkultur, år för år</span></p>
+  <div class="brand">
+    <a href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 8.5C12 5 7 4.5 2.5 6V24C7 22.5 12 23 16 26.5C20 23 25 22.5 29.5 24V6C25 4.5 20 5 16 8.5Z M16 8.5V26.5 M6.5 12.5H11.5 M6.5 17H11.5"/><path class="play" d="M19.5 10.8L26.5 15.5L19.5 20.2Z"/></svg>Kulturbokslutet</a>
+    <span class="tagline">Fin- och fulkultur, år för år</span>
+    <button type="button" id="open-look" class="gear" popovertarget="look" aria-label="Utseende" title="Utseende"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="9" pathLength="80" stroke-dasharray="5 5"/></svg></button>
+  </div>
+  <div id="look" class="look" popover role="group" aria-label="Utseende">
+    <div id="themes" class="themes" role="group" aria-label="Ljust eller mörkt">
+      <button type="button" data-theme-choice="auto">Auto</button><button type="button" data-theme-choice="light">Ljust</button><button type="button" data-theme-choice="dark">Mörkt</button>
+    </div>
+    <label><input type="checkbox" data-look="titleColor"> <span>Färg på titlarna</span></label>
+    <label><input type="checkbox" data-look="titleSize"> <span>Större titlar ju högre betyg</span></label>
+  </div>
   <h1 id="heading"></h1>
   <nav id="years" class="years" aria-label="År"></nav>
 </header>
@@ -22,7 +35,7 @@
 <section id="adminbar" class="adminbar" aria-label="Redigering" hidden>
   <button type="button" id="open-import" class="btn solid">Läs in filer</button>
   <button type="button" id="open-new" class="btn">Lägg till</button>
-  <button type="button" id="open-settings" class="btn">Välj år</button>
+  <button type="button" id="open-settings" class="btn">Sidans inställningar</button>
   <label class="field-inline">Visa
     <select id="status">
       <option value="">Allt</option>
@@ -68,6 +81,7 @@
   <button type="button" class="btn" id="bulk-move">Flytta</button>
   <button type="button" class="btn" data-bulk="confirm" id="bulk-confirm">Datumet stämmer</button>
   <button type="button" class="btn" id="bulk-undate">Ta bort datum</button>
+  <button type="button" class="btn" id="bulk-swedish">Hämta svensk titel</button>
   <button type="button" class="btn" data-bulk="hide" id="bulk-hide">Dölj</button>
   <button type="button" class="btn" data-bulk="show" id="bulk-show">Visa</button>
   <button type="button" class="btn danger" data-bulk="delete" id="bulk-delete">Ta bort</button>
@@ -92,6 +106,7 @@
     <h2 id="editor-h">Redigera</h2>
     <div class="poster-edit" id="poster-edit"><span id="editor-poster"></span><button type="button" class="btn" id="open-posters">Byt bild</button></div>
     <label>Titel <input name="title" required maxlength="500"></label>
+    <label>Svensk titel <input name="titleSv" maxlength="500"></label>
     <div class="pair">
       <label>Typ <select name="type"><option value="film">Film</option><option value="series">Serie</option><option value="book">Bok</option></select></label>
       <label>Betyg <select name="rating"></select></label>
@@ -132,7 +147,10 @@
 </dialog>
 <dialog id="settings" aria-labelledby="settings-h">
   <form id="settings-form">
-    <h2 id="settings-h">År på sidan</h2>
+    <h2 id="settings-h">Sidans inställningar</h2>
+    <p class="hint">Så ser sidan ut från början. Besökare kan ändra titlarna för egen del med kugghjulet.</p>
+    <label class="check"><input type="checkbox" name="titleColor"> <span>Färga titlarna efter typ</span></label>
+    <label class="check"><input type="checkbox" name="titleSize"> <span>Större titlar ju högre betyg</span></label>
     <label>Visa först <select name="defaultYear"></select></label>
     <fieldset>
       <legend>År som går att välja</legend>

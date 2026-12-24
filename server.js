@@ -5,6 +5,7 @@ import { gzipSync } from 'node:zlib';
 import { createHmac, scryptSync, timingSafeEqual, randomBytes } from 'node:crypto';
 import { Store, InputError } from './lib/store.js';
 import { Posters } from './lib/posters.js';
+import { swedishTitle } from './lib/libris.js';
 
 const ROOT = path.join(import.meta.dirname, 'public');
 const MAX_BODY = 15 * 1024 * 1024;
@@ -12,7 +13,7 @@ const SESSION_DAYS = 90;
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml',
+  '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
   '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
 };
 
@@ -34,11 +35,14 @@ export function createApp({ dataDir, password, posterOptions }) {
 
   // Bara filerna som faktiskt finns i public går att hämta.
   const files = new Map();
-  for (const f of fs.readdirSync(ROOT, { recursive: true, withFileTypes: true })) {
-    if (!f.isFile()) continue;
-    const full = path.join(f.parentPath, f.name);
-    files.set('/' + path.relative(ROOT, full).split(path.sep).join('/'), full);
-  }
+  const scan = () => {
+    for (const f of fs.readdirSync(ROOT, { recursive: true, withFileTypes: true })) {
+      if (!f.isFile()) continue;
+      const full = path.join(f.parentPath, f.name);
+      files.set('/' + path.relative(ROOT, full).split(path.sep).join('/'), full);
+    }
+  };
+  scan();
 
   const authed = req => {
     const m = /(?:^|;\s*)anno=(\d+)\.([\w-]+)/.exec(req.headers.cookie ?? '');
@@ -144,6 +148,15 @@ export function createApp({ dataDir, password, posterOptions }) {
         syncPosters();
         return send(req, res, 200, { items: items.map(withPoster) }, noStore);
       }
+      if (route === 'POST /api/swedish') {
+        const { ids } = await body(req);
+        if (!Array.isArray(ids) || !ids.length || ids.length > 5) throw new InputError('Välj en till fem böcker');
+        const missing = id => typeof id === 'string' && Object.hasOwn(store.items, id) && store.view(id).type === 'book' && !store.view(id).titleSv;
+        const found = await Promise.all(ids.filter(missing).map(async id => [id, await swedishTitle(store.view(id))]));
+        // Du kan ha skrivit in en egen titel medan sökningen pågick.
+        const items = found.filter(([id, titleSv]) => titleSv && missing(id)).flatMap(([id, titleSv]) => store.update([id], { set: { titleSv } }));
+        return send(req, res, 200, { items: items.map(withPoster) }, noStore);
+      }
       if (route === 'POST /api/import') {
         const b = await body(req);
         const dry = b.dry === true, count = store.import(b.source, b.items, { full: b.full === true, dry });
@@ -165,7 +178,9 @@ export function createApp({ dataDir, password, posterOptions }) {
         'Content-Type': poster[2] === 'jpg' ? 'image/jpeg' : `image/${poster[2]}`, 'Cache-Control': 'public, max-age=2592000',
       });
     }
-    const file = files.get(pathname === '/' || pathname === '/redigera' ? '/index.html' : pathname);
+    const wanted = pathname === '/' || pathname === '/redigera' ? '/index.html' : pathname;
+    if (!files.has(wanted)) scan(); // Filen kan ha tillkommit sedan servern startade.
+    const file = files.get(wanted);
     if (!file) return send(req, res, 404, 'Sidan finns inte', { 'Content-Type': MIME['.txt'] });
     const ext = path.extname(file);
     send(req, res, 200, fs.readFileSync(file), {

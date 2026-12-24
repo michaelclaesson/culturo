@@ -77,7 +77,7 @@ function current() {
   const words = state.search.toLocaleLowerCase('sv').split(/\s+/).filter(Boolean);
   const inYear = state.items.filter(i => alive(i) && (!STATUS[state.status] || STATUS[state.status](i))
     && (state.year === 'alla' || yearOf(i) === state.year)
-    && words.every(w => `${i.title} ${i.creator ?? ''} ${i.detail ?? ''}`.toLocaleLowerCase('sv').includes(w)));
+    && words.every(w => `${i.title} ${i.titleSv ?? ''} ${i.creator ?? ''} ${i.detail ?? ''}`.toLocaleLowerCase('sv').includes(w)));
   return { inYear, rows: inYear.filter(i => !state.type || i.type === state.type).sort(compare) };
 }
 
@@ -97,7 +97,7 @@ function dateText(d) {
 }
 function ratingOptions(select, value) {
   select.replaceChildren(el('option', { value: '' }, '–'));
-  for (let r = 5; r >= .5; r -= .5) select.append(el('option', { value: String(r) }, grade(r)));
+  for (let r = 5; r > 0; r -= .25) select.append(el('option', { value: String(r) }, grade(r)));
   select.value = value == null ? '' : String(value);
   return select;
 }
@@ -110,12 +110,13 @@ function posterEl(i) {
 function rowEl(i) {
   const label = state.type ? null : { film: 'Film', series: 'Serie', book: 'Bok' }[i.type];
   const meta = [i.creator, i.detail, i.released, label].filter(v => v != null && v !== '').map(v => el('span', {}, String(v)));
+  if (i.titleSv) meta.unshift(el('span', { class: 'swedish', lang: 'sv' }, i.titleSv));
   if (state.admin && i.unsure) meta.push(el('span', { class: 'flag' }, 'Osäkert datum'));
   if (state.admin && i.hidden) meta.push(el('span', { class: 'flag' }, 'Dold'));
   const title = el('h2', { class: 'title' }, i.url ? el('a', { href: i.url, target: '_blank', rel: 'noopener' }, i.title) : i.title);
   const text = el('div', { class: 'text' }, title, meta.length ? el('p', { class: 'meta' }, ...meta) : null);
   const date = el('div', { class: 'date' }, dateText(i.date));
-  const cls = `row ${i.type} s${(i.rating ?? 0) * 2}${i.deleted ? ' gone' : ''}${i.hidden ? ' concealed' : ''}`;
+  const cls = `row ${i.type} s${String((i.rating ?? 0) * 2).replace('.', '-')}${i.deleted ? ' gone' : ''}${i.hidden ? ' concealed' : ''}`;
   if (!state.admin) return el('li', { class: cls }, posterEl(i), text, el('div', { class: 'rate' }, starsEl(i.rating)), date);
   return el('li', { class: cls },
     el('input', { type: 'checkbox', checked: state.selected.has(i.id), 'aria-label': `Markera ${i.title}`,
@@ -137,6 +138,7 @@ function rowEl(i) {
 
 function render(fresh = false) {
   document.body.classList.toggle('admin', state.admin);
+  applyLook();
   $('#adminbar').hidden = !state.admin;
   const years = [...new Set(state.items.filter(alive).map(yearOf))].sort().reverse();
   const dated = years.filter(y => y !== 'utan');
@@ -198,6 +200,7 @@ function renderBulk(rows = current().rows) {
   const picked = state.items.filter(i => state.selected.has(i.id));
   $('#bulk-hide').hidden = gone || picked.every(i => i.hidden);
   $('#bulk-show').hidden = gone || !picked.some(i => i.hidden);
+  $('#bulk-swedish').hidden = gone || !picked.some(i => i.type === 'book' && !i.titleSv);
   $('#bulk-undate').hidden = gone || !picked.some(i => i.date);
   $('#all-row').hidden = !state.admin || !rows.length;
   $('#select-all').checked = n > 0 && n === rows.length;
@@ -266,7 +269,7 @@ function openEditor(item) {
   editItem = item;
   const f = $('#editor-form').elements;
   $('#editor-h').textContent = item ? 'Redigera' : 'Lägg till';
-  for (const k of ['title', 'date', 'creator', 'released', 'detail', 'url']) f[k].value = item?.[k] ?? '';
+  for (const k of ['title', 'titleSv', 'date', 'creator', 'released', 'detail', 'url']) f[k].value = item?.[k] ?? '';
   f.type.value = item?.type ?? (state.type || 'film');
   if (!item) f.date.value = localToday();
   ratingOptions(f.rating, item?.rating);
@@ -284,7 +287,7 @@ $('#editor-form').addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target.elements, err = $('#editor .error');
   const set = {
-    title: f.title.value.trim(), type: f.type.value, date: f.date.value.trim() || null, creator: f.creator.value.trim() || null,
+    title: f.title.value.trim(), titleSv: f.titleSv.value.trim() || null, type: f.type.value, date: f.date.value.trim() || null, creator: f.creator.value.trim() || null,
     released: f.released.value ? Number(f.released.value) : null, detail: f.detail.value.trim() || null,
     url: f.url.value.trim() || null, rating: f.rating.value ? Number(f.rating.value) : null,
   };
@@ -331,6 +334,21 @@ $('#bulk-undate').onclick = attempt(async () => {
     for (const i of before) { const k = i.unsure ? '' : i.date; groups.set(k, [...groups.get(k) ?? [], i]); }
     for (const [date, items] of groups) await patch(items.map(i => i.id), date ? { set: { date } } : { action: 'resetDate' });
   }));
+});
+$('#bulk-swedish').onclick = attempt(async e => {
+  const button = e.currentTarget, ids = state.items.filter(i => state.selected.has(i.id) && i.type === 'book' && !i.titleSv).map(i => i.id);
+  let found = 0;
+  button.disabled = true;
+  try {
+    for (let n = 0; n < ids.length; n += 5) {
+      toast(`Söker i Libris, ${ids.length - n} kvar`);
+      const { items } = await api('POST', '/api/swedish', { ids: ids.slice(n, n + 5) });
+      const byId = new Map(items.map(i => [i.id, i]));
+      state.items = state.items.map(i => byId.get(i.id) ?? i);
+      found += items.length;
+    }
+    toast(`Hittade svensk titel till ${found} av ${ids.length} böcker`);
+  } finally { button.disabled = false; render(); }
 });
 for (const b of document.querySelectorAll('[data-bulk]')) b.onclick = attempt(async () => {
   const ids = [...state.selected], action = b.dataset.bulk;
@@ -396,7 +414,31 @@ $('#poster-url').onsubmit = e => { e.preventDefault(); choosePoster('url:' + e.t
 $('#poster-none').onclick = () => choosePoster(null);
 $('#poster-auto').onclick = () => choosePoster('auto');
 
-// --- Årsinställningar ---
+// --- Utseende ---
+// Egna val sparas i webbläsaren. Bara det som avviker från sidans inställningar sparas.
+let look = {};
+try { look = JSON.parse(localStorage.getItem('utseende')) ?? {}; } catch { /* sparade val går inte att läsa */ }
+function saveLook() {
+  for (const k of ['titleColor', 'titleSize']) if (look[k] === (state.settings[k] ?? true)) delete look[k];
+  try { localStorage.setItem('utseende', JSON.stringify(look)); } catch { /* gäller då bara tills sidan stängs */ }
+  applyLook();
+}
+function applyLook() {
+  const on = k => look[k] ?? state.settings[k] ?? true;
+  document.body.classList.toggle('one-color', !on('titleColor'));
+  document.body.classList.toggle('one-size', !on('titleSize'));
+  for (const b of document.querySelectorAll('[data-look]')) b.checked = on(b.dataset.look);
+  for (const b of document.querySelectorAll('[data-theme-choice]')) b.setAttribute('aria-pressed', String(b.dataset.themeChoice === (look.theme ?? 'auto')));
+  applyTheme(look.theme);
+}
+$('#look').addEventListener('toggle', e => $('#open-look').setAttribute('aria-expanded', String(e.newState === 'open')));
+for (const b of document.querySelectorAll('[data-look]')) b.onchange = () => { look[b.dataset.look] = b.checked; saveLook(); };
+for (const b of document.querySelectorAll('[data-theme-choice]')) b.onclick = () => {
+  if (b.dataset.themeChoice === 'auto') delete look.theme; else look.theme = b.dataset.themeChoice;
+  saveLook();
+};
+
+// --- Inställningar ---
 function yearChoices(selected) {
   const shown = [...document.querySelectorAll('#year-boxes input:checked')].map(b => b.value);
   const s = $('#settings-form').elements.defaultYear;
@@ -409,6 +451,7 @@ $('#open-settings').onclick = () => {
   $('#year-boxes').replaceChildren(...Object.keys(counts).sort().reverse().map(y => el('label', {},
     el('input', { type: 'checkbox', value: y, checked: !state.settings.hiddenYears.includes(y) }), y, el('small', {}, String(counts[y])))));
   yearChoices(state.settings.defaultYear);
+  for (const k of ['titleColor', 'titleSize']) $('#settings-form').elements[k].checked = state.settings[k];
   $('#settings .error').textContent = '';
   $('#settings').showModal();
 };
@@ -423,10 +466,15 @@ $('#settings-form').onsubmit = async e => {
     state.settings = await api('PUT', '/api/settings', {
       defaultYear: e.target.elements.defaultYear.value,
       hiddenYears: [...document.querySelectorAll('#year-boxes input:not(:checked)')].map(c => c.value),
+      titleColor: e.target.elements.titleColor.checked, titleSize: e.target.elements.titleSize.checked,
     });
+    // Visa det du nyss sparade, även om du valt något annat med kugghjulet.
+    delete look.titleColor;
+    delete look.titleSize;
+    saveLook();
     $('#settings').close();
     render();
-    toast('Åren är sparade');
+    toast('Inställningarna är sparade');
   } catch (x) { $('#settings .error').textContent = x.message; }
 };
 

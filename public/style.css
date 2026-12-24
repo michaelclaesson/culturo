@@ -5,16 +5,17 @@
 /* Färgerna kommer från en rosa handkontroll: skal, avtryckare, styrkors, knappar och vit baksida. */
 :root {
   color-scheme: light dark;
-  --shell: #F6AFC7; --shell-ink: #17191D; --trigger: #35B8D0; --on-trigger: #17191D;
-  --ground: #FFFFFF; --raised: #FFFFFF; --ink: #17191D; --soft: #5D626B; --line: #E3E5E9;
-  --film: #C6257B; --series: #007A91; --book: #17191D; --star: #DB3F93; --danger: #B3202C;
+  --trigger: #35B8D0; --on-trigger: #17191D;
+  --shell: light-dark(#F6AFC7, #17191D); --shell-ink: light-dark(#17191D, #F6AFC7);
+  --ground: light-dark(#FFFFFF, #23262C); --raised: light-dark(#FFFFFF, #2E323A);
+  --ink: light-dark(#17191D, #FFFFFF); --soft: light-dark(#5D626B, #B4BAC4); --line: light-dark(#E3E5E9, #434852);
+  --film: light-dark(#C6257B, #FF8FC0); --series: light-dark(#007A91, #4FD0E6); --book: light-dark(#17191D, #FFFFFF);
+  --star: light-dark(#DB3F93, #FF7DB6); --danger: light-dark(#B3202C, #FF9A9A);
+  --logo-accent: light-dark(#C6257B, #FF7DB6);
   --side: clamp(0px, 3vw, 3rem); --pad: clamp(1rem, 3vw, 2.5rem); --gutter: calc(var(--side) + var(--pad));
 }
-@media (prefers-color-scheme: dark) {
-  :root { --shell: #17191D; --shell-ink: #F6AFC7;
-    --ground: #23262C; --raised: #2E323A; --ink: #FFFFFF; --soft: #B4BAC4; --line: #434852;
-    --film: #FF8FC0; --series: #4FD0E6; --book: #FFFFFF; --star: #FF7DB6; --danger: #FF9A9A; }
-}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -29,9 +30,21 @@ button, select, label:has(input[type=checkbox]) { cursor: pointer; }
 
 /* Namn och årtal */
 .top { padding: clamp(1rem, 2vw, 1.75rem) var(--gutter) 0; }
-.brand { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 1.5rem; margin: 0 0 clamp(1.1rem, 3vw, 2.25rem); }
-.brand a { color: inherit; font-size: 1.375rem; font-weight: 700; letter-spacing: -.02em; text-decoration: none; }
+.brand { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; margin: 0 0 clamp(1.1rem, 3vw, 2.25rem); }
+.brand a { display: inline-flex; align-items: center; gap: .35em; color: inherit; font-size: clamp(1.625rem, 3vw, 2rem); line-height: 1.1; font-weight: 700; letter-spacing: -.03em; text-decoration: none; }
+.brand a svg { flex: none; width: 1.6em; height: 1.6em; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.brand a .play { fill: var(--logo-accent); stroke: none; }
 .brand a:hover { text-decoration: underline; text-underline-offset: .2em; }
+.tagline { margin-left: auto; }
+.gear { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-right: -.6rem; padding: 0; border: 0; border-radius: 99px; background: none; }
+.gear:hover, .gear[aria-expanded=true] { background: color-mix(in srgb, var(--ground) 45%, transparent); }
+.gear svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2.5; }
+.look { position: absolute; inset: calc(clamp(1rem, 2vw, 1.75rem) + 3rem) var(--gutter) auto auto; width: max-content; max-width: calc(100vw - 2rem); margin: 0; padding: 1rem 1.25rem .6rem; border: 1px solid var(--line); border-radius: 18px; background: var(--raised); color: var(--ink); box-shadow: 0 8px 30px rgb(23 25 29 / .2); }
+.look label { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; }
+.themes { display: flex; gap: .25rem; margin-bottom: .4rem; }
+.themes button { flex: 1; min-height: 2.75rem; padding: 0 1rem; border: 0; border-radius: 99px; background: none; }
+.themes button:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.themes button[aria-pressed=true] { background: var(--trigger); color: var(--on-trigger); font-weight: 600; }
 h1 { min-height: .82em; color: var(--shell-ink); margin: 0 0 0 -.04em; font-size: clamp(4rem, 19vw, 15rem); line-height: .82; font-weight: 700; letter-spacing: -.055em; font-variant-numeric: lining-nums; }
 .years { display: flex; gap: .25rem; overflow-x: auto; margin: clamp(1rem, 2.5vw, 2rem) calc(-1 * var(--gutter)) 0; padding: .25rem var(--gutter); scrollbar-width: none; }
 .years::-webkit-scrollbar { display: none; }
@@ -65,13 +78,20 @@ main { padding: .75rem var(--gutter) 0; }
 .row .title a:hover { text-decoration: underline; text-decoration-thickness: .06em; text-underline-offset: .1em; }
 .row .meta { color: var(--soft); font-size: 1rem; margin: .15rem 0 0; }
 .row .meta span + span { margin-left: 1rem; }
+.row .meta .swedish { color: var(--ink); }
 .row .date { color: var(--soft); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .s10 { --size: clamp(2.3rem, 6.4vw, 5.5rem); } .s9 { --size: clamp(2rem, 5.2vw, 4.4rem); }
+.s9-5 { --size: clamp(2.15rem, 5.8vw, 4.95rem); } .s8-5 { --size: clamp(1.88rem, 4.7vw, 3.95rem); }
+.s7-5 { --size: clamp(1.65rem, 3.75vw, 3.12rem); } .s6-5 { --size: clamp(1.48rem, 2.95vw, 2.45rem); }
+.s5-5 { --size: clamp(1.34rem, 2.35vw, 1.95rem); } .s4-5 { --size: clamp(1.26rem, 1.7vw, 1.5rem); }
 .s8 { --size: clamp(1.75rem, 4.2vw, 3.5rem); } .s7 { --size: clamp(1.55rem, 3.3vw, 2.75rem); }
 .s6 { --size: clamp(1.4rem, 2.6vw, 2.15rem); } .s5 { --size: clamp(1.28rem, 2.1vw, 1.75rem); }
-.s4, .s3 { --size: 1.25rem; } .s2, .s1 { --size: 1.1rem; } .s0 { --size: 1.35rem; }
+.s4, .s3-5, .s3 { --size: 1.25rem; } .s2-5, .s2, .s1-5, .s1, .s0-5 { --size: 1.1rem; } .s0 { --size: 1.35rem; }
 .s0 .title { font-weight: 500; }
-.s1 .title, .s2 .title, .s3 .title, .s4 .title, .s0 .title { letter-spacing: -.01em; line-height: 1.2; }
+:is(.s0, .s0-5, .s1, .s1-5, .s2, .s2-5, .s3, .s3-5, .s4) .title { letter-spacing: -.01em; line-height: 1.2; }
+/* Går att stänga av i inställningarna */
+.one-color .row .title { color: var(--ink); }
+.one-size .row .title { font-size: 1.35rem; font-weight: 650; line-height: 1.2; letter-spacing: -.01em; }
 
 .stars { display: inline-block; position: relative; width: 6.25rem; height: 1.25rem; vertical-align: middle; }
 .stars svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -146,6 +166,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 
 @media (max-width: 46rem) {
   .controls { position: static; }
+  .gear { margin-left: auto; } .tagline { order: 1; flex: 0 0 100%; }
   .controls { gap: .25rem 0; }
   .tools { flex: 0 0 100%; min-width: 0; }
   #search { flex: 1 1 0; width: 0; font-size: 1rem; }
@@ -168,4 +189,4 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
   .list.fresh .title { animation: settle .45s cubic-bezier(.2, .8, .2, 1); }
   @keyframes settle { from { font-size: 1.25rem; } }
 }
-.admin .list .title { animation: none; }
+.admin .list .title, .one-size .list .title { animation: none; }

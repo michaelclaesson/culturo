@@ -75,7 +75,11 @@ test('dolda år lämnar aldrig servern och kan inte vara standard', () => {
   s.configure({ defaultYear: '2025', hiddenYears: ['2024'] });
   const again = new Store(d);
   assert.deepEqual(again.public().map(i => i.title), ['Alien']);
-  assert.deepEqual(again.publicSettings(), { defaultYear: '2025' });
+  assert.deepEqual(again.publicSettings(), { defaultYear: '2025', titleColor: true, titleSize: true });
+  s.configure({ defaultYear: '2025', hiddenYears: ['2024'], titleColor: false, titleSize: false });
+  s.configure({ defaultYear: '2025', hiddenYears: ['2024'] });
+  assert.deepEqual(new Store(d).publicSettings(), { defaultYear: '2025', titleColor: false, titleSize: false });
+  assert.throws(() => s.configure({ defaultYear: '2025', hiddenYears: [], titleColor: 'nej' }));
   assert.throws(() => s.configure({ defaultYear: '2024', hiddenYears: ['2024'] }));
 });
 

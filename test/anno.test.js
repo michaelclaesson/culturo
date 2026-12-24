@@ -133,3 +133,14 @@ test('borttaget datum: syns inte utåt, ligger kvar vid import tills källan har
   s.import('goodreads', [{ ...b, date: '2019-07-01', unsure: false }]);
   assert.equal(s.view(id).date, '2019-07-01');
 });
+
+test('kvartsbetyg från Goodreads läses in och sparas exakt', () => {
+  const csv = 'Book Id,Title,Author,My Rating,Date Read,Exclusive Shelf\n1,A,X,3.75,2024/01/01,read\n2,B,X,4.25,2024/01/02,read\n3,C,X,0,2024/01/03,read\n';
+  const [{ source, items }] = detect([{ name: 'g.csv', text: csv }]);
+  assert.deepEqual(items.map(i => i.rating), [3.75, 4.25, null]);
+  const s = new Store(fs.mkdtempSync(path.join(os.tmpdir(), 'anno-')));
+  s.import(source, items);
+  assert.deepEqual(s.all().map(i => i.rating), [3.75, 4.25, null]);
+  assert.equal(s.update(['goodreads:1'], { set: { rating: 0.25 } })[0].rating, 0.25);
+  assert.throws(() => s.update(['goodreads:1'], { set: { rating: 3.8 } }));
+});
