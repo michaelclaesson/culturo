@@ -1,0 +1,192 @@
+// Läser exportfiler från Letterboxd, Goodreads och Trakt direkt i webbläsaren.
+
+async function inflate(bytes) {
+  const s = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+
+export async function unzip(buffer) {
+  const v = new DataView(buffer), out = [];
+  let end = buffer.byteLength - 22;
+  while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) throw new Error('Zip-filen går inte att läsa');
+  let p = v.getUint32(end + 16, true);
+  for (let n = v.getUint16(end + 10, true); n > 0; n--) {
+    if (v.getUint32(p, true) !== 0x02014b50) throw new Error('Zip-filen är skadad');
+    const method = v.getUint16(p + 10, true), size = v.getUint32(p + 20, true);
+    const nameLen = v.getUint16(p + 28, true), local = v.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(new Uint8Array(buffer, p + 46, nameLen));
+    p += 46 + nameLen + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+    if (!/\.(csv|json)$/i.test(name)) continue;
+    const start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
+    const raw = new Uint8Array(buffer, start, size);
+    if (method !== 0 && method !== 8) throw new Error(`Okänd komprimering i ${name}`);
+    out.push({ name, text: new TextDecoder().decode(method ? await inflate(raw) : raw) });
+  }
+  return out;
+}
+
+export function parseCSV(text) {
+  const rows = [];
+  let row = [], cell = '', quoted = false;
+  text = text.replace(/^\uFEFF/, '');
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c !== '"') cell += c;
+      else if (text[i + 1] === '"') { cell += '"'; i++; }
+      else quoted = false;
+    } else if (c === '"') quoted = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+    else if (c !== '\r') cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  const head = (rows.shift() ?? []).map(h => h.trim());
+  return rows.filter(r => r.some(Boolean)).map(r => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
+}
+
+const int = v => /^-?\d+$/.test(String(v ?? '').trim()) ? Number(v) : null;
+const stars = v => { const n = Math.round(Number(v) * 2) / 2; return n >= 0.5 && n <= 5 ? n : null; };
+const isoDate = v => { const s = String(v ?? '').trim().replaceAll('/', '-'); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null; };
+
+export function letterboxd({ diary = [], ratings = [], watched = [] }) {
+  const items = [], filmKey = r => `${r.Name}|${r.Year}`;
+  const ratingOf = new Map(ratings.map(r => [filmKey(r), stars(r.Rating)]));
+  const logged = new Set();
+  const base = r => ({ type: 'film', title: r.Name, released: int(r.Year), url: r['Letterboxd URI'] || null });
+  for (const r of diary) {
+    logged.add(filmKey(r));
+    const date = isoDate(r['Watched Date']);
+    items.push({
+      key: 'dagbok|' + (r['Letterboxd URI'] || `${filmKey(r)}|${r['Watched Date']}`), ...base(r),
+      date: date ?? isoDate(r.Date), unsure: !date, rating: stars(r.Rating),
+      detail: r.Rewatch === 'Yes' ? 'Omtitt' : null,
+    });
+  }
+  // Utan dagbokspost vet Letterboxd bara när filmen markerades, inte när den sågs.
+  const rest = new Map();
+  for (const r of [...watched, ...ratings]) if (!logged.has(filmKey(r))) rest.set(filmKey(r), r);
+  for (const [k, r] of rest)
+    items.push({ key: 'film|' + k, ...base(r), date: isoDate(r.Date), unsure: true, rating: ratingOf.get(k) ?? null });
+  return items;
+}
+
+export function goodreads(rows) {
+  return rows.filter(r => r['Exclusive Shelf'] === 'read').map(r => {
+    const date = isoDate(r['Date Read']);
+    return {
+      key: r['Book Id'], type: 'book',
+      title: r.Title.replace(/\s*\([^()]*#[^()]*\)\s*$/, '') || r.Title,
+      creator: r.Author.replace(/\s+/g, ' ').trim() || null,
+      released: int(r['Original Publication Year']) ?? int(r['Year Published']),
+      date: date ?? isoDate(r['Date Added']), unsure: !date, rating: stars(r['My Rating']),
+      url: `https://www.goodreads.com/book/show/${encodeURIComponent(r['Book Id'])}`,
+    };
+  });
+}
+
+// Trakt sparar tid i UTC. Räkna om, annars hamnar nyårsaftonen på fel år.
+const localDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' });
+
+function seasonsText(nums) {
+  const s = [...nums].sort((a, b) => a - b), parts = [];
+  for (let i = 0; i < s.length; i++) {
+    let j = i;
+    while (s[j + 1] === s[j] + 1) j++;
+    parts.push(i === j ? `${s[i]}` : `${s[i]}–${s[j]}`);
+    i = j;
+  }
+  if (s.length === 1 && s[0] === 0) return 'Specialavsnitt';
+  return `Säsong ${parts.join(', ')}`;
+}
+
+// En rad per serie och år. En säsong räknas till året då den sågs klart.
+export function trakt(lists) {
+  const history = [], fallback = [], ratings = new Map(), shows = new Map(), seenIds = new Set();
+  const showId = s => String(s.ids?.trakt ?? s.ids?.slug ?? s.title);
+  for (const e of lists.flat()) {
+    if (!e?.show?.title) continue;
+    const id = showId(e.show);
+    shows.set(id, e.show);
+    if (e.episode && e.watched_at) {
+      if (e.id != null) { if (seenIds.has(e.id)) continue; seenIds.add(e.id); }
+      history.push({ id, season: e.episode.season, number: e.episode.number, at: e.watched_at });
+    } else if (Array.isArray(e.seasons)) {
+      for (const s of e.seasons) for (const ep of s.episodes ?? [])
+        if (ep.last_watched_at) fallback.push({ id, season: s.number, number: ep.number, at: ep.last_watched_at });
+    } else if (e.rated_at && !e.episode && !e.season) ratings.set(id, stars(e.rating / 2));
+  }
+  const covered = new Set(history.map(p => p.id));
+  const plays = [...history, ...fallback.filter(p => !covered.has(p.id))]
+    .filter(p => !isNaN(new Date(p.at))).sort((a, b) => new Date(a.at) - new Date(b.at));
+
+  // Omgång 1 är första titten på varje avsnitt, omgång 2 omtitten, och så vidare.
+  const times = new Map(), rounds = new Map();
+  for (const p of plays) {
+    const ep = `${p.id}|${p.season}|${p.number}`, n = (times.get(ep) ?? 0) + 1;
+    times.set(ep, n);
+    const k = `${p.id}|${p.season}|${n}`;
+    const r = rounds.get(k) ?? { id: p.id, season: p.season, n, count: 0 };
+    r.count++;
+    r.last = p.at;
+    rounds.set(k, r);
+  }
+  const rows = new Map();
+  for (const r of rounds.values()) {
+    // Enstaka omsedda avsnitt är ingen omtitt av säsongen.
+    if (r.n > 1 && r.count < rounds.get(`${r.id}|${r.season}|1`).count / 2) continue;
+    const date = localDay.format(new Date(r.last)), k = `${r.id}|${date.slice(0, 4)}`;
+    const row = rows.get(k) ?? { id: r.id, date, seasons: new Set() };
+    row.seasons.add(r.season);
+    if (date > row.date) row.date = date;
+    rows.set(k, row);
+  }
+  return [...rows].map(([key, r]) => {
+    const show = shows.get(r.id);
+    return {
+      key, type: 'series', title: show.title, released: int(show.year), detail: seasonsText(r.seasons),
+      date: r.date, rating: ratings.get(r.id) ?? null,
+      url: show.ids?.slug ? `https://trakt.tv/shows/${encodeURIComponent(show.ids.slug)}` : null,
+    };
+  });
+}
+
+const arrays = v => Array.isArray(v) ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(arrays) : [];
+
+// files: [{name, text}]. Ger en import per källa som hittades.
+export function detect(files) {
+  const lb = {}, gr = [], tr = [];
+  let sawTrakt = false;
+  for (const { name, text } of files) {
+    // Letterboxd lägger borttagna poster i egna mappar i zip-filen.
+    if (/(^|\/)(deleted|orphaned|likes|lists|__MACOSX)\//i.test(name)) continue;
+    if (/\.json$/i.test(name)) {
+      let data;
+      try { data = JSON.parse(text); } catch { throw new Error(`${name} är inte giltig JSON`); }
+      tr.push(...arrays(data));
+      sawTrakt = true;
+      continue;
+    }
+    const rows = parseCSV(text), cols = Object.keys(rows[0] ?? {});
+    if (cols.includes('Exclusive Shelf')) gr.push(...rows);
+    else if (cols.includes('Watched Date') && !cols.includes('Review')) lb.diary = rows;
+    else if (cols.includes('Letterboxd URI') && /ratings[^/]*\.csv$/i.test(name)) lb.ratings = rows;
+    else if (cols.includes('Letterboxd URI') && /watched[^/]*\.csv$/i.test(name)) lb.watched = rows;
+  }
+  const out = [];
+  if (Object.keys(lb).length) out.push({ source: 'letterboxd', items: letterboxd(lb), full: !!(lb.diary && lb.ratings && lb.watched) });
+  if (gr.length) out.push({ source: 'goodreads', items: goodreads(gr), full: true });
+  // Trakt delar upp historiken i flera filer, så vi vet aldrig säkert att allt är med.
+  if (sawTrakt) out.push({ source: 'trakt', items: trakt(tr), full: false });
+  return out.filter(o => o.items.length);
+}
+
+export async function readFiles(list) {
+  const files = [];
+  for (const f of list) {
+    if (/\.zip$/i.test(f.name)) files.push(...await unzip(await f.arrayBuffer()));
+    else files.push({ name: f.name, text: await f.text() });
+  }
+  return detect(files);
+}

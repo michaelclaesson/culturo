@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Anno</title>
+<meta name="description" content="Filmer, serier och böcker, år för år.">
+<meta name="theme-color" content="#F1E9F4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#21102B" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/familjen-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<header class="top">
+  <h1 id="heading">Anno</h1>
+  <nav id="years" class="years" aria-label="År"></nav>
+</header>
+
+<section id="adminbar" class="adminbar" aria-label="Redigering" hidden>
+  <button type="button" id="open-import" class="btn solid">Läs in filer</button>
+  <button type="button" id="open-new" class="btn">Lägg till</button>
+  <label class="field-inline">Visa
+    <select id="status">
+      <option value="">Allt</option>
+      <option value="unrated">Utan betyg</option>
+      <option value="unsure">Osäkert datum</option>
+      <option value="edited">Ändrade av mig</option>
+      <option value="deleted">Borttagna</option>
+    </select>
+  </label>
+  <span class="spacer"></span>
+  <a class="btn quiet" href="/api/backup" download>Hämta kopia</a>
+  <button type="button" id="logout" class="btn quiet">Logga ut</button>
+</section>
+
+<div class="controls">
+  <div id="types" class="types" role="group" aria-label="Typ"></div>
+  <div class="tools">
+    <div id="sorts" class="sorts" role="group" aria-label="Sortering"></div>
+    <input id="search" type="search" placeholder="Sök titel eller namn" aria-label="Sök titel eller namn" autocomplete="off">
+  </div>
+</div>
+
+<main>
+  <p id="status-line" class="sr" role="status"></p>
+  <label id="all-row" class="all-row" hidden><input type="checkbox" id="select-all"> <span>Markera alla i listan</span></label>
+  <ol id="list" class="list"></ol>
+  <div id="empty" class="empty" hidden></div>
+</main>
+
+<div id="bulk" class="bulk" role="region" aria-label="Markerade poster" hidden>
+  <strong id="bulk-count"></strong>
+  <label class="field-inline">Flytta till år <input id="bulk-year" type="number" min="1900" max="2100" inputmode="numeric"></label>
+  <button type="button" class="btn" id="bulk-move">Flytta</button>
+  <button type="button" class="btn" data-bulk="confirm" id="bulk-confirm">Datumet stämmer</button>
+  <button type="button" class="btn danger" data-bulk="delete" id="bulk-delete">Ta bort</button>
+  <button type="button" class="btn" data-bulk="restore" id="bulk-restore">Återställ</button>
+  <button type="button" class="btn quiet" id="bulk-clear">Avmarkera</button>
+</div>
+
+<div id="toast" class="toast" role="status" hidden><span></span><button type="button" class="btn quiet" hidden>Ångra</button></div>
+
+<dialog id="login" aria-labelledby="login-h">
+  <form id="login-form">
+    <h2 id="login-h">Logga in för att redigera</h2>
+    <input type="text" name="username" value="anno" autocomplete="username" hidden>
+    <label>Lösenord <input type="password" name="password" autocomplete="current-password" required></label>
+    <p class="error" role="alert"></p>
+    <div class="actions"><a class="btn quiet" href="/">Till listan</a><button class="btn solid">Logga in</button></div>
+  </form>
+</dialog>
+
+<dialog id="editor" aria-labelledby="editor-h">
+  <form id="editor-form">
+    <h2 id="editor-h">Redigera</h2>
+    <label>Titel <input name="title" required maxlength="500"></label>
+    <div class="pair">
+      <label>Typ <select name="type"><option value="film">Film</option><option value="series">Serie</option><option value="book">Bok</option></select></label>
+      <label>Betyg <select name="rating"></select></label>
+    </div>
+    <label>Datum
+      <input name="date" inputmode="numeric" placeholder="2026-03-14 eller 2026" pattern="\d{4}(-\d{2}-\d{2})?" title="ÅÅÅÅ-MM-DD eller bara ÅÅÅÅ" aria-describedby="date-help">
+      <small id="date-help">Datumet avgör vilket år posten hamnar på. Det räcker med årtalet.</small>
+    </label>
+    <div class="pair">
+      <label>Författare eller regissör <input name="creator" maxlength="300"></label>
+      <label>Utgivningsår <input name="released" type="number" inputmode="numeric" min="-2999" max="2999"></label>
+    </div>
+    <label>Notering, till exempel säsong <input name="detail" maxlength="300"></label>
+    <label>Länk <input name="url" type="url" maxlength="1000"></label>
+    <p class="error" role="alert"></p>
+    <div class="actions">
+      <button type="button" class="btn danger" id="editor-delete">Ta bort</button>
+      <button type="button" class="btn quiet" id="editor-reset">Återställ original</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn quiet" data-close>Avbryt</button>
+      <button class="btn solid">Spara</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="importer" aria-labelledby="importer-h">
+  <h2 id="importer-h">Läs in filer</h2>
+  <dl class="howto">
+    <dt>Letterboxd</dt><dd>Settings, Data, Export your data. Välj hela zip-filen.</dd>
+    <dt>Goodreads</dt><dd>My Books, Import and export, Export library. Välj csv-filen.</dd>
+    <dt>Trakt</dt><dd>Exportera din data från inställningarna på Trakt. Välj zip-filen eller json-filerna.</dd>
+  </dl>
+  <label class="drop" id="drop"><input type="file" id="files" multiple accept=".zip,.csv,.json"><span>Välj filer eller släpp dem här</span></label>
+  <p class="error" role="alert"></p>
+  <div id="preview"></div>
+  <div class="actions"><button type="button" class="btn quiet" data-close>Stäng</button><button type="button" class="btn solid" id="do-import" hidden>Läs in</button></div>
+</dialog>
+<noscript>Listan behöver JavaScript för att visas.</noscript>
+</body>
+</html>

@@ -1,0 +1,147 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { createHmac, scryptSync, timingSafeEqual, randomBytes } from 'node:crypto';
+import { Store, InputError } from './lib/store.js';
+
+const ROOT = path.join(import.meta.dirname, 'public');
+const MAX_BODY = 15 * 1024 * 1024;
+const SESSION_DAYS = 90;
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
+};
+
+export function createApp({ dataDir, password }) {
+  if (!password || password.length < 12) throw new Error('ADMIN_PASSWORD måste vara satt och minst 12 tecken.');
+  const store = new Store(dataDir);
+
+  const saltFile = path.join(dataDir, 'secret');
+  if (!fs.existsSync(saltFile)) fs.writeFileSync(saltFile, randomBytes(32), { mode: 0o600 });
+  const salt = fs.readFileSync(saltFile);
+  // Nyckeln beror på lösenordet, så ett lösenordsbyte loggar ut alla.
+  const key = scryptSync(password, salt, 32);
+  const sign = exp => createHmac('sha256', key).update(String(exp)).digest('base64url');
+
+  // Bara filerna som faktiskt finns i public går att hämta.
+  const files = new Map();
+  for (const f of fs.readdirSync(ROOT, { recursive: true, withFileTypes: true })) {
+    if (!f.isFile()) continue;
+    const full = path.join(f.parentPath, f.name);
+    files.set('/' + path.relative(ROOT, full).split(path.sep).join('/'), full);
+  }
+
+  const authed = req => {
+    const m = /(?:^|;\s*)anno=(\d+)\.([\w-]+)/.exec(req.headers.cookie ?? '');
+    if (!m || Number(m[1]) < Date.now()) return false;
+    const a = Buffer.from(m[2]), b = Buffer.from(sign(m[1]));
+    return a.length === b.length && timingSafeEqual(a, b);
+  };
+
+  const cookie = (req, value, maxAge) => `anno=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}`
+    + (req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '');
+
+  let failures = [];
+  const tooMany = () => (failures = failures.filter(t => t > Date.now() - 60_000)).length >= 10;
+
+  function send(req, res, status, body, headers = {}) {
+    let data = Buffer.isBuffer(body) ? body : Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
+    const type = headers['Content-Type'] ??= 'application/json; charset=utf-8';
+    if (data.length > 1024 && /text|json|svg/.test(type) && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '')) {
+      data = gzipSync(data);
+      headers['Content-Encoding'] = 'gzip';
+    }
+    res.writeHead(status, {
+      'Content-Length': data.length, 'Vary': 'Accept-Encoding, Cookie',
+      'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+      ...headers,
+    });
+    res.end(req.method === 'HEAD' ? undefined : data);
+  }
+
+  async function body(req) {
+    if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) throw new InputError('Förväntade JSON');
+    const chunks = [];
+    let size = 0;
+    for await (const c of req) {
+      if ((size += c.length) > MAX_BODY) throw new InputError('Filen är för stor');
+      chunks.push(c);
+    }
+    try {
+      const v = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      if (v && typeof v === 'object') return v;
+    } catch { /* faller igenom */ }
+    throw new InputError('Ogiltig JSON');
+  }
+
+  async function handle(req, res) {
+    const { pathname } = new URL(req.url, 'http://x');
+    const route = `${req.method} ${pathname}`;
+    const admin = authed(req);
+    const noStore = { 'Cache-Control': 'private, no-store' };
+
+    if (route === 'GET /api/items')
+      return send(req, res, 200, { admin, items: admin ? store.all() : store.public() }, noStore);
+
+    if (route === 'POST /api/login') {
+      const given = (await body(req)).password;
+      if (tooMany()) return send(req, res, 429, { error: 'För många försök. Vänta en minut.' });
+      const ok = typeof given === 'string' && given.length < 1000
+        && timingSafeEqual(scryptSync(given, salt, 32), key);
+      if (!ok) {
+        failures.push(Date.now());
+        return send(req, res, 401, { error: 'Fel lösenord' });
+      }
+      const exp = Date.now() + SESSION_DAYS * 864e5;
+      return send(req, res, 200, { ok: true }, { 'Set-Cookie': cookie(req, `${exp}.${sign(exp)}`, SESSION_DAYS * 86400) });
+    }
+    if (route === 'POST /api/logout') return send(req, res, 200, { ok: true }, { 'Set-Cookie': cookie(req, '', 0) });
+
+    if (pathname.startsWith('/api/')) {
+      if (!admin) return send(req, res, 401, { error: 'Du är inte inloggad' });
+      if (route === 'POST /api/items') return send(req, res, 201, store.create(await body(req)), noStore);
+      if (route === 'PATCH /api/items') {
+        const b = await body(req);
+        return send(req, res, 200, { items: store.update(b.ids, b) }, noStore);
+      }
+      if (route === 'POST /api/import') {
+        const b = await body(req);
+        return send(req, res, 200, store.import(b.source, b.items, { full: b.full === true, dry: b.dry === true }), noStore);
+      }
+      if (route === 'GET /api/backup')
+        return send(req, res, 200, JSON.stringify({ version: 1, items: store.items }, null, 1), {
+          ...noStore, 'Content-Disposition': `attachment; filename="anno-${new Date().toISOString().slice(0, 10)}.json"`,
+        });
+      return send(req, res, 404, { error: 'Finns inte' });
+    }
+
+    if (req.method !== 'GET' && req.method !== 'HEAD') return send(req, res, 405, { error: 'Metoden stöds inte' });
+    const file = files.get(pathname === '/' || pathname === '/redigera' ? '/index.html' : pathname);
+    if (!file) return send(req, res, 404, 'Sidan finns inte', { 'Content-Type': MIME['.txt'] });
+    const ext = path.extname(file);
+    send(req, res, 200, fs.readFileSync(file), {
+      'Content-Type': MIME[ext] ?? 'application/octet-stream',
+      ...(ext === '.woff2' && { 'Cache-Control': 'public, max-age=31536000' }),
+    });
+  }
+
+  return http.createServer((req, res) => handle(req, res).catch(err => {
+    const known = err instanceof InputError;
+    if (!known) console.error(err);
+    if (res.headersSent) return res.destroy();
+    send(req, res, known ? 400 : 500, { error: known ? err.message : 'Något gick fel på servern' }, { Connection: 'close' });
+  }));
+}
+
+if (import.meta.main ?? process.argv[1] === import.meta.filename) {
+  const port = Number(process.env.PORT) || 3000;
+  const app = createApp({
+    dataDir: process.env.DATA_DIR || path.join(import.meta.dirname, 'data'),
+    password: process.env.ADMIN_PASSWORD,
+  });
+  app.listen(port, process.env.HOST || '127.0.0.1', () => console.log(`Anno körs på http://localhost:${port}`));
+}

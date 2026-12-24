@@ -1,0 +1,106 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Store } from '../lib/store.js';
+import { createApp } from '../server.js';
+import { parseCSV, detect, trakt, unzip } from '../public/import.js';
+import { deflateRawSync } from 'node:zlib';
+
+const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'anno-'));
+const play = (season, number, watched_at, title = 'Serien') => ({ watched_at, episode: { season, number }, show: { title, year: 2020, ids: { trakt: 1, slug: 'serien' } } });
+
+test('CSV med citattecken, komma och radbrytning', () => {
+  assert.deepEqual(parseCSV('\uFEFFa,b\r\n"x, ""y""","rad\n2"\r\n'), [{ a: 'x, "y"', b: 'rad\n2' }]);
+});
+
+test('Letterboxd: dagbok är säker, betyg utan dagbok är osäkra, raderade hoppas över', () => {
+  const diary = 'Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n2025-01-03,Heat,1995,https://boxd.it/a,4.5,,,2024-12-31\n';
+  const [r] = detect([
+    { name: 'diary.csv', text: diary },
+    { name: 'deleted/diary.csv', text: diary.replace('Heat', 'Raderad') },
+    { name: 'ratings.csv', text: 'Date,Name,Year,Letterboxd URI,Rating\n2025-01-03,Heat,1995,https://boxd.it/b,4.5\n2023-05-05,Alien,1979,https://boxd.it/c,5\n' },
+    { name: 'watched.csv', text: 'Date,Name,Year,Letterboxd URI\n2023-05-05,Alien,1979,https://boxd.it/c\n2023-05-06,Jaws,1975,https://boxd.it/d\n' },
+  ]);
+  assert.equal(r.full, true);
+  assert.deepEqual(r.items.map(i => [i.title, i.date, i.rating, i.unsure]),
+    [['Heat', '2024-12-31', 4.5, false], ['Alien', '2023-05-05', 5, true], ['Jaws', '2023-05-06', null, true]]);
+});
+
+test('Goodreads: bara lästa böcker, 0 är inget betyg', () => {
+  const [r] = detect([{ name: 'g.csv', text: 'Book Id,Title,Author,My Rating,Year Published,Original Publication Year,Date Read,Date Added,Exclusive Shelf\n1,"Dune (Dune, #1)",Frank  Herbert,0,1990,1965,2024/03/02,2024/01/01,read\n2,B,C,3,2000,,,2022/02/02,read\n3,D,E,0,2000,,,2022/02/02,to-read\n' }]);
+  assert.deepEqual(r.items.map(i => [i.title, i.creator, i.released, i.date, i.rating, i.unsure]),
+    [['Dune', 'Frank Herbert', 1965, '2024-03-02', null, false], ['B', 'C', 2000, '2022-02-02', 3, true]]);
+});
+
+test('Trakt: säsongen hamnar på året den sågs klart, i svensk tid', () => {
+  const items = trakt([[play(1, 1, '2024-05-01T20:00:00Z'), play(2, 1, '2024-12-30T20:00:00Z'), play(2, 2, '2024-12-31T23:30:00Z')]]);
+  assert.deepEqual(items.map(i => [i.date, i.detail]), [['2024-05-01', 'Säsong 1'], ['2025-01-01', 'Säsong 2']]);
+});
+
+test('Trakt: enstaka omsett avsnitt flyttar inget, hel omtitt ger ny rad', () => {
+  const first = [1, 2, 3, 4].map(n => play(1, n, `2022-01-0${n}T20:00:00Z`));
+  assert.equal(trakt([[...first, play(1, 1, '2024-01-01T20:00:00Z')]]).length, 1);
+  assert.equal(trakt([[...first, ...[1, 2, 3].map(n => play(1, n, `2024-01-0${n}T20:00:00Z`))]]).length, 2);
+});
+
+test('Trakt: seriens betyg halveras till femgradig skala', () => {
+  const p = play(1, 1, '2024-05-01T20:00:00Z');
+  assert.equal(trakt([[p], [{ rated_at: 'x', rating: 9, type: 'show', show: p.show }]])[0].rating, 4.5);
+});
+
+test('zip läses, även komprimerad', async () => {
+  const name = Buffer.from('a.csv'), data = Buffer.from('a,b\n1,2\n'.repeat(50)), z = deflateRawSync(data);
+  const l = Buffer.alloc(30), c = Buffer.alloc(46), e = Buffer.alloc(22);
+  l.writeUInt32LE(0x04034b50); l.writeUInt16LE(name.length, 26);
+  c.writeUInt32LE(0x02014b50); c.writeUInt16LE(8, 10); c.writeUInt32LE(z.length, 20); c.writeUInt16LE(name.length, 28);
+  e.writeUInt32LE(0x06054b50); e.writeUInt16LE(1, 10); e.writeUInt32LE(30 + name.length + z.length, 16);
+  const all = Buffer.concat([l, name, z, c, name, e]);
+  const [f] = await unzip(all.buffer.slice(all.byteOffset, all.byteOffset + all.length));
+  assert.equal(f.text, data.toString());
+});
+
+test('egna ändringar och borttagningar överlever ny import', () => {
+  const d = dir(), s = new Store(d);
+  const item = (key, o) => ({ key, type: 'film', title: key, date: '2024-01-01', rating: 3, ...o });
+  s.import('letterboxd', [item('a'), item('b'), item('c')], { full: true });
+  s.update(['letterboxd:a'], { set: { date: '2021' } });
+  s.update(['letterboxd:b'], { action: 'delete' });
+  const count = s.import('letterboxd', [item('a', { rating: 5 }), item('b')], { full: true });
+  assert.deepEqual(count, { added: 0, updated: 1, unchanged: 0, removed: 1, keptDeleted: 1 });
+  assert.deepEqual(new Store(d).public().map(i => [i.title, i.date, i.rating]), [['a', '2021', 5]]);
+});
+
+test('säkert datum skrivs inte över av osäkert', () => {
+  const s = new Store(dir()), b = { key: '1', type: 'book', title: 'B', date: '2022-02-02' };
+  s.import('goodreads', [b]);
+  s.import('goodreads', [{ ...b, date: '2020-01-01', unsure: true }]);
+  assert.equal(s.all()[0].date, '2022-02-02');
+  assert.equal(s.all()[0].unsure, false);
+});
+
+test('servern: skrivning kräver inloggning och publika svar saknar interna fält', async t => {
+  assert.throws(() => createApp({ dataDir: dir(), password: 'kort' }));
+  const app = createApp({ dataDir: dir(), password: 'ett-langt-losenord' });
+  await new Promise(r => app.listen(0, '127.0.0.1', r));
+  t.after(() => { app.close(); app.closeAllConnections(); });
+  const base = `http://127.0.0.1:${app.address().port}`;
+  const call = (method, url, body, cookie = '') => fetch(base + url, { method, headers: { 'Content-Type': 'application/json', cookie }, body: body && JSON.stringify(body) });
+  const film = { type: 'film', title: 'Heat', date: '2024-01-01', rating: 4.5 };
+  for (const [m, u] of [['POST', '/api/items'], ['PATCH', '/api/items'], ['POST', '/api/import'], ['GET', '/api/backup']])
+    assert.equal((await call(m, u, m === 'GET' ? undefined : film)).status, 401);
+  assert.equal((await call('POST', '/api/login', { password: 'fel' })).status, 401);
+  assert.equal((await call('POST', '/api/items', film, 'anno=99999999999999.falsk')).status, 401);
+  const login = await call('POST', '/api/login', { password: 'ett-langt-losenord' });
+  assert.match(login.headers.get('set-cookie'), /HttpOnly; SameSite=Strict/);
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  const made = await (await call('POST', '/api/items', film, cookie)).json();
+  await call('POST', '/api/items', { ...film, title: 'Odaterad', date: null }, cookie);
+  assert.equal((await call('PATCH', '/api/items', { ids: [made.id], set: { url: 'javascript:alert(1)' } }, cookie)).status, 400);
+  const pub = await (await call('GET', '/api/items')).json();
+  assert.equal(pub.admin, false);
+  assert.equal(pub.items.length, 1);
+  assert.ok(!('source' in pub.items[0]) && !('deleted' in pub.items[0]));
+  assert.equal((await fetch(base + '/..%2fserver.js')).status, 404);
+});
