@@ -278,6 +278,7 @@
   <h2 id="posters-h">{{t.editor.changeImage}}</h2>
   <form id="poster-search" class="inline"><input name="q" aria-label="{{t.images.search}}" required maxlength="300"><button class="btn solid">{{t.action.search}}</button></form>
   <p class="error" role="alert"></p>
+  <label class="check" id="with-details"><input type="checkbox"> <span></span></label>
   <div id="candidates" class="candidates"></div>
   <form id="poster-url" class="inline"><input name="url" type="url" placeholder="{{t.images.urlPlaceholder}}" aria-label="{{t.images.url}}" pattern="https://.*" title="{{t.images.urlFormat}}" required><button class="btn">{{t.action.use}}</button></form>
   <div class="actions"><button type="button" class="btn quiet" id="poster-none">{{t.images.none}}</button><button type="button" class="btn quiet" id="poster-auto">{{t.images.auto}}</button><span class="spacer"></span><button type="button" class="btn quiet" data-close>{{t.action.close}}</button></div>

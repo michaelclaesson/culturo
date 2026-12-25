@@ -85,11 +85,11 @@ Games work without any keys: you can import them and fill them in yourself. With
 
 The keys stay on the server. IGDB is [free for non-commercial use](https://api-docs.igdb.com/#account-creation). It asks commercial partners for visible credit, and Culturo always gives it under **About the site and sources**.
 
-An imported game only gets a cover when the name matches exactly and the platform does not contradict it. If several games share the name, such as an original and its remake, it gets none unless one fits the platform better or is clearly better known. Choose one yourself under **Edit → Change image**.
+An imported game only gets a cover when the name matches exactly and the platform does not contradict it. If several games share the name, such as an original and its remake, it gets none unless one fits the platform better or is clearly better known. Choose the right one yourself under **Edit → Choose game or image**. The year, developer and link then come along with the cover, but never replace what you have filled in yourself. Untick **Also get the year, developer and link** to change only the image.
 
 ### Links to TMDB and IMDb
 
-With a `TMDB_TOKEN`, films and series get links to TMDB and IMDb under the title. They are looked up in the background. For imported entries, a link is only added when title and year match, so some entries may lack one. To search again, select the entries in `/edit` and choose **Get links**.
+With a `TMDB_TOKEN`, films and series get links to TMDB and IMDb under the title. They are looked up in the background. For imported entries, a link is only added when title and year match, so some entries may lack one. To search again, select the entries in `/edit` and choose **Get links**. If the wrong film or series was found, choose the right one under **Edit → Choose film or image** or **Choose series or image**.
 
 ### Roadmap
 
@@ -239,7 +239,7 @@ Neither `data/` nor `.env` is tracked by git. Keep it that way.
 - Film and series posters come from TMDB. They are fetched again after 150 days, because TMDB allows images to be stored for at most six months.
 - Book covers come from Open Library, also for books found in Libris or Google Books.
 - Game covers come from IGDB. They are saved on your server, so visitors never load anything from IGDB.
-- You can choose another image for any entry under **Edit → Change image**.
+- You can choose another image for any entry under **Edit**, with the button next to the current image.
 - To look up Swedish book titles, select books on `/edit` and choose **Get Swedish title**. Titles come from Libris and are only filled in when the original title matches exactly. Titles you have already filled in are never overwritten. The settings for Swedish titles are only shown when the site is in Swedish or the list already has Swedish titles.
 
 ## Development

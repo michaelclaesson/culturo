@@ -220,3 +220,45 @@ test('besökare ser bilden och länken till en film som valts i sökningen', asy
   const [item] = (await call('GET', '/api/items', undefined, { visitor: true })).data.items;
   assert.ok(item.poster && item.links?.tmdb && !('ref' in item));
 });
+
+test('den valda träffen ger spelet uppgifter, även för omspelningar, men egna uppgifter ligger kvar', async t => {
+  const by = name => ({ involved_companies: [{ developer: true, company: { name } }] });
+  const all = [hit(7, 'Mossriket', 2005, by('Studio Lav')), hit(8, 'Mossriket', 2023, by('Studio Mossa'))];
+  const { f } = fake(body => Response.json(/search/.test(body) ? all : all.filter(g => body.includes(`where id = ${g.id};`))));
+  const call = await start(t, { twitch: { id: 'hemligt-id', secret: 'hemlig-nyckel' }, posterOptions: { bookDelay: 0, fetch: f } });
+  const game = (key, o) => ({ key, type: 'game', title: 'Mossriket', platform: 'PC', date: '2024-01-01', ...o });
+  const rows = [game('a'), game('b', { date: '2024-02-01' }), game('c', { platform: 'Xbox One' })];
+  const load = async items => (await call('POST', '/api/import', { source: 'howlongtobeat', items, full: true })).data;
+  const seen = async () => (await call('GET', '/api/items')).data.items.map(i => [i.released, i.creator, i.ref ?? null, !!i.poster]);
+  const pick = (n, work) => call('PUT', '/api/posters', { id: 'howlongtobeat:a', ref: `igdb:co${n}`, work });
+  await load(rows);
+  const { results } = (await call('POST', '/api/posters/search', { id: 'howlongtobeat:a', q: 'Mossriket' })).data;
+  assert.deepEqual(results.map(r => [r.work, r.label]), [['game/7', 'Mossriket, 2005, Studio Lav'], ['game/8', 'Mossriket, 2023, Studio Mossa']]);
+
+  assert.equal((await pick(7, null)).status, 200);
+  assert.deepEqual((await seen())[0], [null, null, null, true], 'bara bilden');
+  assert.equal((await pick(7, 'game/7')).status, 200);
+  const old = [2005, 'Studio Lav', 'game/7', true], other = [null, null, null, false];
+  assert.deepEqual((await seen()).slice(0, 2), [old, old]);
+  assert.deepEqual((await seen())[2].slice(0, 3), other.slice(0, 3), 'en annan plattform kan vara en annan utgåva');
+
+  await call('PATCH', '/api/items', { ids: ['howlongtobeat:b'], set: { creator: 'Jag' } });
+  await pick(8, 'game/8');
+  assert.deepEqual((await seen()).slice(0, 2), [[2023, 'Studio Mossa', 'game/8', true], [2023, 'Jag', 'game/8', true]]);
+
+  assert.equal((await load([...rows, game('d', { date: '2024-03-01' })])).unchanged, 3);
+  assert.deepEqual((await seen())[3], [2023, 'Studio Mossa', 'game/8', true], 'en senare omspelning följer med');
+  for (const bad of ['movie/5', 'game/x', 5]) assert.equal((await pick(7, bad)).status, 400);
+  assert.equal((await seen())[0][2], 'game/8');
+});
+
+test('en film får rätt länkar när man väljer en annan träff', async t => {
+  const f = async url => { const u = new URL(url), id = /\/movie\/(\d+)/.exec(u.pathname)?.[1]; return u.host === 'image.tmdb.org' ? new Response(jpg) : Response.json(u.pathname.endsWith('/external_ids') ? { imdb_id: `tt${id}` }
+    : u.pathname.endsWith('/multi') ? { results: [{ id: 6, media_type: 'movie', title: 'Påhittad', release_date: '1999-01-01', poster_path: '/b.jpg' }] } : { results: [], poster_path: '/b.jpg' }); };
+  const call = await start(t, { posterOptions: { token: 't', bookDelay: 0, fetch: f } });
+  const { id } = (await call('POST', '/api/items', { type: 'film', title: 'Påhittad', date: '2024-01-01', ref: 'movie/5' })).data;
+  const [r] = (await call('POST', '/api/posters/search', { id, q: 'Påhittad' })).data.results;
+  assert.equal((await call('PUT', '/api/posters', { id, ref: r.ref, work: r.work })).status, 200);
+  const [item] = (await call('GET', '/api/items')).data.items;
+  assert.deepEqual([item.links, !!item.poster], [{ tmdb: 'https://www.themoviedb.org/movie/6', imdb: 'https://www.imdb.com/title/tt6/' }, true]);
+});

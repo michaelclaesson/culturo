@@ -588,7 +588,10 @@ function openEditor(item, work = null, start = {}) {
   // Kopplingen styr bild och länkar. Den går att ta bort om man valde fel.
   showTypeFields();
   f.linked.checked = true;
-  if (item) $('#editor-poster').replaceChildren(posterEl(item));
+  if (item) {
+    $('#editor-poster').replaceChildren(posterEl(item));
+    $('#open-posters').textContent = pickText(item);
+  }
   $('#editor-delete').hidden = !item || item.deleted;
   $('#editor-reset').hidden = !item?.edited || item.source === 'manual';
   $('#editor .error').textContent = '';
@@ -780,25 +783,38 @@ async function searchPosters() {
   box.replaceChildren(el('p', {}, t('images.searching')));
   try {
     const { results } = await api('POST', '/api/posters/search', { id: editItem.id, q: $('#poster-search').elements.q.value });
-    box.replaceChildren(...results.map(r => el('button', { type: 'button', title: r.label, onclick: () => choosePoster(r.ref) },
+    box.replaceChildren(...results.map(r => el('button', { type: 'button', title: r.label, onclick: () => choosePoster(r.ref, refFits(editItem.type, r.work) && $('#with-details input').checked ? r.work : null) },
       el('img', { src: r.thumb, alt: '', loading: 'lazy' }), el('span', {}, r.label))));
     if (!results.length) box.replaceChildren(el('p', {}, t('images.noResults')));
   } catch (x) { box.replaceChildren(); err.textContent = explain(x); }
 }
-async function choosePoster(ref) {
+async function choosePoster(ref, work = null) {
   $('#posters .error').textContent = '';
   try {
-    await api('PUT', '/api/posters', { id: editItem.id, ref });
+    await api('PUT', '/api/posters', { id: editItem.id, ref, work });
     await refreshPosters();
-    editItem = state.items.find(i => i.id === editItem.id);
+    const before = editItem, f = $('#editor-form').elements;
+    editItem = state.items.find(i => i.id === before.id);
+    // Visa de nya uppgifterna, men låt det man redan har hunnit skriva stå kvar.
+    for (const k of ['released', 'creator', 'url']) if (f[k].value === String(before[k] ?? '')) f[k].value = editItem[k] ?? '';
+    if (work) f.linked.checked = true;
+    showTypeFields();
+    watchPosters();
     $('#editor-poster').replaceChildren(posterEl(editItem));
     $('#posters').close();
-    toast(t(ref === null ? 'images.removed' : ref === 'auto' && !editItem.poster ? 'images.notFound' : 'images.changed'));
+    toast(t(ref === null ? 'images.removed' : ref === 'auto' && !editItem.poster ? 'images.notFound' : work ? 'images.linked' : 'images.changed'));
   } catch (x) { $('#posters .error').textContent = explain(x); }
 }
+const pickText = i => i.type === 'game' ? t('images.pickGame') : i.type === 'film' ? t('images.pickFilm') : i.type === 'series' ? t('images.pickSeries') : t('editor.changeImage');
 $('#open-posters').onclick = () => {
   $('#poster-search').elements.q.value = editItem.title;
   $('#poster-url').reset();
+  // Böcker har ingen koppling till ett verk, så där byts bara bilden.
+  const game = editItem.type === 'game';
+  $('#posters-h').textContent = pickText(editItem);
+  $('#with-details').hidden = editItem.type === 'book';
+  $('#with-details input').checked = true;
+  $('#with-details span').textContent = t(game ? 'images.detailsGame' : 'images.details');
   $('#posters').showModal();
   searchPosters();
 };

@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { createHash, createHmac, scryptSync, timingSafeEqual, randomBytes } from 'node:crypto';
-import { Store, InputError } from './lib/store.js';
+import { Store, InputError, clean } from './lib/store.js';
 import { Languages } from './lib/languages.js';
-import { Posters } from './lib/posters.js';
+import { Posters, refOf, titleKey, workKey } from './lib/posters.js';
 import { Links } from './lib/links.js';
 import { Games, Igdb } from './lib/igdb.js';
 import { TOOL, fillPage } from './lib/brand.js';
@@ -43,6 +43,34 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
   const withExtras = i => ({ ...i, ...extras(i) });
   // Den valda träffen lämnar aldrig servern, men behövs för att hitta bilden och länkarna till besökare.
   const forVisitors = i => ({ ...i, ...extras(store.view(i.id)) });
+
+  // Kopplar posten till verket som bilden hör till, så att uppgifter och länkar följer med.
+  // Omtittar och omspelningar delade bild med posten, så de kopplas också.
+  async function chooseWork(item, ref, work) {
+    const linked = { ...item, ...clean({ ref: work }) };
+    if (!refOf(linked)) throw new InputError('error.image');
+    await posters.choose(linked, ref);
+    if (!Object.hasOwn(store.items, item.id)) throw new InputError('error.gone');
+    const same = store.all().filter(i => i.id === item.id || (workKey(i) === workKey(item) && titleKey(i) === titleKey(item)));
+    store.update(same.map(i => i.id), { set: { ref: work } });
+    // Går det inte att hämta uppgifterna nu görs det i bakgrunden.
+    try {
+      if (item.type === 'game') await games.get(linked, { fresh: true });
+      else await links.fetch([linked]);
+    } catch (e) { console.error(e.message); }
+    syncWorks();
+  }
+
+  // En omtitt som importeras senare får samma verk som man redan har valt för posten med samma titel och år.
+  function linkImported(before) {
+    const chosen = new Map(), found = new Map();
+    for (const i of store.all()) if (store.items[i.id].edit.ref && refOf(i)) chosen.set(titleKey(i), (chosen.get(titleKey(i)) ?? new Set()).add(i.ref));
+    for (const i of store.all()) {
+      const refs = !before.has(i.id) && !i.ref && chosen.get(titleKey(i));
+      if (refs?.size === 1) { const [ref] = refs; found.set(ref, [...found.get(ref) ?? [], i.id]); }
+    }
+    for (const [ref, ids] of found) store.update(ids, { set: { ref } });
+  }
 
   // Filen saknas om bara anno.json har flyttats. Visa då standardlogotypen.
   const logoFile = () => {
@@ -177,7 +205,7 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
         const item = store.view(b.id);
         try {
           if (route.startsWith('PUT')) {
-            await posters.choose(item, b.ref);
+            if (b.work != null) await chooseWork(item, b.ref, b.work); else await posters.choose(item, b.ref);
             return send(req, res, 200, { ok: true }, noStore);
           }
           const q = typeof b.q === 'string' ? b.q.trim().slice(0, 300) : '';
@@ -217,8 +245,8 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
       }
       if (route === 'POST /api/import') {
         const b = await body(req);
-        const dry = b.dry === true, count = store.import(b.source, b.items, { full: b.full === true, dry });
-        if (!dry) syncWorks();
+        const before = new Set(Object.keys(store.items)), dry = b.dry === true, count = store.import(b.source, b.items, { full: b.full === true, dry });
+        if (!dry) { linkImported(before); syncWorks(); }
         return send(req, res, 200, count, noStore);
       }
       if (route === 'POST /api/restore') {
