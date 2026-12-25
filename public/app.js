@@ -317,15 +317,16 @@ function renderSummary() {
   // Quarter ratings are in the same bar as the half below.
   const steps = s.ratings.map((_, i) => { const r = (i + 1) / 2; return { short: i % 2 ? grade(r) : '', long: s.quarters[i] ? `${grade(r)}–${grade(r + .25)}` : grade(r) }; });
   const total = (name, value, { known, n }) => el('li', {}, el('span', {}, name), el('strong', {}, value), known < n && el('small', {}, t('summary.known', { known, n })));
+  const { now, before } = s.unsure, leftOut = now && before ? t('summary.unsureBoth', { now, year: state.year, before, last: s.compared })
+    : now || before ? t('summary.unsure', { n: now || before, year: now ? state.year : s.compared }) : null;
   const left = s.favourites.length - FAVOURITES;
   box.querySelector('summary').textContent = t('summary.title', { year: state.year });
   box.querySelector('div').replaceChildren(...[
     part(s.compared ? t('summary.compared', { year: s.compared }) : t('summary.count'), el('ul', {},
       ...s.kinds.map(k => el('li', { class: k.type }, typeIcon(k.type), el('span', {}, t(`types.${k.type}`)), el('strong', {}, String(k.n)), s.compared && el('small', {}, change(k.n - k.before)))),
       ),
-      // Otherwise the numbers seem wrong next to those in the filter, which count everything.
-      s.unsure.before ? el('p', { class: 'hint' }, t('summary.unsureBoth', { now: s.unsure.now, year: state.year, before: s.unsure.before, last: s.compared }))
-        : s.unsure.now > 0 && el('p', { class: 'hint' }, t('summary.unsure', { n: s.unsure.now }))),
+      // Tells the owner why the numbers differ from those in the filter. Visitors have no use for it.
+      signedIn && leftOut && el('p', { class: 'hint' }, leftOut)),
     s.totals.length && part(t('summary.time'), el('ul', {}, ...s.totals.map(k => total(t(`summary.${k.name}`), k.name === 'pages' ? decimals.format(k.sum) : playTime(k.sum), k)))),
     s.longest.length && part(t('summary.longest'), el('ul', {}, ...s.longest.map(({ item: i, value }) => el('li', { class: i.type }, typeIcon(i.type), el('span', {}, titleOf(i)),
       el('small', {}, i.type === 'book' ? t('summary.pageCount', { n: value, pages: decimals.format(value) }) : i.type === 'film' ? duration(value) : playTime(value)))))),
