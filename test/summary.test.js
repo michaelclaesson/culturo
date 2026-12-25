@@ -25,6 +25,11 @@ test('uncertain dates are left out entirely, and dates without a month do not co
   assert.deepEqual(s.months, [0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0]);
   assert.deepEqual(s.busiest, [4]);
   assert.deepEqual([s.kinds[0].n, s.average], [3, null]);
+  // The number left out is shown, for the year before only when it is compared.
+  assert.deepEqual(s.unsure, { now: 2, before: 0 });
+  const list = [1, 2, 3].map(n => item(`2026-01-0${n}`)).concat(item('2025-01-01', 1, { unsure: true }), item('2025-01-01', 1, { unsure: true, type: 'book' }));
+  assert.deepEqual(summarize(list, '2026').unsure, { now: 0, before: 0 });
+  assert.deepEqual(summarize([...list, item('2025-02-01')], '2026', 'film').unsure, { now: 0, before: 1 });
 });
 
 test('rewatches give one favourite, and names are counted per type', () => {

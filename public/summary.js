@@ -11,6 +11,7 @@ export function summarize(items, year, type = '') {
   const inYear = y => items.filter(i => !i.unsure && i.date?.startsWith(y) && (!type || i.type === type));
   const now = inYear(year), last = String(year - 1), before = inYear(last);
   if (now.length < 3) return null;
+  const left = y => items.filter(i => i.unsure && i.date?.startsWith(y) && (!type || i.type === type)).length;
 
   const have = count(now, i => i.type), had = count(before, i => i.type);
   const kinds = KINDS.filter(k => have.has(k) || had.has(k)).map(k => ({ type: k, n: have.get(k) ?? 0, before: had.get(k) ?? 0 }));
@@ -51,7 +52,7 @@ export function summarize(items, year, type = '') {
   });
 
   return {
-    kinds, compared: before.length ? last : null,
+    kinds, compared: before.length ? last : null, unsure: { now: left(year), before: before.length ? left(last) : 0 },
     totals, longest,
     average: rated.length ? rated.reduce((sum, i) => sum + i.rating, 0) / rated.length : null,
     ratings, quarters, top: rated.length ? top : null, favourites, months, busiest: busiest.length < 3 ? busiest : [], names,

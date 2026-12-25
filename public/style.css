@@ -140,6 +140,7 @@ main { padding: .75rem var(--gutter) 0; }
 .summary section:not(.favourites) li { display: flex; align-items: baseline; gap: .5rem; padding: .1rem 0; }
 .summary li .type-icon { flex: none; align-self: center; }
 .summary li span:not(.sr, .poster) { min-width: 0; overflow-wrap: anywhere; }
+.summary .hint { margin: .5rem 0 0; font-size: .9rem; }
 .summary li strong { font-variant-numeric: tabular-nums; } .summary small, .summary .left { color: var(--soft); }
 .favourites { grid-column: 1 / -1; } .favourites ul { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
 .favourites .poster { display: grid; width: 4.5rem; }
