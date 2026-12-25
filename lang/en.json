@@ -86,6 +86,7 @@
   "admin.showUnrated": "Unrated",
   "admin.showUnsure": "Uncertain date",
   "admin.showUndated": "No date",
+  "admin.showNoImage": "No image",
   "admin.showEdited": "Edited by me",
   "admin.showHidden": "Hidden from visitors",
   "admin.showDeleted": "Deleted",

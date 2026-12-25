@@ -86,6 +86,7 @@
   "admin.showUnrated": "Utan betyg",
   "admin.showUnsure": "Osäkert datum",
   "admin.showUndated": "Saknar datum",
+  "admin.showNoImage": "Saknar bild",
   "admin.showEdited": "Ändrade av mig",
   "admin.showHidden": "Dolda för besökare",
   "admin.showDeleted": "Borttagna",

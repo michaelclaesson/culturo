@@ -94,7 +94,7 @@ function playTime(minutes) {
   return new Intl.NumberFormat(lang, { style: 'unit', unit, unitDisplay: 'short' }).format(value);
 }
 const alive = i => state.status === 'deleted' ? i.deleted : !i.deleted;
-const STATUS = { undated: i => !i.date, unrated: i => i.rating == null, unsure: i => i.unsure, edited: i => i.edited, hidden: i => i.hidden };
+const STATUS = { undated: i => !i.date, noImage: i => !i.poster, unrated: i => i.rating == null, unsure: i => i.unsure, edited: i => i.edited, hidden: i => i.hidden };
 
 function compare(a, b) {
   const dir = state.asc ? 1 : -1;
@@ -683,7 +683,7 @@ $('#editor-undate').onclick = () => {
 $('#editor-delete').onclick = attempt(async () => { await remove([editItem.id]); $('#editor').close(); });
 $('#editor-reset').onclick = attempt(async () => { await patch([editItem.id], { action: 'reset' }); $('#editor').close(); toast(t('editor.resetDone')); });
 
-$('#status').onchange = e => go({ status: e.target.value, ...(e.target.value === 'undated' && { year: 'all' }) });
+$('#status').onchange = e => go({ status: e.target.value, ...(['undated', 'noImage'].includes(e.target.value) && { year: 'all' }) });
 $('#search').oninput = e => {
   state.search = e.target.value;
   clearTimeout(searchTimer);
