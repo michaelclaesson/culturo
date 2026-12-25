@@ -71,6 +71,7 @@
   "rating.clearFor": "Ta bort: {label}",
   "rating.saved": "{title} fick {rating}",
   "rating.removed": "Betyget för {title} är borttaget",
+  "admin.open": "Administrera",
   "admin.label": "Redigering",
   "admin.import": "Importera data",
   "admin.add": "Lägg till",

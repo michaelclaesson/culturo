@@ -5,6 +5,7 @@ const $ = s => document.querySelector(s);
 const TYPES = ['', 'film', 'series', 'book'];
 const SITE = document.title; // Servern har fyllt i sidans namn.
 const editing = location.pathname === '/edit';
+$('#to-edit').hidden = editing;
 const collator = new Intl.Collator(lang, { numeric: true, sensitivity: 'base' });
 const decimals = new Intl.NumberFormat(lang, { maximumFractionDigits: 2 });
 const grade = n => decimals.format(n);
@@ -349,8 +350,6 @@ async function load(fresh) {
   state.items = data.items;
   state.settings = data.settings;
   state.admin = editing && data.admin;
-  $('#to-edit').hidden = editing;
-  if (data.admin) $('#to-edit').textContent = t('action.edit');
   if (editing && !data.admin) {
     showLogin();
     return;

@@ -71,6 +71,7 @@
   "rating.clearFor": "Remove: {label}",
   "rating.saved": "{title} was rated {rating}",
   "rating.removed": "The rating for {title} was removed",
+  "admin.open": "Manage",
   "admin.label": "Editing",
   "admin.import": "Import data",
   "admin.add": "Add",

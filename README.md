@@ -60,7 +60,7 @@ Planned, but not supported yet:
 
 ## Make it yours
 
-Log in at `/edit`, or with **Log in** at the top right of the page, and open **Tools → Site settings**.
+Log in at `/edit`, or with **Manage** at the top right of the page, and open **Tools → Site settings**.
 
 | Setting | Tab | Default |
 |---|---|---|
