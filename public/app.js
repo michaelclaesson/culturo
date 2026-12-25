@@ -62,6 +62,14 @@ function toast(msg, undo) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.hidden = true; }, undo ? 8000 : 4000);
 }
+// Det som pågår ligger kvar i hörnet tills det är klart. Det man själv har startat visas före det som sker i bakgrunden.
+const working = {};
+function progress(job, text) {
+  working[job] = text;
+  const now = working.own ?? working.background;
+  if (now) $('#progress span').textContent = now;
+  $('#progress').hidden = !now;
+}
 const attempt = fn => async (...a) => { try { return await fn(...a); } catch (e) { toast(explain(e)); } };
 
 // --- Urval och sortering ---
@@ -184,8 +192,9 @@ function rowEl(i) {
   // Den andra titeln står under, så att båda alltid går att se.
   const name = titleOf(i);
   if (i.titleSv && i.titleSv !== i.title) meta.unshift(name === i.title ? el('span', { class: 'swedish', lang: 'sv' }, i.titleSv) : el('span', { class: 'original' }, i.title));
-  for (const [k, site] of [['tmdb', 'TMDB'], ['imdb', 'IMDb']]) if (i.links?.[k])
-    meta.push(el('span', { class: 'out' }, el('a', { href: i.links[k], target: '_blank', rel: 'noopener', 'aria-label': t('item.linkTo', { title: name, site }) }, site)));
+  const out = [['imdb', 'IMDb'], ['tmdb', 'TMDB']].filter(([k]) => i.links?.[k])
+    .map(([k, site]) => el('a', { class: k, href: i.links[k], target: '_blank', rel: 'noopener', 'aria-label': t('item.linkTo', { title: name, site }) }, site));
+  if (out.length) meta.push(el('span', { class: 'out' }, ...out));
   if (state.admin && i.unsure) meta.push(el('span', { class: 'flag' }, t('item.unsure')));
   if (state.admin && i.hidden) meta.push(el('span', { class: 'flag' }, t('item.hidden')));
   const title = el('h2', { class: 'title' }, i.url ? el('a', { href: i.url, target: '_blank', rel: 'noopener' }, name) : name);
@@ -471,14 +480,14 @@ $('#bulk-swedish').onclick = attempt(async e => {
   button.disabled = true;
   try {
     for (let n = 0; n < ids.length; n += 5) {
-      toast(t('bulk.libris', { left: ids.length - n }));
+      progress('own', t('bulk.libris', { left: ids.length - n }));
       const { items } = await api('POST', '/api/swedish', { ids: ids.slice(n, n + 5) });
       const byId = new Map(items.map(i => [i.id, i]));
       state.items = state.items.map(i => byId.get(i.id) ?? i);
       found += items.length;
     }
     toast(t('bulk.librisDone', { found, n: ids.length }));
-  } finally { button.disabled = false; render(); }
+  } finally { progress('own', null); button.disabled = false; render(); }
 });
 $('#bulk-links').onclick = attempt(async e => {
   const button = e.currentTarget, ids = state.items.filter(i => state.selected.has(i.id) && lacksLinks(i)).map(i => i.id);
@@ -486,11 +495,12 @@ $('#bulk-links').onclick = attempt(async e => {
   button.disabled = true;
   try {
     for (let n = 0; n < ids.length; n += 20) {
-      toast(t('bulk.linksPending', { left: ids.length - n }));
+      progress('own', t('bulk.linksPending', { left: ids.length - n }));
       found += (await api('POST', '/api/links', { ids: ids.slice(n, n + 20) })).found;
     }
     toast(t('bulk.linksDone', { found, n: ids.length }));
   } finally {
+    progress('own', null);
     button.disabled = false;
     // Omtittar av samma verk kan också ha fått länkar.
     await refreshPosters();
@@ -516,11 +526,13 @@ async function watchPosters() {
   clearTimeout(posterTimer);
   const line = $('#poster-status');
   let s;
-  try { s = await api('GET', '/api/posters'); } catch { return; }
+  try { s = await api('GET', '/api/posters'); } catch { progress('background', null); return; }
   const was = line.dataset.busy;
   const busy = s.pending + s.links;
   line.dataset.busy = busy ? '1' : '';
-  line.textContent = s.pending ? t('images.pending', { left: s.pending }) : s.links ? t('bulk.linksPending', { left: s.links }) : s.error ?? '';
+  progress('background', s.pending ? t('images.pending', { left: s.pending }) : s.links ? t('bulk.linksPending', { left: s.links }) : null);
+  // Ett fel står kvar ovanför listan tills det är löst.
+  line.textContent = busy ? '' : s.error ?? '';
   line.hidden = !line.textContent;
   if (busy) posterTimer = setTimeout(watchPosters, 2500);
   if (was && !busy) await refreshPosters();

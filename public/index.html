@@ -123,7 +123,10 @@
   <div class="actions"><button type="button" class="btn" id="consent-deny">{{t.consent.deny}}</button><button type="button" class="btn primary" id="consent-allow">{{t.consent.allow}}</button></div>
 </section><!--/matomo-->
 
+<div class="toasts">
+<div id="progress" class="toast" hidden><i class="spinner" aria-hidden="true"></i><span></span></div>
 <div id="toast" class="toast" role="status" hidden><span></span><button type="button" class="btn quiet" hidden>{{t.action.undo}}</button></div>
+</div>
 
 <dialog id="login" aria-labelledby="login-h">
   <form id="login-form">
