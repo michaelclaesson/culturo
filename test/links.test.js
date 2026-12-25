@@ -19,7 +19,7 @@ const setup = (items, handler, d = dir()) => {
 const tmdb = u => Response.json(u.pathname.endsWith('/external_ids') ? { imdb_id: 'tt0113277' } : { results: [r(949, 'Heat', 1995)] });
 const urls = { tmdb: 'https://www.themoviedb.org/movie/949', imdb: 'https://www.imdb.com/title/tt0113277/' };
 
-test('hellre ingen länk än fel länk', () => {
+test('better no link than the wrong one', () => {
   const pick = (list, item = heat) => pickExact(list, item)?.id;
   assert.equal(pick([r(1, 'Heat', 2013), r(2, 'Heat', 1995)]), 2);
   assert.equal(pick([r(1, 'Heat', 1996), r(2, 'Heat', 1995)]), 2);
@@ -28,7 +28,7 @@ test('hellre ingen länk än fel länk', () => {
   assert.equal(pick([{ id: 1, title: 'Heat' }]), undefined);
   assert.equal(pick([r(1, 'Heat', 1995, { vote_count: 50 }), r(2, 'Heat', 1995, { vote_count: 40 })]), undefined);
   assert.equal(pick([r(1, 'Heat', 1995, { vote_count: 3 }), r(2, 'Heat', 1995, { vote_count: 7000 })]), 2);
-  // Ett år fel men känd går före rätt år och nästan okänd, men inte före en film som folk har sett.
+  // One year off but known goes before the right year and almost unknown, but not before a film that people have seen.
   assert.equal(pick([r(1, 'Heat', 1995, { vote_count: 1 }), r(2, 'Heat', 1996, { vote_count: 7000 })]), 2);
   assert.equal(pick([r(1, 'Heat', 1995, { vote_count: 60 }), r(2, 'Heat', 1996, { vote_count: 7000 })]), 1);
   const onion = { title: 'Glass Onion', released: 2022 }, full = 'Glass Onion: A Knives Out Mystery';
@@ -38,7 +38,7 @@ test('hellre ingen länk än fel länk', () => {
   assert.equal(pick([r(1, 'Dead Heat', 1995, { vote_count: 7000 })]), undefined);
 });
 
-test('omtittar delar länk, böcker hoppas över, och svaret sparas', async () => {
+test('rewatches share a link, books are skipped, and the response is saved', async () => {
   const { links, calls, d, posters } = setup([heat, { ...heat, date: '2024' }, { type: 'book', title: 'Heat' }], tmdb);
   await links.sync();
   assert.deepEqual(links.for(heat), urls);
@@ -49,7 +49,7 @@ test('omtittar delar länk, böcker hoppas över, och svaret sparas', async () =
   assert.deepEqual(new Links(d, { posters, getItems: () => [heat] }).for(heat), urls);
 });
 
-test('serier från Trakt använder id:t direkt', async () => {
+test('series from Trakt use the id directly', async () => {
   const show = { type: 'series', title: 'Star Wars: Andor', released: 2022, tmdb: 83867 };
   const { links, calls } = setup([show], tmdb);
   await links.sync();
@@ -57,7 +57,7 @@ test('serier från Trakt använder id:t direkt', async () => {
   assert.equal(links.for(show).tmdb, 'https://www.themoviedb.org/tv/83867');
 });
 
-test('tillfälliga fel sparas inte, och en utebliven träff går att söka om för hand', async () => {
+test('temporary errors are not saved, and a missing match can be searched for again by hand', async () => {
   let answer = () => new Response('', { status: 503 });
   const { links, calls } = setup([heat], u => answer(u));
   await links.sync();
@@ -74,10 +74,10 @@ test('tillfälliga fel sparas inte, och en utebliven träff går att söka om f�
   assert.deepEqual(links.for(heat), urls);
 });
 
-test('besökare kan välja ett annat språk än sidans, och okända val ignoreras', async t => {
+test('visitors can choose another language than the site\'s, and unknown choices are ignored', async t => {
   const d = dir();
   new Store(d).configure({ defaultYear: 'latest', hiddenYears: [], language: 'sv' });
-  const app = createApp({ dataDir: d, password: 'ett-langt-losenord' });
+  const app = createApp({ dataDir: d, password: 'a-long-password' });
   await new Promise(ok => app.listen(0, '127.0.0.1', ok));
   t.after(() => { app.close(); app.closeAllConnections(); });
   const get = (u, cookie = '') => fetch(`http://127.0.0.1:${app.address().port}${u}`, { headers: { cookie } });

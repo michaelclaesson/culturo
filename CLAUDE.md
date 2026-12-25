@@ -1,0 +1,44 @@
+# Culturo
+
+A small self-hosted site for finished films, series, books and games, year by year. See `README.md` for what it does and how it is run.
+
+## Language
+
+The project is developed in the open by people from different countries, so **everything in the repository is in English**: code, identifiers, comments, test names, test data, commit messages, branch names, pull requests and documentation.
+
+The maintainer sometimes writes to Claude in Swedish. Answer in the language they use, but still write everything that ends up in the repository in English.
+
+Swedish is only allowed where the code needs it:
+
+- `lang/sv.json`, the Swedish translation.
+- Values that must be recognised, such as `Säsong 2` typed by a user, Swedish values saved by early versions (`upgrade` in `lib/store.js`) and suffixes in Libris titles.
+- Test data for those cases, such as Swedish book titles from Libris.
+
+Never write texts for users directly in the code. Add a key to both `lang/en.json` and `lang/sv.json` and use `t('key')`, or `{{t.key}}` in `index.html`. English is the fallback for all other languages.
+
+## Commands
+
+- `npm run dev` starts the site on http://localhost:3000 and restarts on changes. It needs a `.env`, see `.env.example`.
+- `npm test` runs all tests. `node --test test/links.test.js` runs one file.
+
+Requires Node 22 or later. There are no dependencies and no build step. Keep it that way unless there is a strong reason.
+
+## Structure
+
+- `server.js`: routes, login and page rendering.
+- `lib/store.js`: the list and settings in `data/anno.json`. Each entry has `src` (imported) and `edit` (the user's changes on top), so a new import never overwrites changes.
+- `lib/posters.js`, `lib/links.js`, `lib/details.js`, `lib/igdb.js`: images, links and details, looked up in the background and cached in `data/`.
+- `lib/search.js`, `lib/libris.js`: search when adding by hand.
+- `public/app.js`: both the public page and `/edit`.
+- `public/import.js`: reads export files in the browser.
+- `public/summary.js`: calculates the year in review.
+
+## Rules
+
+- `data/` holds the user's real list. Never change it when testing. Use a temporary `DATA_DIR` and another port than 3000.
+- Tests never contact real services. Pass in a fake `fetch`.
+- Visitors must never load anything from other sites, except Matomo after they have accepted. Keys, hidden entries and hidden years must never leave the server.
+- Better no match than the wrong one when looking up images, links and details.
+- A temporary error must not be saved as a missing result.
+- Comments explain why, not what.
+- Update `README.md` when something changes for those who use or run the site.

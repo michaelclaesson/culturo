@@ -4,10 +4,10 @@ import { summarize } from './summary.js';
 
 const $ = s => document.querySelector(s);
 const TYPES = ['', 'film', 'series', 'book', 'game'];
-// Bara filmer och serier finns på TMDB. En vald träff gäller bara så länge posten har kvar sin typ.
+// Only films and series are on TMDB. A chosen match only applies as long as the entry keeps its type.
 const onTmdb = type => type === 'film' || type === 'series';
 const refFits = (type, ref) => !!ref && (type === 'game' ? ref.startsWith('game/') : onTmdb(type) && !ref.startsWith('game/'));
-const SITE = document.title; // Servern har fyllt i sidans namn.
+const SITE = document.title; // The server has filled in the name of the site.
 const editing = location.pathname === '/edit';
 $('#to-edit').hidden = editing;
 const collator = new Intl.Collator(lang, { numeric: true, sensitivity: 'base' });
@@ -66,35 +66,35 @@ function toast(msg, undo) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.hidden = true; }, undo ? 8000 : 4000);
 }
-// Det som pågår ligger kvar i hörnet tills det är klart. Det man själv har startat visas före det som sker i bakgrunden.
+// Ongoing work stays in the corner until it is done. What the user started is shown before what happens in the background.
 const working = {};
 function progress(job, text) {
   working[job] = text;
   const now = working.own ?? working.background;
   if (now) $('#progress span').textContent = now;
-  // En öppen dialog ligger överst på sidan. Rutan måste upp i samma lager för att synas.
+  // An open dialog is at the top of the page. The box must be moved to the same layer to be visible.
   if (now && document.querySelector('dialog[open]')) { $('.toasts').hidePopover(); $('.toasts').showPopover(); }
   $('#progress').hidden = !now;
 }
 const attempt = fn => async (...a) => { try { return await fn(...a); } catch (e) { toast(explain(e)); } };
 
-// --- Urval och sortering ---
+// --- Selection and sorting ---
 const yearOf = i => i.date ? i.date.slice(0, 4) : 'none';
-// Titeln som visas först: den svenska om man föredrar det och den finns, annars originalet.
+// The title shown first: the Swedish one if preferred and available, otherwise the original.
 const titleOf = i => (lookOn('swedishTitles') && i.titleSv) || i.title;
 const type = i => t(`type.${i.type}`);
-// Säsonger och omtittar från importen är koder. Det man själv har skrivit visas som det är.
+// Seasons and rewatches from the import are codes. What the user has written is shown as it is.
 function detailOf(i) {
   const code = /^@(rewatch|specials|seasons)(?: (.+))?$/.exec(i.detail ?? '');
   if (code?.[1] === 'rewatch' && i.type === 'game') return t('detail.replay');
   return code ? t(`detail.${code[1]}`, code[2] ? { seasons: code[2], n: /^\d+$/.test(code[2]) ? 1 : 2 } : {}) : i.detail;
 }
-// Speltiden sparas i minuter. I listan räcker hela timmar.
+// Playing time is saved in minutes. Whole hours are enough in the list.
 function playTime(minutes) {
   const [value, unit] = minutes < 60 ? [minutes, 'minute'] : [Math.round(minutes / 60), 'hour'];
   return new Intl.NumberFormat(lang, { style: 'unit', unit, unitDisplay: 'short' }).format(value);
 }
-// En films längd, till exempel "3 tim 21 min".
+// The length of a film, such as "3 hr 21 min".
 const duration = minutes => [[Math.floor(minutes / 60), 'hour'], [minutes % 60, 'minute']].filter(([n]) => n)
   .map(([n, unit]) => new Intl.NumberFormat(lang, { style: 'unit', unit, unitDisplay: 'short' }).format(n)).join(' ');
 const alive = i => state.status === 'deleted' ? i.deleted : !i.deleted;
@@ -117,9 +117,9 @@ function current() {
   return { inYear, rows: inYear.filter(i => !state.type || i.type === state.type).sort(compare) };
 }
 
-// --- Visning ---
+// --- Display ---
 const STAR = [0, 1, 2, 3, 4].map(i => `M${i * 20 + 10} 1l2.7 5.9 6.4.7-4.8 4.3 1.4 6.3-5.7-3.2-5.7 3.2 1.4-6.3L${i * 20 + .9} 7.6l6.4-.7z`).join('');
-// Tv, filmremsa, bok och handkontroll: Lucide, lucide.dev, ISC-licens, © Lucide Contributors. Rektanglar och linjer är omskrivna till path, så att varje ikon är ett enda element.
+// TV, film strip, book and gamepad: Lucide, lucide.dev, ISC license, © Lucide Contributors. Rectangles and lines are rewritten as paths, so that each icon is a single element.
 const ICONS = {
   film: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM7 3v18M3 7.5h4M3 12h18M3 16.5h4M17 3v18M17 7.5h4M17 16.5h4',
   series: 'M17 2l-5 5-5-5M4 7h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z',
@@ -139,7 +139,7 @@ function dateText(d) {
   return new Date(d + 'T12:00:00').toLocaleDateString(lang,
     { day: 'numeric', month: 'short', ...(state.year === 'all' && { year: 'numeric' }) });
 }
-// Betyg i kvartssteg. Håll över för att se betyget, klicka för att välja. onpick får det nya och det förra värdet.
+// Ratings in steps of a quarter. Hover to see the rating, click to choose. onpick gets the new and the previous value.
 function ratingPicker(label, value, onpick) {
   let saved = value ?? null, shown = saved, pressed = false;
   const on = svg('0 0 100 20', STAR, 'on'), number = el('span', { class: 'number', 'aria-hidden': 'true' });
@@ -167,7 +167,7 @@ function ratingPicker(label, value, onpick) {
     onpointerup: e => { if (pressed) { pressed = false; pick(at(e)); } },
     onpointercancel: () => { pressed = false; show(saved); },
     onpointerleave: () => { if (!pressed) show(saved); },
-    // Piltangenterna provar ett betyg. Det sparas med Enter eller när man går vidare, inte för varje steg.
+    // The arrow keys try a rating. It is saved with Enter or when moving on, not for each step.
     onkeydown: e => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const step = { ArrowRight: .25, ArrowUp: .25, ArrowLeft: -.25, ArrowDown: -.25 }[e.key];
@@ -196,7 +196,7 @@ function posterEl(i) {
 function ratingCell(i) {
   const cell = el('div', { class: 'rate' });
   const draw = () => cell.replaceChildren(ratingPicker(t('rating.for', { title: titleOf(i) }), i.rating, save));
-  // Raden ligger kvar där den är tills listan ritas om, så att den inte hoppar iväg under pekaren.
+  // The row stays where it is until the list is redrawn, so that it does not jump away from under the pointer.
   const set = async rating => {
     await patch([i.id], { set: { rating } }, false);
     Object.assign(i, state.items.find(x => x.id === i.id));
@@ -211,10 +211,10 @@ function ratingCell(i) {
 
 function rowEl(i) {
   const meta = [i.creator, detailOf(i), i.released, ...(i.type === 'game' ? [i.platform, i.minutes && playTime(i.minutes)] : [])].filter(v => v != null && v !== '').map(v => el('span', {}, String(v)));
-  // Den andra titeln står under, så att båda alltid går att se.
+  // The other title is shown below, so that both can always be seen.
   const name = titleOf(i);
   if (i.titleSv && i.titleSv !== i.title) meta.unshift(name === i.title ? el('span', { class: 'swedish', lang: 'sv' }, i.titleSv) : el('span', { class: 'original' }, i.title));
-  // Ikonen sitter ihop med det som står först, så att den inte blir ensam på en rad när en lång titel bryts.
+  // The icon is kept together with what comes first, so that it is not left alone on a line when a long title wraps.
   if (!state.type) meta.unshift(el('span', {}, el('span', { class: 'type', role: 'img', 'aria-label': type(i), title: type(i) }, typeIcon(i.type)), meta.shift()));
   const out = [['imdb', 'IMDb'], ['tmdb', 'TMDB']].filter(([k]) => i.links?.[k])
     .map(([k, site]) => el('a', { class: k, href: i.links[k], target: '_blank', rel: 'noopener', 'aria-label': t('item.linkTo', { title: name, site }) }, site));
@@ -236,7 +236,7 @@ function rowEl(i) {
     el('button', { type: 'button', class: 'btn', 'aria-label': t('action.editItem', { title: name }), onclick: () => openEditor(state.items.find(x => x.id === i.id)) }, t('action.edit')));
 }
 
-// Bara början av listan ritas. Resten fylls på när man närmar sig slutet, så att långa listor går snabbt att byta och söka i.
+// Only the start of the list is drawn. The rest is added when nearing the end, so that long lists are quick to switch and search.
 const PAGE = 100;
 let listed = [], drawn = 0, searchTimer;
 const listEnd = new IntersectionObserver(seen => { if (seen.at(-1).isIntersecting) drawMore(); }, { rootMargin: '1500px 0px' });
@@ -246,7 +246,7 @@ function watchEnd() {
 }
 function drawList(rows) {
   listed = rows;
-  // Efter en ändring ritas lika många rader som förut, så att sidan inte hoppar.
+  // After a change, as many rows as before are drawn, so that the page does not jump.
   drawn = Math.min(rows.length, Math.max(PAGE, drawn));
   $('#list').replaceChildren(...rows.slice(0, drawn).map(rowEl));
   watchEnd();
@@ -260,7 +260,7 @@ function drawMore(n = PAGE) {
 }
 addEventListener('beforeprint', () => drawMore(Infinity));
 
-// Ett nytt urval eller en ny ordning visas från början av listan.
+// A new selection or order is shown from the start of the list.
 function renderFromTop(fresh) {
   clearTimeout(searchTimer);
   drawn = 0;
@@ -269,10 +269,10 @@ function renderFromTop(fresh) {
   if (above < 0) scrollBy(0, above);
 }
 
-// Året i siffror, för besökare. Den följer den valda typen, men visas inte medan man söker.
-$('#summary').open = matchMedia('(min-width: 46rem)').matches; // På en telefon skulle den skjuta ner listan för långt.
+// The year in numbers, for visitors. It follows the chosen type, but is not shown while searching.
+$('#summary').open = matchMedia('(min-width: 46rem)').matches; // On a phone it would push the list too far down.
 const FAVOURITES = 6;
-// På en pekskärm går det inte att hålla över en stapel. Där visas antalet när man trycker, och försvinner vid nästa tryck.
+// A touch screen cannot hover over a bar. There the number is shown on tap, and disappears on the next tap.
 let tip = null;
 addEventListener('click', e => {
   const bar = e.target.closest('.bars > span');
@@ -297,7 +297,7 @@ function renderSummary() {
   const change = d => d ? t(d > 0 ? 'summary.more' : 'summary.fewer', { n: Math.abs(d) }) : t('summary.same');
   const month = (m, style) => new Date(2024, m, 15).toLocaleDateString(lang, { month: style });
   const months = s.months.map((_, m) => ({ short: month(m, 'narrow'), long: month(m, 'long') }));
-  // Kvartsbetyg ligger i samma stapel som halvan under.
+  // Quarter ratings are in the same bar as the half below.
   const steps = s.ratings.map((_, i) => { const r = (i + 1) / 2; return { short: i % 2 ? grade(r) : '', long: s.quarters[i] ? `${grade(r)}–${grade(r + .25)}` : grade(r) }; });
   const total = (name, value, { known, n }) => el('li', {}, el('span', {}, name), el('strong', {}, value), known < n && el('small', {}, t('summary.known', { known, n })));
   const left = s.favourites.length - FAVOURITES;
@@ -322,7 +322,7 @@ function renderSummary() {
 function render(fresh = false) {
   document.body.classList.toggle('admin', state.admin);
   applyLook();
-  // Svenska titlar är bara till nytta på en svensk sida, eller när de redan finns.
+  // Swedish titles are only useful on a Swedish page, or when they already exist.
   document.body.classList.toggle('no-swedish', !/^sv\b/.test(lang) && !state.items.some(i => i.titleSv));
   for (const id of ['#admin-tools', '#logout', '#status-filter']) $(id).hidden = !state.admin;
   const years = [...new Set(state.items.filter(alive).map(yearOf))].sort().reverse();
@@ -341,14 +341,14 @@ function render(fresh = false) {
       class: hidden.has(v) ? 'hidden-year' : null, title: hidden.has(v) ? t('years.hidden') : null, onclick: () => go({ year: v }) },
     name, hidden.has(v) && el('span', { class: 'sr' }, ` ${t('years.hiddenShort')}`))));
   nav.scrollLeft = scroll;
-  // Rulla bara årsraden i sidled, aldrig själva sidan.
+  // Only scroll the row of years sideways, never the page itself.
   const now = nav.querySelector('[aria-current]');
   if (now) {
     const a = nav.getBoundingClientRect(), b = now.getBoundingClientRect();
     if (b.left < a.left + 16 || b.right > a.right - 16) nav.scrollLeft += b.left - a.left - a.width / 2 + b.width / 2;
   }
 
-  // Besökare ser bara kategorier som finns det valda året. Sökningen räknas inte, så knapparna ligger still medan man skriver.
+  // Visitors only see categories that exist in the chosen year. The search does not count, so the buttons stay still while typing.
   const present = new Set(state.items.filter(i => state.year === 'all' || yearOf(i) === state.year).map(i => i.type));
   const shown = v => state.admin || !v || present.has(v);
   if (!shown(state.type)) state.type = '';
@@ -399,10 +399,10 @@ function renderBulk(rows = current().rows) {
   $('#select-all').indeterminate = n > 0 && n < rows.length;
 }
 
-// Tas emot av consent.js, som bara skickar vidare om besökaren har godkänt statistik.
+// Received by consent.js, which only passes it on if the visitor has accepted statistics.
 const track = (action, name, value) => dispatchEvent(new CustomEvent('track', { detail: [action, name, value] }));
 let trackTimer, tracked = '';
-// Vänta tills man har skrivit klart, så att varje bokstav inte blir en egen sökning.
+// Wait until the typing is done, so that each letter does not become a search of its own.
 function trackSearch() {
   clearTimeout(trackTimer);
   trackTimer = setTimeout(() => {
@@ -413,7 +413,7 @@ function trackSearch() {
 }
 
 function go(change) {
-  // Listan ritas om, så lägg tillbaka tangentbordsfokus på samma knapp.
+  // The list is redrawn, so return keyboard focus to the same button.
   const parent = document.activeElement?.closest('#years, #types, #sorts')?.id, key = document.activeElement?.dataset.key;
   Object.assign(state, change);
   if ('year' in change) track('year', change.year);
@@ -441,7 +441,7 @@ async function load(fresh) {
   if (state.admin) watchPosters();
 }
 
-// --- Redigering ---
+// --- Editing ---
 async function patch(ids, body, redraw = true) {
   const { items } = await api('PATCH', '/api/items', { ids, ...body });
   const byId = new Map(items.map(i => [i.id, i]));
@@ -456,13 +456,13 @@ async function remove(ids) {
 
 let signedIn = null;
 function showLogin() { if (!$('#login').open) $('#login').showModal(); }
-// Inloggningen öppnas på sidan man är på. Den som redan är inloggad går direkt till redigeringen.
+// The login opens on the current page. Someone already logged in goes straight to editing.
 $('#to-edit').onclick = e => {
   if (signedIn !== false || e.ctrlKey || e.metaKey || e.shiftKey) return;
   e.preventDefault();
   showLogin();
 };
-// Servern har svarat med 403.
+// The server has answered with 403.
 function showForbidden() {
   applyLook();
   $('#heading').textContent = '403';
@@ -479,7 +479,7 @@ $('#login-form').addEventListener('submit', async e => {
     await api('POST', '/api/login', { password: f.password.value });
     f.reset();
     if (!editing) return location.assign('/edit' + location.search);
-    // Sidan för den som inte är inloggad får inte visa bildförslag utifrån, så den laddas om.
+    // The page for someone not logged in may not show image suggestions from elsewhere, so it is reloaded.
     if (!state.admin) return location.reload();
     $('#login').close();
     await load();
@@ -487,10 +487,10 @@ $('#login-form').addEventListener('submit', async e => {
 });
 $('#logout').onclick = attempt(async () => { await api('POST', '/api/logout', {}); location.href = '/'; });
 
-// --- Sök fram ett verk ---
+// --- Find a work ---
 const plain = s => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/&/g, ' and ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const namesOf = i => [i.title, i.titleSv, i.original].map(plain).filter(Boolean);
-// Poster som redan finns för samma verk. Har båda ett id på TMDB eller IGDB avgör det, annars titel, år och för böcker författare.
+// Entries that already exist for the same work. If both have an id on TMDB or IGDB, that decides, otherwise title, year and, for books, author.
 function already(work) {
   const names = namesOf(work), authors = new Set(plain(work.creator).split(' ').filter(w => w.length > 2));
   return names.length ? state.items.filter(i => {
@@ -529,7 +529,7 @@ function openFinder() {
 const thumbEl = h => h.thumb ? el('img', { class: 'poster', src: h.thumb, alt: '', loading: 'lazy', width: 72, height: 108 })
   : el('span', { class: 'poster blank', 'aria-hidden': 'true' }, [...h.title][0].toLocaleUpperCase(lang));
 function hitEl(h) {
-  // Bara det som skiljer sig från titeln visas under den.
+  // Only what differs from the title is shown below it.
   const others = [...new Set([h.original, h.titleSv])].filter(v => v && v !== h.title);
   const meta = [h.released ?? h.edition, h.creator].filter(v => v != null && v !== '').map(v => el('span', {}, String(v)));
   return el('li', { class: h.type }, el('button', { type: 'button', class: 'hit', onclick: () => choose(h) }, thumbEl(h),
@@ -539,13 +539,13 @@ function hitEl(h) {
 }
 async function searchWorks() {
   const q = $('#finder-form').elements.q.value.trim(), err = $('#finder .error'), status = $('#finder-status');
-  // Samma sökning behöver inte göras två gånger när man trycker på Enter efter att den har startat själv.
+  // The same search need not be made twice when pressing Enter after it has started by itself.
   if (q && q === asked) return;
   if (!q) return clearHits();
   clearTimeout(findTimer);
   const mine = ++finding;
   asked = q;
-  // Förra träffarna ligger kvar tills de nya kommer, så att listan inte blinkar medan man skriver.
+  // The previous matches stay until the new ones arrive, so that the list does not flicker while typing.
   err.textContent = '';
   progress('own', t('find.searching'));
   status.textContent = t('find.searching');
@@ -567,13 +567,13 @@ async function searchWorks() {
     err.textContent = explain(x);
   } finally { if (mine === finding) progress('own', null); }
 }
-// Går uppgifterna inte att hämta öppnas formuläret ändå, med det som träffen redan har.
+// If the details cannot be fetched, the form opens anyway, with what the match already has.
 async function choose(hit) {
   const mine = ++finding, swedish = !document.body.classList.contains('no-swedish');
   progress('own', t('find.details'));
   let more = { fields: {}, links: null, partial: true };
-  try { more = await api('POST', '/api/search/details', { hit, swedish }); } catch { /* visas i formuläret */ }
-  // Man kan ha stängt sökningen, sökt igen eller valt en annan träff under tiden.
+  try { more = await api('POST', '/api/search/details', { hit, swedish }); } catch { /* shown in the form */ }
+  // The search may have been closed or repeated, or another match chosen, in the meantime.
   if (mine !== finding) return;
   progress('own', null);
   const work = { ...hit, ...Object.fromEntries(Object.entries(more.fields).filter(([, v]) => v != null)), links: more.links };
@@ -590,20 +590,20 @@ for (const b of document.querySelectorAll('[data-find]')) b.onclick = () => {
   searchWorks();
 };
 $('#finder-form').onsubmit = e => { e.preventDefault(); searchWorks(); };
-// Söker av sig själv när man slutar skriva. En ensam bokstav kräver Enter eller Sök.
+// Searches by itself when the typing stops. A single letter requires Enter or Search.
 $('#finder-form').elements.q.oninput = e => {
   clearTimeout(findTimer);
   const q = e.target.value.trim();
   if (!q) clearHits();
   else if (q.length > 1) findTimer = setTimeout(searchWorks, 500);
 };
-// Det man redan har skrivit följer med till formuläret.
+// What has already been typed is carried over to the form.
 $('#fill-in').onclick = () => {
   const title = $('#finder-form').elements.q.value.trim();
   $('#finder').close();
   openEditor(null, null, { type: findType, title });
 };
-// Träffarna ligger kvar, så att man kan ta en annan utan att söka igen.
+// The matches stay, so that another can be chosen without searching again.
 $('#find-again').onclick = () => { $('#editor').close(); $('#finder').showModal(); };
 
 function showDuplicates() {
@@ -640,7 +640,7 @@ function openEditor(item, work = null, start = {}) {
       .map(([k, site]) => el('a', { class: k, href: work.links[k], target: '_blank', rel: 'noopener', 'aria-label': t('item.linkTo', { title: work.title, site }) }, site));
     $('#chosen-text').replaceChildren(el('strong', {}, work.title), el('span', { class: 'out' }, ...out));
   }
-  // Kopplingen styr bild och länkar. Den går att ta bort om man valde fel.
+  // The link to the work decides image and links. It can be removed if the wrong one was chosen.
   showTypeFields();
   f.linked.checked = true;
   if (item) {
@@ -653,10 +653,10 @@ function openEditor(item, work = null, start = {}) {
   showDuplicates();
   $('#editor').showModal();
   $('#editor').scrollTop = 0;
-  // Resten är ifyllt, så börja där man själv ska svara.
+  // The rest is filled in, so start where the user has to answer.
   if (work) f.day.focus({ preventScroll: true });
 }
-// Speltiden skrivs som timmar och minuter, till exempel 11:04. Bara timmar går också bra.
+// Playing time is written as hours and minutes, such as 11:04. Just hours also works.
 const clock = minutes => minutes ? `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}` : '';
 function clockMinutes(text) {
   const [h, m = 0] = text.trim().split(':').map(Number);
@@ -665,7 +665,7 @@ function clockMinutes(text) {
 function showTypeFields() {
   const f = $('#editor-form').elements, game = f.type.value === 'game';
   $('#game-fields').hidden = !game;
-  // Ett dolt fält med fel innehåll får inte hindra att man sparar.
+  // A hidden field with invalid content must not prevent saving.
   f.platform.disabled = f.playTime.disabled = !game;
   $('#linked').hidden = !refFits(f.type.value, (editItem ?? chosen)?.ref);
   $('#linked span').textContent = t(game ? 'editor.linkedGame' : 'editor.linked');
@@ -687,7 +687,7 @@ $('#editor-form').addEventListener('submit', async e => {
   if (editItem?.ref && !f.linked.checked) set.ref = null;
   try {
     if (editItem) {
-      // Skicka bara det som ändrats, så att resten fortsätter följa källan.
+      // Only send what has changed, so that the rest keeps following the source.
       for (const k of Object.keys(set)) if (set[k] === ((k === 'detail' ? detailOf(editItem) : editItem[k]) ?? null)) delete set[k];
       const body = { ...(Object.keys(set).length && { set }), ...(visible === !!editItem.hidden && { action: visible ? 'show' : 'hide' }) };
       if (Object.keys(body).length) await patch([editItem.id], body);
@@ -705,7 +705,7 @@ $('#editor-form').addEventListener('submit', async e => {
     toast(t('action.saved'));
   } catch (x) { err.textContent = explain(x); }
 });
-// Webbläsarens datumväljare klarar bara hela datum. Är bara året känt skrivs det i ett eget fält.
+// The browser's date picker only handles full dates. If only the year is known, it is written in a field of its own.
 function dateMode(onlyYear) {
   const { day, year, onlyYear: box } = $('#editor-form').elements;
   box.checked = onlyYear;
@@ -720,7 +720,7 @@ function showDate(date) {
 }
 function pickedDate() {
   const { day, year, onlyYear } = $('#editor-form').elements;
-  // Har man bytt till hela datum utan att välja något behålls året.
+  // After switching to a full date without choosing one, the year is kept.
   return (onlyYear.checked ? year.value : day.value || year.value) || null;
 }
 $('#editor-form').elements.onlyYear.onchange = e => {
@@ -759,7 +759,7 @@ $('#bulk-undate').onclick = attempt(async () => {
   state.selected.clear();
   render();
   toast(t('bulk.undated', { n: before.length }), attempt(async () => {
-    // Osäkra datum läggs tillbaka som osäkra, övriga får sitt gamla värde.
+    // Uncertain dates are put back as uncertain, others get their old value.
     const groups = new Map();
     for (const i of before) { const k = i.unsure ? '' : i.date; groups.set(k, [...groups.get(k) ?? [], i]); }
     for (const [date, items] of groups) await patch(items.map(i => i.id), date ? { set: { date } } : { action: 'resetDate' });
@@ -793,7 +793,7 @@ $('#bulk-links').onclick = attempt(async e => {
   } finally {
     progress('own', null);
     button.disabled = false;
-    // Omtittar av samma verk kan också ha fått länkar.
+    // Rewatches of the same work may also have got links.
     await refreshPosters();
   }
 });
@@ -822,7 +822,7 @@ async function watchPosters() {
   const busy = s.pending + s.links + s.details;
   line.dataset.busy = busy ? '1' : '';
   progress('background', s.pending ? t('images.pending', { left: s.pending }) : s.links ? t('bulk.linksPending', { left: s.links }) : s.details ? t('refetch.pending', { left: s.details }) : null);
-  // Ett fel står kvar ovanför listan tills det är löst.
+  // An error stays above the list until it is solved.
   line.textContent = busy ? '' : s.error ?? '';
   line.hidden = !line.textContent;
   if (busy) posterTimer = setTimeout(watchPosters, 2500);
@@ -850,7 +850,7 @@ async function choosePoster(ref, work = null) {
     await refreshPosters();
     const before = editItem, f = $('#editor-form').elements;
     editItem = state.items.find(i => i.id === before.id);
-    // Visa de nya uppgifterna, men låt det man redan har hunnit skriva stå kvar.
+    // Show the new details, but keep what has already been typed.
     for (const k of ['released', 'creator', 'url']) if (f[k].value === String(before[k] ?? '')) f[k].value = editItem[k] ?? '';
     if (work) f.linked.checked = true;
     showTypeFields();
@@ -864,7 +864,7 @@ const pickText = i => i.type === 'game' ? t('images.pickGame') : i.type === 'fil
 $('#open-posters').onclick = () => {
   $('#poster-search').elements.q.value = editItem.title;
   $('#poster-url').reset();
-  // Böcker har ingen koppling till ett verk, så där byts bara bilden.
+  // Books are not tied to a work, so only the image is changed there.
   const game = editItem.type === 'game';
   $('#posters-h').textContent = pickText(editItem);
   $('#with-details').hidden = editItem.type === 'book';
@@ -878,25 +878,25 @@ $('#poster-url').onsubmit = e => { e.preventDefault(); choosePoster('url:' + e.t
 $('#poster-none').onclick = () => choosePoster(null);
 $('#poster-auto').onclick = () => choosePoster('auto');
 
-// --- Utseende ---
-// Egna val sparas i webbläsaren. Bara det som avviker från sidans inställningar sparas.
+// --- Appearance ---
+// The visitor's choices are saved in the browser. Only what differs from the site's settings is saved.
 const BRAND = ['siteName', 'tagline', 'palette', 'language'];
-let newLogo; // undefined: oförändrad, null: ta bort, annars en ny PNG som data-URL
+let newLogo; // undefined: unchanged, null: remove, otherwise a new PNG as a data URL
 const LOOK = { titleColor: true, titleSize: false, compact: false, swedishTitles: false };
 let look = {};
-try { look = JSON.parse(localStorage.getItem('look')) ?? {}; } catch { /* sparade val går inte att läsa */ }
-// Den som har bytt till ett annat språk än sidans får originaltitlar, om det inte är svenska som valts.
+try { look = JSON.parse(localStorage.getItem('look')) ?? {}; } catch { /* saved choices cannot be read */ }
+// Someone who has switched to another language than the site's gets original titles, unless Swedish was chosen.
 const lookDefault = k => k === 'swedishTitles' && lang !== siteLanguage && !/^sv\b/.test(lang) ? false : state.settings[k] ?? LOOK[k];
 function lookOn(k) { return look[k] ?? lookDefault(k); }
 function saveLook() {
   for (const k of Object.keys(LOOK)) if (look[k] === lookDefault(k)) delete look[k];
-  try { localStorage.setItem('look', JSON.stringify(look)); } catch { /* gäller då bara tills sidan stängs */ }
+  try { localStorage.setItem('look', JSON.stringify(look)); } catch { /* then only applies until the page is closed */ }
   applyLook();
 }
 function applyLook() {
   document.body.classList.toggle('one-color', !lookOn('titleColor'));
   document.body.classList.toggle('one-size', !lookOn('titleSize'));
-  // Stora titlar behöver plats, så listan kan bara vara kompakt när de är avstängda.
+  // Large titles need room, so the list can only be compact when they are off.
   document.body.classList.toggle('compact', !lookOn('titleSize') && lookOn('compact'));
   $('#own-compact').hidden = lookOn('titleSize');
   for (const b of document.querySelectorAll('[data-look]')) b.checked = lookOn(b.dataset.look);
@@ -904,7 +904,7 @@ function applyLook() {
   applyTheme(look.theme);
 }
 $('#look').addEventListener('toggle', e => $('#open-look').setAttribute('aria-expanded', String(e.newState === 'open')));
-// Menyn öppnas under sin knapp, som flyttar sig med skärmens bredd.
+// The menu opens below its button, which moves with the width of the screen.
 $('#tools').addEventListener('beforetoggle', e => {
   $('#open-tools').setAttribute('aria-expanded', String(e.newState === 'open'));
   const { bottom, left } = $('#open-tools').getBoundingClientRect();
@@ -914,7 +914,7 @@ for (const b of document.querySelectorAll('#tools button')) b.addEventListener('
 for (const b of document.querySelectorAll('[data-look]')) b.onchange = () => {
   look[b.dataset.look] = b.checked;
   saveLook();
-  // Titlarna byts i själva listan, och ordningen kan ändras.
+  // The titles are switched in the list itself, and the order may change.
   if (b.dataset.look === 'swedishTitles' && state.items.length) render();
 };
 for (const b of document.querySelectorAll('[data-theme-choice]')) b.onclick = () => {
@@ -922,7 +922,7 @@ for (const b of document.querySelectorAll('[data-theme-choice]')) b.onclick = ()
   saveLook();
 };
 
-// Språket fylls i av servern, så valet sparas i en kaka. Sidans eget språk behöver ingen.
+// The language is filled in by the server, so the choice is saved in a cookie. The site's own language needs none.
 function chooseLanguage(code) {
   document.cookie = `language=${code ?? ''}; Path=/; Max-Age=${code ? 365 * 86400 : 0}; SameSite=Lax`;
 }
@@ -932,7 +932,7 @@ ownLanguage.replaceChildren(...languages.map(l => el('option', { value: l.code, 
 ownLanguage.value = lang;
 ownLanguage.onchange = () => { chooseLanguage(ownLanguage.value === siteLanguage ? null : ownLanguage.value); location.reload(); };
 
-// --- Inställningar ---
+// --- Settings ---
 const tabs = [...document.querySelectorAll('#settings [role=tab]')];
 function openTab(tab) {
   for (const t of tabs) {
@@ -955,7 +955,7 @@ function showLogo(src) {
   $('#logo-now').hidden = !src;
   if (src) $('#logo-preview').src = src; else $('#logo-preview').removeAttribute('src');
 }
-// Ritas om till PNG i lagom storlek, vad filen än var från början.
+// Redrawn as a PNG of suitable size, whatever the file was to begin with.
 async function toLogo(file) {
   const img = new Image();
   img.src = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); });
@@ -995,7 +995,7 @@ $('#open-settings').onclick = () => {
   $('#settings-form').elements.showName.checked = state.settings.showName;
   $('#settings-form').elements.language.replaceChildren(...languages.map(l => el('option', { value: l.code, lang: l.code }, l.name)));
   for (const k of BRAND) $('#settings-form').elements[k].value = state.settings[k] ?? '';
-  // Språkfilen kan ha tagits bort. Då visas sidan på engelska.
+  // The language file may have been removed. The page is then shown in English.
   $('#settings-form').elements.language.value = siteLanguage;
   $('#settings .error').textContent = '';
   $('#settings').showModal();
@@ -1018,11 +1018,11 @@ $('#settings-form').onsubmit = async e => {
       showName: e.target.elements.showName.checked, logo: newLogo && newLogo.split(',')[1],
       ...Object.fromEntries(BRAND.map(k => [k, e.target.elements[k].value])),
     });
-    // Visa det du nyss sparade, även om du valt något annat med kugghjulet.
+    // Show what was just saved, even if something else was chosen with the cog.
     for (const k of Object.keys(LOOK)) delete look[k];
     saveLook();
     if (before.language !== state.settings.language) chooseLanguage(null);
-    // Namn, tema och ikoner fylls i av servern.
+    // Name, theme and icons are filled in by the server.
     if (newLogo !== undefined || [...BRAND, 'showName'].some(k => before[k] !== state.settings[k])) return location.reload();
     $('#settings').close();
     render();
@@ -1081,7 +1081,7 @@ $('#do-import').onclick = async e => {
   } catch (x) { $('#importer .error').textContent = explain(x); } finally { button.disabled = false; }
 };
 
-// --- Säkerhetskopia ---
+// --- Backup ---
 let copy = null, images = [];
 function resetRestore() {
   copy = null;
@@ -1091,7 +1091,7 @@ function resetRestore() {
   $('#do-restore').hidden = true;
 }
 $('#backup-images').onchange = e => { $('#get-backup').href = e.target.checked ? '/api/backup?images' : '/api/backup'; };
-// --- Hämta om uppgifter ---
+// --- Refetch details ---
 const refetchItems = () => {
   const { year, type } = $('#refetch-form').elements;
   return state.items.filter(i => !i.deleted && (year.value === 'all' || yearOf(i) === year.value) && (!type.value || i.type === type.value));
@@ -1119,11 +1119,11 @@ $('#refetch-form').onsubmit = attempt(async e => {
   $('#refetch').close();
   try {
     for (const kind of TYPES.slice(1)) {
-      // Open Library svarar på ungefär en bok i sekunden, så där är varje omgång mindre.
+      // Open Library answers about one book per second, so each round is smaller there.
       const ids = items.filter(i => i.type === kind).map(i => i.id), size = kind === 'book' ? 5 : 20;
       for (let at = 0; at < ids.length; at += size) {
         progress('own', t('refetch.pending', { left: left - at }));
-        // Saknas en nyckel eller svarar inte källan går det ändå att hämta de andra typerna.
+        // If a key is missing or a source does not answer, the other types can still be fetched.
         try { found += (await api('POST', '/api/details', { ids: ids.slice(at, at + size) })).found; } catch (x) { problem = x; break; }
       }
       left -= ids.length;
@@ -1142,7 +1142,7 @@ async function previewCopy([file]) {
     let data;
     try { data = JSON.parse(await file.text()); } catch { throw new Problem('error.backupRead'); }
     const found = [];
-    // Bilderna skickas för sig efteråt.
+    // The images are sent separately afterwards.
     for (const [key, p] of Object.entries(data?.posters ?? {})) if (p?.image) {
       found.push({ key, ref: p.ref, data: p.image });
       delete p.image;
@@ -1173,7 +1173,7 @@ $('#do-restore').onclick = async e => {
       $('#restore-preview').textContent = t('backup.done');
       throw new Problem('backup.imagesFailed', { count: failed });
     }
-    // Namn, tema och ikoner fylls i av servern.
+    // Name, theme and icons are filled in by the server.
     location.reload();
   } catch (x) { $('#backup .error').textContent = explain(x); button.disabled = false; }
 };

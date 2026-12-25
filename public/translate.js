@@ -1,5 +1,5 @@
-// Används både av servern och i webbläsaren.
-// {namn} i en text byts mot ett värde. Skickas n med väljs rätt form, till exempel "bulk.count.one" eller "bulk.count.other".
+// Used both by the server and in the browser.
+// {name} in a text is replaced with a value. If n is passed, the right form is chosen, such as "bulk.count.one" or "bulk.count.other".
 export function translator(messages, code) {
   const rules = new Intl.PluralRules(code);
   return (key, params = {}) => {
@@ -8,7 +8,7 @@ export function translator(messages, code) {
   };
 }
 
-// Ett fel som visas för den som använder sidan. Texten slås upp i språkfilen först när det visas.
+// An error shown to the person using the site. The text is looked up in the language file only when it is shown.
 export class Problem extends Error {
   constructor(key, params) {
     super(key);

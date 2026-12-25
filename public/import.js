@@ -1,4 +1,4 @@
-// Läser exportfiler från Letterboxd, Goodreads, Trakt och HowLongToBeat direkt i webbläsaren.
+// Reads export files from Letterboxd, Goodreads, Trakt and HowLongToBeat right in the browser.
 
 import { Problem } from './translate.js';
 
@@ -66,7 +66,7 @@ export function letterboxd({ diary = [], ratings = [], watched = [] }) {
       detail: r.Rewatch === 'Yes' ? '@rewatch' : null,
     });
   }
-  // Utan dagbokspost vet Letterboxd bara när filmen markerades, inte när den sågs.
+  // Without a diary entry, Letterboxd only knows when the film was marked, not when it was watched.
   const rest = new Map();
   for (const r of [...watched, ...ratings]) if (!logged.has(filmKey(r))) rest.set(filmKey(r), r);
   for (const [k, r] of rest)
@@ -89,7 +89,7 @@ export function goodreads(rows) {
   });
 }
 
-// "11:04:15" är timmar, minuter och sekunder. "--" betyder att tiden saknas.
+// "11:04:15" is hours, minutes and seconds. "--" means that the time is missing.
 function playMinutes(v) {
   const [, h, m, s] = /^(\d+):(\d{1,2}):(\d{1,2})$/.exec(String(v ?? '').trim()) ?? [];
   const seconds = h === undefined ? 0 : h * 3600 + m * 60 + Number(s);
@@ -97,9 +97,9 @@ function playMinutes(v) {
 }
 
 export function howlongtobeat(rows) {
-  // Filen har inget id. Nyckeln är titel och plattform, eftersom de ligger fast när man ändrar datum, betyg eller tid.
-  // Samma spel två gånger på samma plattform numreras i den ordning de lades till på HowLongToBeat. Alla rader räknas,
-  // även de som inte är klara, så att numret inte ändras när man spelar klart. En ny omgång får nästa nummer.
+  // The file has no id. The key is title and platform, since they stay the same when date, rating or time is changed.
+  // The same game twice on the same platform is numbered in the order it was added on HowLongToBeat. All rows count,
+  // even those not completed, so that the number does not change when a game is finished. A new playthrough gets the next number.
   const name = r => `${r.Title.trim()}|${(r.Platform ?? '').trim()}`, count = new Map(), keys = new Map();
   for (const r of [...rows].sort((a, b) => (a.Added ?? '') < (b.Added ?? '') ? -1 : (a.Added ?? '') > (b.Added ?? '') ? 1 : 0)) {
     const n = (count.get(name(r)) ?? 0) + 1;
@@ -109,12 +109,12 @@ export function howlongtobeat(rows) {
   const marked = v => String(v ?? '').trim().toUpperCase() === 'X';
   return rows.filter(r => r.Title.trim() && marked(r.Completed) && !marked(r.Retired)).map(r => {
     const date = isoDate(r['Completion Date']), day = date && new Date(date + 'T00:00:00Z');
-    // Tiderna är alternativ för samma omgång, från bara huvudspåret till allt. De summeras aldrig, utan den längsta gäller.
-    // Progress räknas inte: det är en löpande räknare på vägen, inte tiden det tog att bli klar.
+    // The times are alternatives for the same playthrough, from just the main story to everything. They are never added up; the longest one applies.
+    // Progress does not count: it is a running counter along the way, not the time it took to finish.
     const times = ['Main Story', 'Main + Sides', 'Completionist', 'Co-Op', 'Multi-Player'].map(k => playMinutes(r[k])).filter(Boolean);
     return {
       key: keys.get(r), type: 'game', title: r.Title.trim(), platform: (r.Platform ?? '').trim() || null,
-      // Utan slutdatum blir posten utan datum. Det går inte att gissa när spelet blev klart.
+      // Without an end date the entry has no date. There is no way to guess when the game was finished.
       date: day && !isNaN(day) && day.toISOString().startsWith(date) ? date : null,
       rating: stars(r.Review / 20), minutes: times.length ? Math.max(...times) : null,
       detail: (r.Playthrough ?? '').trim() === 'Replay' ? '@rewatch' : null,
@@ -122,7 +122,7 @@ export function howlongtobeat(rows) {
   });
 }
 
-// Sparas som en kod, så att texten kan visas på sidans språk.
+// Saved as a code, so that the text can be shown in the language of the page.
 function seasonsText(nums) {
   const s = [...nums].sort((a, b) => a - b), parts = [];
   for (let i = 0; i < s.length; i++) {
@@ -135,9 +135,9 @@ function seasonsText(nums) {
   return `@seasons ${parts.join(', ')}`;
 }
 
-// En rad per serie och år. En säsong räknas till året då den sågs klart.
+// One row per series and year. A season counts towards the year it was finished.
 export function trakt(lists, timeZone) {
-  // Trakt sparar tid i UTC. Räkna om till webbläsarens tidszon, annars hamnar nyårsaftonen på fel år. sv-SE ger formatet ÅÅÅÅ-MM-DD.
+  // Trakt stores time in UTC. Convert to the browser's time zone, or New Year's Eve ends up in the wrong year. sv-SE gives the format YYYY-MM-DD.
   const localDay = new Intl.DateTimeFormat('sv-SE', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
   const history = [], fallback = [], ratings = new Map(), shows = new Map(), seenIds = new Set();
   const showId = s => String(s.ids?.trakt ?? s.ids?.slug ?? s.title);
@@ -157,7 +157,7 @@ export function trakt(lists, timeZone) {
   const plays = [...history, ...fallback.filter(p => !covered.has(p.id))]
     .filter(p => !isNaN(new Date(p.at))).sort((a, b) => new Date(a.at) - new Date(b.at));
 
-  // Omgång 1 är första titten på varje avsnitt, omgång 2 omtitten, och så vidare.
+  // Round 1 is the first viewing of each episode, round 2 the rewatch, and so on.
   const times = new Map(), rounds = new Map();
   for (const p of plays) {
     const ep = `${p.id}|${p.season}|${p.number}`, n = (times.get(ep) ?? 0) + 1;
@@ -170,7 +170,7 @@ export function trakt(lists, timeZone) {
   }
   const rows = new Map();
   for (const r of rounds.values()) {
-    // Enstaka omsedda avsnitt är ingen omtitt av säsongen.
+    // A few rewatched episodes are not a rewatch of the season.
     if (r.n > 1 && r.count < rounds.get(`${r.id}|${r.season}|1`).count / 2) continue;
     const date = localDay.format(new Date(r.last)), k = `${r.id}|${date.slice(0, 4)}`;
     const row = rows.get(k) ?? { id: r.id, date, seasons: new Set() };
@@ -190,12 +190,12 @@ export function trakt(lists, timeZone) {
 
 const arrays = v => Array.isArray(v) ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(arrays) : [];
 
-// files: [{name, text}]. Ger en import per källa som hittades.
+// files: [{name, text}]. Returns one import per source found.
 export function detect(files) {
   const lb = {}, gr = [], tr = [], hl = [];
   let sawTrakt = false;
   for (const { name, text } of files) {
-    // Letterboxd lägger borttagna poster i egna mappar i zip-filen.
+    // Letterboxd puts deleted entries in separate folders in the zip file.
     if (/(^|\/)(deleted|orphaned|likes|lists|__MACOSX)\//i.test(name)) continue;
     if (/\.json$/i.test(name)) {
       let data;
@@ -215,7 +215,7 @@ export function detect(files) {
   const out = [];
   if (Object.keys(lb).length) out.push({ source: 'letterboxd', items: letterboxd(lb), full: !!(lb.diary && lb.ratings && lb.watched) });
   if (gr.length) out.push({ source: 'goodreads', items: goodreads(gr), full: true });
-  // Trakt delar upp historiken i flera filer, så vi vet aldrig säkert att allt är med.
+  // Trakt splits the history into several files, so we never know for sure that everything is there.
   if (sawTrakt) out.push({ source: 'trakt', items: trakt(tr), full: false });
   if (hl.length) out.push({ source: 'howlongtobeat', items: howlongtobeat(hl), full: true });
   return out.filter(o => o.items.length);

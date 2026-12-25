@@ -27,7 +27,7 @@ const MIME = {
 export function createApp({ dataDir, password, posterOptions, googleKey = null, twitch = null, matomo = null }) {
   if (!password || password.length < 12) throw new Error('ADMIN_PASSWORD must be set and at least 12 characters long.');
   const store = new Store(dataDir), languages = new Languages(dataDir);
-  // En besökare kan ha valt ett annat språk än sidans under kugghjulet.
+  // A visitor may have chosen another language than the site's under the cog.
   const languageFor = req => {
     const own = /(?:^|;\s*)language=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1];
     return languages.get(languages.has(own) ? own : store.settings.language);
@@ -43,11 +43,11 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
   const syncWorks = () => { if (posterOptions) { posters.sync(); links.sync(); games.sync(); details.sync(); } };
   const extras = i => ({ poster: posters.fileFor(i), links: links.for(i), ...games.for(i), ...details.for(i) });
   const withExtras = i => ({ ...i, ...extras(i) });
-  // Den valda träffen lämnar aldrig servern, men behövs för att hitta bilden och länkarna till besökare.
+  // The chosen match never leaves the server, but is needed to find the image and links for visitors.
   const forVisitors = i => ({ ...i, ...extras(store.view(i.id)) });
 
-  // Kopplar posten till verket som bilden hör till, så att uppgifter och länkar följer med.
-  // Omtittar och omspelningar delade bild med posten, så de kopplas också.
+  // Ties the entry to the work the image belongs to, so that details and links follow along.
+  // Rewatches and replays shared the image with the entry, so they are tied too.
   async function chooseWork(item, ref, work) {
     const linked = { ...item, ...clean({ ref: work }) };
     if (!refOf(linked)) throw new InputError('error.image');
@@ -55,7 +55,7 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
     if (!Object.hasOwn(store.items, item.id)) throw new InputError('error.gone');
     const same = store.all().filter(i => i.id === item.id || (workKey(i) === workKey(item) && titleKey(i) === titleKey(item)));
     store.update(same.map(i => i.id), { set: { ref: work } });
-    // Går det inte att hämta uppgifterna nu görs det i bakgrunden.
+    // If the details cannot be fetched now, it is done in the background.
     try {
       if (item.type === 'game') await games.get(linked, { fresh: true });
       else await links.fetch([linked]);
@@ -63,7 +63,7 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
     syncWorks();
   }
 
-  // En omtitt som importeras senare får samma verk som man redan har valt för posten med samma titel och år.
+  // A rewatch imported later gets the work already chosen for the entry with the same title and year.
   function linkImported(before) {
     const chosen = new Map(), found = new Map();
     for (const i of store.all()) if (store.items[i.id].edit.ref && refOf(i)) chosen.set(titleKey(i), (chosen.get(titleKey(i)) ?? new Set()).add(i.ref));
@@ -74,7 +74,7 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
     for (const [ref, ids] of found) store.update(ids, { set: { ref } });
   }
 
-  // Filen saknas om bara anno.json har flyttats. Visa då standardlogotypen.
+  // The file is missing if only anno.json was moved. Show the default logo then.
   const logoFile = () => {
     const f = store.settings.logo && path.join(dataDir, 'brand', path.basename(store.settings.logo.file));
     return f && fs.existsSync(f) ? f : null;
@@ -83,11 +83,11 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
   const saltFile = path.join(dataDir, 'secret');
   if (!fs.existsSync(saltFile)) fs.writeFileSync(saltFile, randomBytes(32), { mode: 0o600 });
   const salt = fs.readFileSync(saltFile);
-  // Nyckeln beror på lösenordet, så ett lösenordsbyte loggar ut alla.
+  // The key depends on the password, so changing the password logs everyone out.
   const key = scryptSync(password, salt, 32);
   const sign = exp => createHmac('sha256', key).update(String(exp)).digest('base64url');
 
-  // Bara filerna som faktiskt finns i public går att hämta.
+  // Only files that actually exist in public can be fetched.
   const files = new Map();
   const scan = () => {
     for (const f of fs.readdirSync(ROOT, { recursive: true, withFileTypes: true })) {
@@ -98,8 +98,8 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
   };
   scan();
 
-  // CSS och JavaScript får en adress som ändras med innehållet. En proxy som Cloudflare kan annars
-  // låta webbläsaren spara en gammal version i timmar. Filernas inbördes importer följer med i samma mapp.
+  // CSS and JavaScript get a URL that changes with the content. A proxy such as Cloudflare could otherwise
+  // let the browser keep an old version for hours. Imports between the files resolve to the same folder.
   const version = () => {
     const hash = createHash('sha256');
     for (const [name, file] of [...files].sort(([a], [b]) => a < b ? -1 : 1)) if (/\.(js|css)$/.test(name)) hash.update(name).update(fs.readFileSync(file));
@@ -147,7 +147,7 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
     try {
       const v = JSON.parse(Buffer.concat(chunks).toString('utf8'));
       if (v && typeof v === 'object') return v;
-    } catch { /* faller igenom */ }
+    } catch { /* falls through */ }
     throw new InputError('error.json');
   }
 
@@ -230,7 +230,7 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
         if (!Array.isArray(ids) || !ids.length || ids.length > 5) throw new InputError('error.fiveBooks');
         const missing = id => typeof id === 'string' && Object.hasOwn(store.items, id) && store.view(id).type === 'book' && !store.view(id).titleSv;
         const found = await Promise.all(ids.filter(missing).map(async id => [id, await swedishTitle(store.view(id))]));
-        // Du kan ha skrivit in en egen titel medan sökningen pågick.
+        // A custom title may have been entered while the search was running.
         const items = found.filter(([id, titleSv]) => titleSv && missing(id)).flatMap(([id, titleSv]) => store.update([id], { set: { titleSv } }));
         return send(req, res, 200, { items: items.map(withExtras) }, noStore);
       }
@@ -245,7 +245,7 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
           return send(req, res, 502, { error: t(e.key ?? 'error.tmdb') });
         }
       }
-      // Hämtar om uppgifterna för en typ i taget, även det som redan finns.
+      // Fetches the details again for one type at a time, even those that are already there.
       if (route === 'POST /api/details') {
         const { ids } = await body(req);
         if (!Array.isArray(ids) || !ids.length || ids.length > 20) throw new InputError('error.noItems');
@@ -276,7 +276,7 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
         }
         return send(req, res, 200, count, noStore);
       }
-      // En bild i taget, så att många bilder ryms trots gränsen för hur mycket som får skickas.
+      // One image at a time, so that many images fit despite the limit on how much can be sent.
       if (route === 'POST /api/restore/image') {
         const b = await body(req);
         posters.restoreImage(b.key, b);
@@ -305,21 +305,21 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
     }
     const asset = /^\/v-([a-f0-9]{12})(\/[\w-]+\.(?:js|css))$/.exec(pathname);
     const wanted = pathname === '/' || pathname === '/edit' ? '/index.html' : asset ? asset[2] : pathname;
-    if (!files.has(wanted)) scan(); // Filen kan ha tillkommit sedan servern startade.
+    if (!files.has(wanted)) scan(); // The file may have been added since the server started.
     const file = files.get(wanted);
     if (!file) return send(req, res, 404, t('notFound'), { 'Content-Type': MIME['.txt'] });
     const ext = path.extname(file);
     const page = wanted === '/index.html';
-    // Bara besök på den publika listan räknas, aldrig det egna redigerandet.
+    // Only visits to the public list are counted, never the owner's editing.
     const stats = page && pathname !== '/edit' ? matomo : null;
     const forbidden = pathname === '/edit' && !admin;
     send(req, res, forbidden ? 403 : 200, page ? fillPage(fs.readFileSync(file, 'utf8'), { ...store.settings, logo: logoFile() && store.settings.logo },
       { matomo: stats, assets: `/v-${version()}`, language, siteLanguage: languages.get(store.settings.language).code, languages: languages.list(), google: !!googleKey, igdb: igdb.ready }) : fs.readFileSync(file), {
       'Content-Type': MIME[ext] ?? 'application/octet-stream',
       ...(stats && { 'Content-Security-Policy': CSP.replace(/(script|img|connect)-src 'self'/g, `$& ${stats.origin}`) }),
-      // Bildväljaren visar förslag direkt från källorna, och en vald logotyp läses in som data:. Besökare laddar aldrig något utifrån.
+      // The image picker shows suggestions straight from the sources, and a chosen logo is loaded as data:. Visitors never load anything from elsewhere.
       ...(pathname === '/edit' && admin && { 'Content-Security-Policy': CSP.replace("img-src 'self'", "img-src 'self' data: https://image.tmdb.org https://covers.openlibrary.org https://archive.org https://*.archive.org" + (googleKey ? ' https://books.google.com' : '') + (igdb.ready ? ' https://images.igdb.com' : '')) }),
-      // En sida som var öppen under en uppdatering kan fråga efter en gammal version. Det svaret får inte sparas.
+      // A page left open during an update may ask for an old version. That response must not be cached.
       ...(asset && { 'Cache-Control': asset[1] === version() ? 'public, max-age=31536000, immutable' : 'no-store' }),
       ...(ext === '.woff2' && { 'Cache-Control': 'public, max-age=31536000' }),
     });

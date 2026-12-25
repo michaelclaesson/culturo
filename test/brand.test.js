@@ -12,21 +12,21 @@ const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'anno-'));
 const pub = f => path.join(import.meta.dirname, '../public', f);
 const base = { defaultYear: 'latest', hiddenYears: [] };
 
-test('namn och tema sparas i data och överlever ändringar som inte nämner dem', () => {
+test('name and theme are saved in data and survive changes that do not mention them', () => {
   const d = dir(), s = new Store(d);
-  s.configure({ ...base, siteName: ' Min lista ', tagline: 'Hej', palette: 'pink' });
+  s.configure({ ...base, siteName: ' My list ', tagline: 'Hello', palette: 'pink' });
   s.configure(base);
   const { siteName, tagline, palette } = new Store(d).settings;
-  assert.deepEqual({ siteName, tagline, palette }, { siteName: 'Min lista', tagline: 'Hej', palette: 'pink' });
+  assert.deepEqual({ siteName, tagline, palette }, { siteName: 'My list', tagline: 'Hello', palette: 'pink' });
   assert.equal(s.configure({ ...base, siteName: '' }).siteName, null);
-  for (const bad of [{ palette: 'påhittat' }, { palette: 'toString' }, { siteName: 'x'.repeat(61) }, { tagline: 5 }])
+  for (const bad of [{ palette: 'madeup' }, { palette: 'toString' }, { siteName: 'x'.repeat(61) }, { tagline: 5 }])
     assert.throws(() => s.configure({ ...base, ...bad }));
 });
 
-test('sidan fylls i med escapad text och utan kvarglömda platshållare', async t => {
+test('the page is filled in with escaped text and without leftover placeholders', async t => {
   const d = dir();
   new Store(d).configure({ ...base, siteName: '<b>"A" & $&</b>', palette: 'pink' });
-  const app = createApp({ dataDir: d, password: 'ett-langt-losenord' });
+  const app = createApp({ dataDir: d, password: 'a-long-password' });
   await new Promise(r => app.listen(0, '127.0.0.1', r));
   t.after(() => { app.close(); app.closeAllConnections(); });
   for (const url of ['/', '/edit', '/index.html']) {
@@ -36,17 +36,17 @@ test('sidan fylls i med escapad text och utan kvarglömda platshållare', async 
   }
 });
 
-test('utan inställningar visas verktygets namn och standardtemat', () => {
-  assert.equal(fillPage('{{name}} {{palette}}', { palette: 'borttaget' }), `${TOOL} neutral`);
+test('without settings, the name of the tool and the default theme are shown', () => {
+  assert.equal(fillPage('{{name}} {{palette}}', { palette: 'removed' }), `${TOOL} neutral`);
 });
 
-test('egen logotyp: sparas, visas, byts och tas bort', async t => {
+test('custom logo: saved, shown, replaced and removed', async t => {
   const d = dir(), s = new Store(d), png = fs.readFileSync(pub('icons/pink.png')).toString('base64');
   for (const bad of ['PHN2Zz4=', 'x'.repeat(2_000_001), { file: '../secret' }]) assert.throws(() => s.configure({ ...base, logo: bad }));
   const { logo } = s.configure({ ...base, logo: png, showName: false });
   assert.deepEqual([logo.width, logo.height], [180, 180]);
   assert.deepEqual(s.configure(base).logo, logo);
-  const app = createApp({ dataDir: d, password: 'ett-langt-losenord' });
+  const app = createApp({ dataDir: d, password: 'a-long-password' });
   await new Promise(r => app.listen(0, '127.0.0.1', r));
   t.after(() => { app.close(); app.closeAllConnections(); });
   const get = u => fetch(`http://127.0.0.1:${app.address().port}${u}`);
@@ -58,11 +58,11 @@ test('egen logotyp: sparas, visas, byts och tas bort', async t => {
   s.configure({ ...base, logo: null });
   assert.equal(s.settings.logo, null);
   assert.ok(!fs.existsSync(file));
-  // Filen saknas men inställningen finns kvar i servern: standardlogotypen visas.
+  // The file is missing but the setting is still in the server: the default logo is shown.
   assert.ok((await (await get('/')).text()).includes('<!--logo--><svg'));
 });
 
-test('varje tema har färger, ikoner och ett val i inställningarna', () => {
+test('each theme has colours, icons and an option in the settings', () => {
   const css = fs.readFileSync(pub('style.css'), 'utf8'), html = fs.readFileSync(pub('index.html'), 'utf8');
   for (const [key, { light, dark }] of Object.entries(PALETTES)) {
     assert.ok(css.includes(`--shell: light-dark(${light}, ${dark})`), key);
@@ -71,7 +71,7 @@ test('varje tema har färger, ikoner och ett val i inställningarna', () => {
   }
 });
 
-test('Matomo: av utan inställningar, bara på den publika sidan, och felaktiga värden stoppar starten', async t => {
+test('Matomo: off without settings, only on the public page, and invalid values stop the start', async t => {
   assert.equal(readMatomo({}), null);
   assert.equal(readMatomo({ MATOMO_URL: '', MATOMO_SITE_ID: ' ' }), null);
   const matomo = readMatomo({ MATOMO_URL: 'https://stats.example.com/matomo', MATOMO_SITE_ID: '12' });
@@ -79,7 +79,7 @@ test('Matomo: av utan inställningar, bara på den publika sidan, och felaktiga 
   for (const bad of [{ MATOMO_SITE_ID: '1' }, { MATOMO_URL: 'https://a.se' }, { MATOMO_URL: 'javascript:alert(1)', MATOMO_SITE_ID: '1' }, { MATOMO_URL: 'a.se', MATOMO_SITE_ID: '1' }, { MATOMO_URL: 'https://a.se', MATOMO_SITE_ID: 'x' }])
     assert.throws(() => readMatomo(bad));
   const open = async options => {
-    const app = createApp({ dataDir: dir(), password: 'ett-langt-losenord', ...options });
+    const app = createApp({ dataDir: dir(), password: 'a-long-password', ...options });
     await new Promise(r => app.listen(0, '127.0.0.1', r));
     t.after(() => { app.close(); app.closeAllConnections(); });
     return async u => { const r = await fetch(`http://127.0.0.1:${app.address().port}${u}`); return { csp: r.headers.get('content-security-policy'), html: await r.text() }; };
@@ -92,8 +92,8 @@ test('Matomo: av utan inställningar, bara på den publika sidan, och felaktiga 
   assert.ok(html.includes('content="https://stats.example.com/matomo/" data-site="12"') && html.includes('id="consent"') && !html.includes('{{'));
 });
 
-test('CSS och JavaScript har en adress som ändras med innehållet', async t => {
-  const app = createApp({ dataDir: dir(), password: 'ett-langt-losenord' });
+test('CSS and JavaScript have a URL that changes with the content', async t => {
+  const app = createApp({ dataDir: dir(), password: 'a-long-password' });
   await new Promise(r => app.listen(0, '127.0.0.1', r));
   t.after(() => { app.close(); app.closeAllConnections(); });
   const get = u => fetch(`http://127.0.0.1:${app.address().port}${u}`);
@@ -105,11 +105,11 @@ test('CSS och JavaScript har en adress som ändras med innehållet', async t => 
     assert.equal(await res.text(), fs.readFileSync(pub(f), 'utf8'));
   }
   assert.equal((await get('/v-000000000000/app.js')).headers.get('cache-control'), 'no-store');
-  assert.equal((await get(`/v-${version}/finns-inte.js`)).status, 404);
+  assert.equal((await get(`/v-${version}/does-not-exist.js`)).status, 404);
 });
 
-test('/edit svarar 403 utan inloggning och släpper in den som är inloggad', async t => {
-  const app = createApp({ dataDir: dir(), password: 'ett-langt-losenord' });
+test('/edit answers 403 without login and lets in someone who is logged in', async t => {
+  const app = createApp({ dataDir: dir(), password: 'a-long-password' });
   await new Promise(r => app.listen(0, '127.0.0.1', r));
   t.after(() => { app.close(); app.closeAllConnections(); });
   const base = `http://127.0.0.1:${app.address().port}`;
@@ -117,9 +117,9 @@ test('/edit svarar 403 utan inloggning och släpper in den som är inloggad', as
   const out = await get('/edit');
   assert.equal(out.status, 403);
   assert.ok((await out.text()).includes('id="login"') && !out.headers.get('content-security-policy').includes('image.tmdb.org'));
-  assert.equal((await get('/edit', 'anno=9999999999999.fel')).status, 403);
+  assert.equal((await get('/edit', 'anno=9999999999999.wrong')).status, 403);
   assert.equal((await get('/')).status, 200);
-  const login = await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'ett-langt-losenord' }) });
+  const login = await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'a-long-password' }) });
   const ok = await get('/edit', login.headers.get('set-cookie').split(';')[0]);
   assert.equal(ok.status, 200);
   assert.ok(ok.headers.get('content-security-policy').includes('image.tmdb.org'));

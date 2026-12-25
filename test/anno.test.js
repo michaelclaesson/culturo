@@ -9,17 +9,17 @@ import { parseCSV, detect, trakt, unzip } from '../public/import.js';
 import { deflateRawSync } from 'node:zlib';
 
 const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'anno-'));
-const play = (season, number, watched_at, title = 'Serien') => ({ watched_at, episode: { season, number }, show: { title, year: 2020, ids: { trakt: 1, slug: 'serien' } } });
+const play = (season, number, watched_at, title = 'The Series') => ({ watched_at, episode: { season, number }, show: { title, year: 2020, ids: { trakt: 1, slug: 'the-series' } } });
 
-test('CSV med citattecken, komma och radbrytning', () => {
-  assert.deepEqual(parseCSV('\uFEFFa,b\r\n"x, ""y""","rad\n2"\r\n'), [{ a: 'x, "y"', b: 'rad\n2' }]);
+test('CSV with quotes, commas and line breaks', () => {
+  assert.deepEqual(parseCSV('\uFEFFa,b\r\n"x, ""y""","line\n2"\r\n'), [{ a: 'x, "y"', b: 'line\n2' }]);
 });
 
-test('Letterboxd: dagbok är säker, betyg utan dagbok är osäkra, raderade hoppas över', () => {
+test('Letterboxd: the diary is certain, ratings without a diary entry are uncertain, deleted ones are skipped', () => {
   const diary = 'Date,Name,Year,Letterboxd URI,Rating,Rewatch,Tags,Watched Date\n2025-01-03,Heat,1995,https://boxd.it/a,4.5,,,2024-12-31\n';
   const [r] = detect([
     { name: 'diary.csv', text: diary },
-    { name: 'deleted/diary.csv', text: diary.replace('Heat', 'Raderad') },
+    { name: 'deleted/diary.csv', text: diary.replace('Heat', 'Deleted') },
     { name: 'ratings.csv', text: 'Date,Name,Year,Letterboxd URI,Rating\n2025-01-03,Heat,1995,https://boxd.it/b,4.5\n2023-05-05,Alien,1979,https://boxd.it/c,5\n' },
     { name: 'watched.csv', text: 'Date,Name,Year,Letterboxd URI\n2023-05-05,Alien,1979,https://boxd.it/c\n2023-05-06,Jaws,1975,https://boxd.it/d\n' },
   ]);
@@ -28,29 +28,29 @@ test('Letterboxd: dagbok är säker, betyg utan dagbok är osäkra, raderade hop
     [['Heat', '2024-12-31', 4.5, false], ['Alien', '2023-05-05', 5, true], ['Jaws', '2023-05-06', null, true]]);
 });
 
-test('Goodreads: bara lästa böcker, 0 är inget betyg', () => {
+test('Goodreads: only read books, 0 is no rating', () => {
   const [r] = detect([{ name: 'g.csv', text: 'Book Id,Title,Author,My Rating,Year Published,Original Publication Year,Date Read,Date Added,Exclusive Shelf\n1,"Dune (Dune, #1)",Frank  Herbert,0,1990,1965,2024/03/02,2024/01/01,read\n2,B,C,3,2000,,,2022/02/02,read\n3,D,E,0,2000,,,2022/02/02,to-read\n' }]);
   assert.deepEqual(r.items.map(i => [i.title, i.creator, i.released, i.date, i.rating, i.unsure]),
     [['Dune', 'Frank Herbert', 1965, '2024-03-02', null, false], ['B', 'C', 2000, '2022-02-02', 3, true]]);
 });
 
-test('Trakt: säsongen hamnar på året den sågs klart, i svensk tid', () => {
+test('Trakt: a season belongs to the year it was finished, in Swedish time', () => {
   const items = trakt([[play(1, 1, '2024-05-01T20:00:00Z'), play(2, 1, '2024-12-30T20:00:00Z'), play(2, 2, '2024-12-31T23:30:00Z')]], 'Europe/Stockholm');
   assert.deepEqual(items.map(i => [i.date, i.detail]), [['2024-05-01', '@seasons 1'], ['2025-01-01', '@seasons 2']]);
 });
 
-test('Trakt: enstaka omsett avsnitt flyttar inget, hel omtitt ger ny rad', () => {
+test('Trakt: a single rewatched episode moves nothing, a full rewatch gives a new row', () => {
   const first = [1, 2, 3, 4].map(n => play(1, n, `2022-01-0${n}T20:00:00Z`));
   assert.equal(trakt([[...first, play(1, 1, '2024-01-01T20:00:00Z')]]).length, 1);
   assert.equal(trakt([[...first, ...[1, 2, 3].map(n => play(1, n, `2024-01-0${n}T20:00:00Z`))]]).length, 2);
 });
 
-test('Trakt: seriens betyg halveras till femgradig skala', () => {
+test('Trakt: series ratings are halved to a five-point scale', () => {
   const p = play(1, 1, '2024-05-01T20:00:00Z');
   assert.equal(trakt([[p], [{ rated_at: 'x', rating: 9, type: 'show', show: p.show }]])[0].rating, 4.5);
 });
 
-test('zip läses, även komprimerad', async () => {
+test('zip files are read, compressed ones too', async () => {
   const name = Buffer.from('a.csv'), data = Buffer.from('a,b\n1,2\n'.repeat(50)), z = deflateRawSync(data);
   const l = Buffer.alloc(30), c = Buffer.alloc(46), e = Buffer.alloc(22);
   l.writeUInt32LE(0x04034b50); l.writeUInt16LE(name.length, 26);
@@ -61,7 +61,7 @@ test('zip läses, även komprimerad', async () => {
   assert.equal(f.text, data.toString());
 });
 
-test('egna ändringar och borttagningar överlever ny import', () => {
+test('the user\'s changes and deletions survive a new import', () => {
   const d = dir(), s = new Store(d);
   const item = (key, o) => ({ key, type: 'film', title: key, date: '2024-01-01', rating: 3, ...o });
   s.import('letterboxd', [item('a'), item('b'), item('c')], { full: true });
@@ -72,7 +72,7 @@ test('egna ändringar och borttagningar överlever ny import', () => {
   assert.deepEqual(new Store(d).public().map(i => [i.title, i.date, i.rating]), [['a', '2021', 5]]);
 });
 
-test('säkert datum skrivs inte över av osäkert', () => {
+test('a certain date is not overwritten by an uncertain one', () => {
   const s = new Store(dir()), b = { key: '1', type: 'book', title: 'B', date: '2022-02-02' };
   s.import('goodreads', [b]);
   s.import('goodreads', [{ ...b, date: '2020-01-01', unsure: true }]);
@@ -80,9 +80,9 @@ test('säkert datum skrivs inte över av osäkert', () => {
   assert.equal(s.all()[0].unsure, false);
 });
 
-test('servern: skrivning kräver inloggning och publika svar saknar interna fält', async t => {
-  assert.throws(() => createApp({ dataDir: dir(), password: 'kort' }));
-  const app = createApp({ dataDir: dir(), password: 'ett-langt-losenord' });
+test('the server: writing requires login, and public responses lack internal fields', async t => {
+  assert.throws(() => createApp({ dataDir: dir(), password: 'short' }));
+  const app = createApp({ dataDir: dir(), password: 'a-long-password' });
   await new Promise(r => app.listen(0, '127.0.0.1', r));
   t.after(() => { app.close(); app.closeAllConnections(); });
   const base = `http://127.0.0.1:${app.address().port}`;
@@ -90,13 +90,13 @@ test('servern: skrivning kräver inloggning och publika svar saknar interna fäl
   const film = { type: 'film', title: 'Heat', date: '2024-01-01', rating: 4.5 };
   for (const [m, u] of [['POST', '/api/items'], ['PATCH', '/api/items'], ['POST', '/api/import'], ['GET', '/api/backup'], ['POST', '/api/restore']])
     assert.equal((await call(m, u, m === 'GET' ? undefined : film)).status, 401);
-  assert.equal((await call('POST', '/api/login', { password: 'fel' })).status, 401);
-  assert.equal((await call('POST', '/api/items', film, 'anno=99999999999999.falsk')).status, 401);
-  const login = await call('POST', '/api/login', { password: 'ett-langt-losenord' });
+  assert.equal((await call('POST', '/api/login', { password: 'wrong' })).status, 401);
+  assert.equal((await call('POST', '/api/items', film, 'anno=99999999999999.fake')).status, 401);
+  const login = await call('POST', '/api/login', { password: 'a-long-password' });
   assert.match(login.headers.get('set-cookie'), /HttpOnly; SameSite=Strict/);
   const cookie = login.headers.get('set-cookie').split(';')[0];
   const made = await (await call('POST', '/api/items', film, cookie)).json();
-  await call('POST', '/api/items', { ...film, title: 'Odaterad', date: null }, cookie);
+  await call('POST', '/api/items', { ...film, title: 'Undated', date: null }, cookie);
   assert.equal((await call('PATCH', '/api/items', { ids: [made.id], set: { url: 'javascript:alert(1)' } }, cookie)).status, 400);
   const pub = await (await call('GET', '/api/items')).json();
   assert.equal(pub.admin, false);
@@ -105,7 +105,7 @@ test('servern: skrivning kräver inloggning och publika svar saknar interna fäl
   assert.equal((await fetch(base + '/..%2fserver.js')).status, 404);
 });
 
-test('dolda titlar syns bara för mig, och förblir dolda efter ny import', () => {
+test('hidden titles are only visible to the owner, and stay hidden after a new import', () => {
   const d = dir(), s = new Store(d), a = { key: 'a', type: 'film', title: 'A', date: '2024-01-01' }, b = { ...a, key: 'b', title: 'B' };
   s.import('letterboxd', [a, b], { full: true });
   s.update(['letterboxd:a'], { action: 'hide', set: { rating: 2 } });
@@ -117,10 +117,10 @@ test('dolda titlar syns bara för mig, och förblir dolda efter ny import', () =
   assert.equal(again.all().find(i => i.title === 'A').hidden, true);
   again.update(['letterboxd:a'], { action: 'show' });
   assert.equal(again.public().length, 2);
-  assert.throws(() => again.update(['letterboxd:a'], { action: 'påhitt', set: { rating: 1 } }));
+  assert.throws(() => again.update(['letterboxd:a'], { action: 'madeup', set: { rating: 1 } }));
 });
 
-test('borttaget datum: syns inte utåt, ligger kvar vid import tills källan har ett riktigt', () => {
+test('a removed date: not visible to visitors, kept on import until the source has a real one', () => {
   const s = new Store(dir()), b = { key: '1', type: 'book', title: 'B', date: '2021-04-10', unsure: true }, id = 'goodreads:1';
   s.import('goodreads', [b]);
   s.update([id], { set: { date: null } });
@@ -134,7 +134,7 @@ test('borttaget datum: syns inte utåt, ligger kvar vid import tills källan har
   assert.equal(s.view(id).date, '2019-07-01');
 });
 
-test('kvartsbetyg från Goodreads läses in och sparas exakt', () => {
+test('quarter ratings from Goodreads are read and saved exactly', () => {
   const csv = 'Book Id,Title,Author,My Rating,Date Read,Exclusive Shelf\n1,A,X,3.75,2024/01/01,read\n2,B,X,4.25,2024/01/02,read\n3,C,X,0,2024/01/03,read\n';
   const [{ source, items }] = detect([{ name: 'g.csv', text: csv }]);
   assert.deepEqual(items.map(i => i.rating), [3.75, 4.25, null]);
@@ -145,7 +145,7 @@ test('kvartsbetyg från Goodreads läses in och sparas exakt', () => {
   assert.throws(() => s.update(['goodreads:1'], { set: { rating: 3.8 } }));
 });
 
-test('Letterboxd: egna val följer med när en film förs in i dagboken', () => {
+test('Letterboxd: the user\'s choices follow along when a film is added to the diary', () => {
   const row = (key, o) => ({ key, type: 'film', title: 'Heat', released: 1995, date: '2024-05-01', rating: 3, ...o });
   const old = row('film|Heat|1995', { date: '2020-01-01', unsure: true });
   const start = (...changes) => {
@@ -158,7 +158,7 @@ test('Letterboxd: egna val följer med när en film förs in i dagboken', () => 
 
   let s = start({ set: { rating: 4.5 } }, { action: 'hide' });
   assert.equal(s.import('letterboxd', [b, a], { full: true, dry: true }).added, 1);
-  assert.deepEqual(Object.keys(s.items), ['letterboxd:film|Heat|1995'], 'torrkörning ändrar inget');
+  assert.deepEqual(Object.keys(s.items), ['letterboxd:film|Heat|1995'], 'a dry run changes nothing');
   s.import('letterboxd', [b, a], { full: true });
   assert.equal(s.all().length, 2);
   let first = s.view('letterboxd:diary|a');
@@ -167,7 +167,7 @@ test('Letterboxd: egna val följer med när en film förs in i dagboken', () => 
 
   s = start({ set: { date: '2019' } });
   s.import('letterboxd', [a], { full: true });
-  assert.deepEqual(s.all().map(i => i.date), ['2019'], 'eget datum gäller');
+  assert.deepEqual(s.all().map(i => i.date), ['2019'], 'the user\'s own date applies');
 
   s = start({ action: 'delete' });
   s.import('letterboxd', [a], { full: true });
@@ -175,17 +175,17 @@ test('Letterboxd: egna val följer med när en film förs in i dagboken', () => 
 
   s = start({ set: { rating: 4.5 } });
   s.import('letterboxd', [again], { full: true });
-  assert.deepEqual(s.all().map(i => i.rating).sort(), [3, 4.5], 'omtitt behåller båda');
+  assert.deepEqual(s.all().map(i => i.rating).sort(), [3, 4.5], 'a rewatch keeps both');
 
   s = start({ set: { rating: 4.5 } });
   s.import('letterboxd', [{ ...a, released: 1986 }], { full: true });
-  assert.equal(s.all().length, 2, 'annan film med samma namn');
+  assert.equal(s.all().length, 2, 'another film with the same name');
 });
 
-test('säkerhetskopia: allt följer med till en ny installation, och trasiga kopior ändrar inget', async t => {
+test('backup: everything moves to a new installation, and broken backups change nothing', async t => {
   const png = fs.readFileSync(new URL('../public/icons/pink.png', import.meta.url)).toString('base64');
   const start = async () => {
-    const d = dir(), app = createApp({ dataDir: d, password: 'ett-langt-losenord' });
+    const d = dir(), app = createApp({ dataDir: d, password: 'a-long-password' });
     await new Promise(r => app.listen(0, '127.0.0.1', r));
     t.after(() => { app.close(); app.closeAllConnections(); });
     const base = `http://127.0.0.1:${app.address().port}`;
@@ -195,7 +195,7 @@ test('säkerhetskopia: allt följer med till en ny installation, och trasiga kop
       cookie ||= res.headers.get('set-cookie')?.split(';')[0] ?? '';
       return { status: res.status, data: await res.json() };
     };
-    await call('POST', '/api/login', { password: 'ett-langt-losenord' });
+    await call('POST', '/api/login', { password: 'a-long-password' });
     return { d, call };
   };
   const a = await start(), b = await start();
@@ -203,28 +203,28 @@ test('säkerhetskopia: allt följer med till en ny installation, och trasiga kop
     { key: 'a', type: 'film', title: 'A', date: '2024-01-01', unsure: true }, { key: 'b', type: 'film', title: 'B', date: '2024-01-02' }, { key: 'c', type: 'film', title: 'C' }] });
   await a.call('PATCH', '/api/items', { ids: ['letterboxd:a'], set: { rating: 4.5, date: null, titleSv: 'Å' }, action: 'hide' });
   await a.call('PATCH', '/api/items', { ids: ['letterboxd:b'], action: 'delete' });
-  await a.call('PUT', '/api/settings', { defaultYear: 'all', hiddenYears: ['2020'], siteName: 'Min lista', palette: 'pink', logo: png });
+  await a.call('PUT', '/api/settings', { defaultYear: 'all', hiddenYears: ['2020'], siteName: 'My list', palette: 'pink', logo: png });
   const { data: copy } = await a.call('GET', '/api/backup');
-  await b.call('POST', '/api/items', { type: 'film', title: 'Gammal', date: '2020' });
+  await b.call('POST', '/api/items', { type: 'film', title: 'Old', date: '2020' });
   const before = (await b.call('GET', '/api/items')).data;
 
   const [id, item] = Object.entries(copy.items)[0];
-  for (const bad of [null, [], { ...copy, version: 2 }, { ...copy, items: { 'påhitt:1': item } }, { ...copy, posters: { x: { ref: 'file:/etc/passwd' } } },
+  for (const bad of [null, [], { ...copy, version: 2 }, { ...copy, items: { 'madeup:1': item } }, { ...copy, posters: { x: { ref: 'file:/etc/passwd' } } },
     { ...copy, items: { ...copy.items, [id]: { ...item, src: { ...item.src, url: 'javascript:alert(1)' } } } }, { ...copy, settings: { ...copy.settings, palette: 'x' } }, { ...copy, logo: 'PHN2Zz4=' }])
     assert.equal((await b.call('POST', '/api/restore', { copy: bad })).status, 400);
   assert.deepEqual((await b.call('POST', '/api/restore', { copy, dry: true })).data, { items: 3, replaced: 1 });
-  assert.deepEqual((await b.call('GET', '/api/items')).data, before, 'inget ändrat än');
+  assert.deepEqual((await b.call('GET', '/api/items')).data, before, 'nothing changed yet');
 
   assert.equal((await b.call('POST', '/api/restore', { copy })).status, 200);
   assert.deepEqual((await b.call('GET', '/api/backup')).data, copy);
   assert.deepEqual((await b.call('GET', '/api/items')).data, (await a.call('GET', '/api/items')).data);
-  // Det som fanns före går att återställa från data/backup.
+  // What was there before can be restored from data/backup.
   const saved = fs.readdirSync(path.join(b.d, 'backup')).sort().at(-1);
   assert.equal((await b.call('POST', '/api/restore', { copy: JSON.parse(fs.readFileSync(path.join(b.d, 'backup', saved), 'utf8')) })).status, 200);
   assert.deepEqual((await b.call('GET', '/api/items')).data.items, before.items);
 });
 
-test('äldre filer och kopior med svenska värden översätts, utan dubbletter vid nästa import', () => {
+test('older files and backups with Swedish values are translated, without duplicates on the next import', () => {
   const film = { type: 'film', title: 'Heat', date: '2024-05-01' };
   const old = { version: 1, settings: { defaultYear: 'alla', hiddenYears: [] }, items: { 'letterboxd:dagbok|a': { source: 'letterboxd', src: film, edit: { rating: 4 } } } };
   const d = dir();

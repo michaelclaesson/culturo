@@ -1,8 +1,8 @@
-// Följer bara med på sidan när Matomo är inställt. Inget laddas från Matomo förrän besökaren har godkänt.
+// Only included in the page when Matomo is set up. Nothing is loaded from Matomo until the visitor has accepted.
 const $ = s => document.querySelector(s);
-// Byt värde när statistiken utökas, så att de som godkände en mindre omfattning får frågan igen.
+// Change the value when the statistics are extended, so that those who accepted less are asked again.
 const KEY = 'consent', GRANTED = 'granted-2', { content: url, dataset: { site } } = $('meta[name=matomo]');
-const title = document.title; // Året läggs till senare. Statistiken får samma namn oavsett vad som hinner först.
+const title = document.title; // The year is added later. The statistics get the same name no matter what happens first.
 let choice = null, loaded = false;
 const read = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
 
@@ -30,12 +30,12 @@ function apply(value) {
   $('#allow-statistics').checked = choice === GRANTED;
   if (choice === GRANTED) return start();
   clearCookies();
-  // Ett skript som redan körs går bara att stoppa helt genom att ladda om sidan.
+  // A script that is already running can only be fully stopped by reloading the page.
   if (loaded) location.reload();
 }
 
 function choose(value) {
-  try { localStorage.setItem(KEY, value); } catch { /* gäller då bara tills sidan stängs */ }
+  try { localStorage.setItem(KEY, value); } catch { /* then only applies until the page is closed */ }
   apply(value);
 }
 
@@ -48,11 +48,11 @@ $('#open-consent').onclick = () => {
   $('#consent details').open = true;
   $('#consent-h').focus();
 };
-// Val av år, kategori och ordning samt sökningar. Det som görs före ett godkännande skickas aldrig.
+// Choices of year, category and order, and searches. What is done before accepting is never sent.
 addEventListener('track', e => {
   if (choice === GRANTED && loaded) window._paq.push(['trackEvent', 'List', ...e.detail.filter(v => v !== undefined)]);
 });
-// Valet gäller direkt även i andra öppna flikar.
+// The choice also applies at once in other open tabs.
 addEventListener('storage', e => { if (e.key === KEY || e.key === null) apply(valid(read())); });
 
 function valid(v) { return v === GRANTED || v === 'denied' ? v : null; }

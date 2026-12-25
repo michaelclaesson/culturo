@@ -13,20 +13,20 @@ const load = f => JSON.parse(fs.readFileSync(path.join(root, 'lang', f), 'utf8')
 const english = load('en.json');
 const holes = s => [...s.matchAll(/\{\w+\}/g)].map(m => m[0]).sort().join();
 
-test('varje språk som följer med har alla texter och samma platshållare', () => {
+test('each included language has all texts and the same placeholders', () => {
   for (const f of fs.readdirSync(path.join(root, 'lang'))) {
     const own = load(f), missing = Object.keys(english).filter(k => !own[k]);
-    assert.deepEqual(missing, [], `${f} saknar texter`);
+    assert.deepEqual(missing, [], `${f} lacks texts`);
     for (const [k, v] of Object.entries(own)) {
-      // Språk med fler former än en och flera får ha egna, till exempel "few".
+      // Languages with more forms than one and other may have their own, such as "few".
       const like = english[k] ?? english[k.replace(/\.\w+$/, '.other')];
-      assert.ok(like, `${f}: okänd text ${k}`);
+      assert.ok(like, `${f}: unknown text ${k}`);
       assert.equal(holes(v), holes(like), `${f}: ${k}`);
     }
   }
 });
 
-test('alla texter som koden använder finns', () => {
+test('all texts used in the code exist', () => {
   const read = f => fs.readFileSync(path.join(root, f), 'utf8'), used = new Set();
   for (const [, k] of read('public/index.html').matchAll(/\{\{t\.([\w.]+)\}\}/g)) used.add(k);
   for (const f of ['server.js', ...['lib', 'public'].flatMap(d => fs.readdirSync(path.join(root, d)).filter(n => n.endsWith('.js')).map(n => `${d}/${n}`))])
@@ -35,13 +35,13 @@ test('alla texter som koden använder finns', () => {
   assert.deepEqual([...used].filter(k => !english[k] && !english[`${k}.other`]), []);
 });
 
-test('egna språkfiler i data/lang går att välja, och luckor fylls med engelska', async t => {
+test('custom language files in data/lang can be chosen, and gaps are filled with English', async t => {
   const d = dir();
   fs.mkdirSync(path.join(d, 'lang'));
   const put = (f, text) => fs.writeFileSync(path.join(d, 'lang', f), text);
   put('pl.json', JSON.stringify({ language: 'Polski', 'action.close': 'Zamknij', 'bulk.count.few': '{n} zaznaczone', 'action.save': '</script><b>' }));
   put('sv.json', JSON.stringify({ 'action.close': 'Slå igen' }));
-  put('de.json', '{ trasig');
+  put('de.json', '{ broken');
   put('../lang/x y.json', '{}');
   const all = new Languages(d), pl = all.get('pl');
   t.mock.method(console, 'error', () => {});
@@ -51,7 +51,7 @@ test('egna språkfiler i data/lang går att välja, och luckor fylls med engelsk
   for (const code of ['de', 'fi', '../en', undefined]) assert.equal(all.get(code).code, 'en');
 
   new Store(d).configure({ defaultYear: 'latest', hiddenYears: [], language: 'pl' });
-  const app = createApp({ dataDir: d, password: 'ett-langt-losenord' });
+  const app = createApp({ dataDir: d, password: 'a-long-password' });
   await new Promise(r => app.listen(0, '127.0.0.1', r));
   t.after(() => { app.close(); app.closeAllConnections(); });
   const base = `http://127.0.0.1:${app.address().port}`, html = await (await fetch(base)).text();
@@ -60,7 +60,7 @@ test('egna språkfiler i data/lang går att välja, och luckor fylls med engelsk
   assert.throws(() => new Store(d).configure({ defaultYear: 'latest', hiddenYears: [], language: '../en' }));
 });
 
-test('nya installationer är på engelska, äldre förblir på svenska', () => {
+test('new installations are in English, older ones stay in Swedish', () => {
   assert.equal(new Store(dir()).settings.language, 'en');
   const d = dir(), src = { type: 'series', title: 'A', date: '2024' };
   const item = (source, detail) => ({ source, src: { ...src, detail }, edit: {} });

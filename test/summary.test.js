@@ -4,7 +4,7 @@ import { summarize } from '../public/summary.js';
 
 const item = (date, rating = null, more = {}) => ({ type: 'film', title: `${date}${rating}`, date, rating, ...more });
 
-test('årssummeringen räknar antal, betyg och speltid', () => {
+test('the year in review counts titles, ratings and playing time', () => {
   const s = summarize([
     item('2025-01-01', 5), item('2025-02-01', 1), item('2026-01-01', 4.75), item('2026-01-02', 3), item('2026-02-01'),
     item('2026-03-01', .25, { type: 'game', minutes: 90 }), item('2026-03-02', 5, { type: 'game', minutes: 30 }), item('2024-01-01', 5),
@@ -16,29 +16,29 @@ test('årssummeringen räknar antal, betyg och speltid', () => {
   assert.deepEqual(s.busiest, [0, 2]);
 });
 
-test('osäkra datum är inte med alls, och datum utan månad räknas inte till någon månad', () => {
+test('uncertain dates are left out entirely, and dates without a month do not count towards any month', () => {
   const s = summarize([item('2026'), item('2026-12-02', 1, { unsure: true }), item('2026-12-02', 2, { unsure: true }), item('2026-05-01'), item('2026-05-02')], '2026');
   assert.deepEqual(s.months, [0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0]);
   assert.deepEqual(s.busiest, [4]);
   assert.deepEqual([s.kinds[0].n, s.average], [3, null]);
 });
 
-test('omtittar ger en favorit, och namn räknas per typ', () => {
-  const by = (n, type, creator) => item(`2026-01-0${n}`, 5, { type, creator, title: 'Samma', released: 2000 });
-  const s = summarize([by(1, 'book', 'A'), by(2, 'book', 'A'), by(3, 'film', 'A'), by(4, 'film', 'B'), { ...by(5, 'book', 'A, C'), title: 'Annan' }], '2026');
+test('rewatches give one favourite, and names are counted per type', () => {
+  const by = (n, type, creator) => item(`2026-01-0${n}`, 5, { type, creator, title: 'Same', released: 2000 });
+  const s = summarize([by(1, 'book', 'A'), by(2, 'book', 'A'), by(3, 'film', 'A'), by(4, 'film', 'B'), { ...by(5, 'book', 'A, C'), title: 'Other' }], '2026');
   assert.equal(s.favourites.length, 3);
   assert.deepEqual(s.names, [{ type: 'book', name: 'A', n: 2 }]);
   assert.equal(s.compared, null);
 });
 
-test('ett filter på typ gäller hela summeringen, och för få titlar ger ingen', () => {
+test('a type filter applies to the whole summary, and too few titles give none', () => {
   const list = [1, 2, 3].map(n => item(`2026-01-0${n}`)).concat(item('2026-01-01', 5, { type: 'book' }), item('2025-01-01', 5, { type: 'book' }));
   const s = summarize(list, '2026', 'film');
   assert.deepEqual([s.kinds.length, s.compared, s.average, s.top, s.favourites], [1, null, null, null, []]);
   assert.equal(summarize(list, '2026', 'book'), null);
 });
 
-test('tid, sidor och längst räknar bara det som är känt', () => {
+test('time, pages and longest only count what is known', () => {
   const film = (n, runtime) => item(`2026-01-0${n}`, null, { runtime }), book = (n, pages) => item(`2026-02-0${n}`, null, { type: 'book', pages });
   const s = summarize([film(1, 90), film(2, 201), film(3), book(1, 300), item('2026-03-01', null, { type: 'series', runtime: 500 })], '2026');
   assert.deepEqual(s.totals, [{ name: 'watched', sum: 791, known: 3, n: 4 }, { name: 'pages', sum: 300, known: 1, n: 1 }]);
