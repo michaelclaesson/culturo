@@ -3,7 +3,7 @@
 A small self-hosted site for the films, series and books you have finished, year by year, with ratings. Import from Letterboxd, Goodreads and Trakt, edit what you like, and share the list.
 
 - `/` is the public list.
-- `/redigera` is where you log in and edit.
+- `/edit` is where you log in and edit.
 
 Everyone runs their own instance with their own data. There are no accounts, no database and no npm dependencies. The interface is in Swedish.
 
@@ -20,15 +20,16 @@ You need [Node 22 or later](https://nodejs.org/), or Docker (see [Run with Docke
 
    | Variable | Required | What it does |
    |---|---|---|
-   | `ADMIN_PASSWORD` | Yes | The password for `/redigera`, at least 12 characters. Changing it logs everyone out. |
+   | `ADMIN_PASSWORD` | Yes | The password for `/edit`, at least 12 characters. Changing it logs everyone out. |
    | `TMDB_TOKEN` | No | Fetches posters for films and series. Create a free account at [themoviedb.org](https://www.themoviedb.org/) and copy the API Read Access Token from the API section of your account settings. |
+   | `MATOMO_URL`, `MATOMO_SITE_ID` | No | Turns on visitor statistics, see [Visitor statistics](#visitor-statistics). |
    | `PORT` | No | The port when running with Node, 3000 by default. |
 
 4. Start it:
 
        npm start
 
-5. Open http://localhost:3000/redigera, log in and choose **Importera data** (import data).
+5. Open http://localhost:3000/edit, log in and choose **Importera data** (import data).
 
 ## Import your lists
 
@@ -55,7 +56,7 @@ Planned, but not supported yet:
 
 ## Make it yours
 
-Log in at `/redigera` and open **Sidans inställningar** (site settings). The settings are split into three tabs: **Namn och utseende** (name and look), **Titlar** (titles) and **År** (years).
+Log in at `/edit` and open **Sidans inställningar** (site settings). The settings are split into three tabs: **Namn och utseende** (name and look), **Titlar** (titles) and **År** (years).
 
 | Setting | In the interface | Default |
 |---|---|---|
@@ -97,6 +98,19 @@ This means changing the code. In the examples below the theme is called `forest`
 4. In `public/index.html`, add `<option value="forest">Forest</option>` next to the other themes.
 5. Run `npm test`. It checks that no part is missing.
 
+## Visitor statistics
+
+Culturo can count visits with your own [Matomo](https://matomo.org/). Add the address and the site ID to `.env`, then restart:
+
+    MATOMO_URL=https://matomo.example.com/
+    MATOMO_SITE_ID=1
+
+With Docker, run `docker compose up -d` to load the new values.
+
+Visitors are then asked to accept or decline, and can see what is stored in their browser. Nothing is loaded from or sent to Matomo unless they accept. They can change their mind with the cog on the page, and Matomo's cookies are removed if they do. Visits to `/edit` are never counted.
+
+If you leave the values empty, there are no statistics and no question.
+
 ## Run with Docker
 
 Fill in `.env` as above, then:
@@ -137,7 +151,7 @@ If Culturo runs on the computer you are using, run this in its folder and then c
 
 The file contains your password and TMDB token in plain text, so keep it private.
 
-**From the site:** open **Säkerhetskopia** (backup) on `/redigera` and choose **Hämta kopia**. The file also contains your logo and which images you have chosen. Images you added with your own links are included if you leave **Ta med bilder från egna länkar** ticked. The rest are downloaded again when you restore.
+**From the site:** open **Säkerhetskopia** (backup) on `/edit` and choose **Hämta kopia**. The file also contains your logo and which images you have chosen. Images you added with your own links are included if you leave **Ta med bilder från egna länkar** ticked. The rest are downloaded again when you restore.
 
 ### Restore or move to another machine
 
@@ -148,7 +162,7 @@ The file contains your password and TMDB token in plain text, so keep it private
 
 3. Start Culturo as usual, with `npm start` or `docker compose up -d --build`.
 
-To restore a file from **Hämta kopia**, open **Säkerhetskopia** on `/redigera` and choose the file. It replaces the lists and settings. What you had before is saved in `data/backup`, and those files can be restored the same way.
+To restore a file from **Hämta kopia**, open **Säkerhetskopia** on `/edit` and choose the file. It replaces the lists and settings. What you had before is saved in `data/backup`, and those files can be restored the same way.
 
 Neither `data/` nor `.env` is tracked by git. Keep it that way.
 
@@ -157,7 +171,7 @@ Neither `data/` nor `.env` is tracked by git. Keep it that way.
 - Film and series posters come from TMDB. They are fetched again after 150 days, because TMDB allows images to be stored for at most six months.
 - Book covers come from Open Library.
 - You can choose another image for any entry under **Redigera → Byt bild**.
-- To look up Swedish book titles, select books on `/redigera` and choose **Hämta svensk titel**. Titles come from Libris and are only filled in when the original title matches exactly. Titles you have already filled in are never overwritten.
+- To look up Swedish book titles, select books on `/edit` and choose **Hämta svensk titel**. Titles come from Libris and are only filled in when the original title matches exactly. Titles you have already filled in are never overwritten.
 
 ## Development
 

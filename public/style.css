@@ -154,6 +154,17 @@ input[type=checkbox] { width: 1.3rem; height: 1.3rem; accent-color: var(--trigge
 .toast { position: fixed; z-index: 20; left: 50%; bottom: calc(1.5rem + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: .5rem; max-width: calc(100vw - 2rem); padding: .4rem 1.2rem; min-height: 3rem; border-radius: 99px; background: var(--ink); color: var(--ground); }
 .toast .btn { color: inherit; text-decoration: underline; }
 body:has(.bulk:not([hidden])) .toast { bottom: calc(5.75rem + env(safe-area-inset-bottom)); }
+
+/* Samtycke till statistik. Neka och Godkänn ska väga lika tungt. */
+.consent { position: fixed; z-index: 15; inset: auto 1rem calc(1rem + env(safe-area-inset-bottom)); max-width: 34rem; max-height: calc(100dvh - 2rem); overflow: auto; margin: 0 auto; padding: 1.25rem 1.5rem; border: 1px solid var(--line); border-radius: 18px; background: var(--raised); box-shadow: 0 8px 30px rgb(23 25 29 / .3); }
+.consent h2 { margin: 0; font-size: 1.35rem; line-height: 1.2; letter-spacing: -.02em; } .consent h2:focus { outline: none; }
+.consent h3 { margin: 1rem 0 .3rem; font-size: 1rem; } .consent p { margin: .5rem 0; }
+.consent summary { min-height: 2.75rem; align-content: center; cursor: pointer; font-weight: 600; }
+.consent dl { margin: 0; } .consent dt { font-weight: 600; } .consent dd { margin: 0 0 .5rem; } .consent small { color: var(--soft); font-weight: 400; font-size: .9rem; }
+.consent .actions { position: sticky; bottom: -1.25rem; display: flex; gap: .6rem; margin: 0 0 -1.25rem; padding: .75rem 0 1.25rem; background: var(--raised); } .consent .actions .btn { flex: 1; }
+body:has(.consent:not([hidden])) .panel { padding-bottom: 20rem; }
+.stats { margin-top: .4rem; padding-top: .4rem; border-top: 1px solid var(--line); }
+.stats button { min-height: 2.75rem; padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: .2em; }
 @media (max-width: 72rem) {
   .bulk { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
   .bulk > * { flex: none; }

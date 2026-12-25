@@ -13,6 +13,8 @@
 <link rel="preload" href="/fonts/familjen-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script type="module" src="/app.js"></script>
+<!--matomo--><meta name="matomo" content="{{matomoUrl}}" data-site="{{matomoSite}}">
+<script type="module" src="/consent.js"></script><!--/matomo-->
 </head>
 <body>
 <header class="top">
@@ -31,6 +33,10 @@
     <label><input type="checkbox" data-look="titleColor"> <span>Färg på titlarna</span></label>
     <label><input type="checkbox" data-look="titleSize"> <span>Större titlar ju högre betyg</span></label>
     <label><input type="checkbox" data-look="swedishTitles"> <span>Svenska titlar när de finns</span></label>
+    <!--matomo--><div class="stats">
+      <label><input type="checkbox" id="allow-statistics"> <span>Tillåt besöksstatistik</span></label>
+      <button type="button" id="open-consent">Vad sparas?</button>
+    </div><!--/matomo-->
   </div>
   <h1 id="heading"></h1>
   <nav id="years" class="years" aria-label="År"></nav>
@@ -88,6 +94,28 @@
   <button type="button" class="btn" data-bulk="restore" id="bulk-restore">Återställ</button>
   <button type="button" class="btn quiet" id="bulk-clear">Avmarkera</button>
 </div>
+
+<!--matomo--><section id="consent" class="consent" aria-labelledby="consent-h" hidden>
+  <h2 id="consent-h" tabindex="-1">Får besöket räknas?</h2>
+  <p>Med ditt godkännande förs statistik över besöken med Matomo på {{matomoHost}}. Sidan fungerar lika bra om du nekar. Du kan ändra dig under kugghjulet.</p>
+  <details>
+    <summary>Det här sparas i din webbläsare</summary>
+    <h3>Nödvändigt</h3>
+    <dl>
+      <dt>consent <small>local storage</small></dt><dd>Ditt svar här. Finns kvar tills du rensar webbläsaren.</dd>
+      <dt>look <small>local storage</small></dt><dd>Dina val under kugghjulet, om du ändrar något. Finns kvar tills du rensar webbläsaren.</dd>
+      <dt>anno <small>cookie</small></dt><dd>Håller den som sköter sidan inloggad i 90 dagar. Sätts aldrig för besökare.</dd>
+    </dl>
+    <h3>Statistik, bara om du godkänner</h3>
+    <dl>
+      <dt>_pk_id <small>cookie</small></dt><dd>Känner igen återkommande besök. 13 månader.</dd>
+      <dt>_pk_ses <small>cookie</small></dt><dd>Håller ihop ett besök. 30 minuter.</dd>
+      <dt>_pk_ref <small>cookie</small></dt><dd>Minns vilken sida du kom från. 6 månader.</dd>
+    </dl>
+    <p>Matomo får då veta vilken sida du öppnar, vilka länkar du följer ut från den, din IP-adress och uppgifter om din webbläsare. Nekar du skickas ingenting.</p>
+  </details>
+  <div class="actions"><button type="button" class="btn" id="consent-deny">Neka</button><button type="button" class="btn" id="consent-allow">Godkänn</button></div>
+</section><!--/matomo-->
 
 <div id="toast" class="toast" role="status" hidden><span></span><button type="button" class="btn quiet" hidden>Ångra</button></div>
 
@@ -150,7 +178,7 @@
   <p>Kopian innehåller listan, dina ändringar, inställningarna, logotypen och vilka bilder du valt. Spara den på en annan enhet än den som sidan körs på.</p>
   <label class="check"><input type="checkbox" id="backup-images" checked><span>Ta med bilder från egna länkar</span></label>
   <p>Övriga bilder hämtas om automatiskt vid återställning.</p>
-  <p><a class="btn" id="get-backup" href="/api/backup?bilder" download>Hämta kopia</a></p>
+  <p><a class="btn" id="get-backup" href="/api/backup?images" download>Hämta kopia</a></p>
   <h3>Återställ</h3>
   <p>Ersätter listan och inställningarna med det som finns i kopian.</p>
   <label class="drop" id="restore-drop"><input type="file" id="restore-file" accept=".json"><span>Välj en kopia eller släpp den här</span></label>

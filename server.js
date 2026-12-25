@@ -6,6 +6,7 @@ import { createHmac, scryptSync, timingSafeEqual, randomBytes } from 'node:crypt
 import { Store, InputError } from './lib/store.js';
 import { Posters } from './lib/posters.js';
 import { TOOL, fillPage } from './lib/brand.js';
+import { readMatomo } from './lib/matomo.js';
 import { swedishTitle } from './lib/libris.js';
 
 const ROOT = path.join(import.meta.dirname, 'public');
@@ -18,7 +19,7 @@ const MIME = {
   '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
 };
 
-export function createApp({ dataDir, password, posterOptions }) {
+export function createApp({ dataDir, password, posterOptions, matomo = null }) {
   if (!password || password.length < 12) throw new Error('ADMIN_PASSWORD måste vara satt och minst 12 tecken.');
   const store = new Store(dataDir);
 
@@ -187,7 +188,7 @@ export function createApp({ dataDir, password, posterOptions }) {
         return send(req, res, 200, { ok: true }, noStore);
       }
       if (route === 'GET /api/backup')
-        return send(req, res, 200, JSON.stringify({ ...store.backup(), posters: posters.backup({ images: searchParams.has('bilder') }) }, null, 1), {
+        return send(req, res, 200, JSON.stringify({ ...store.backup(), posters: posters.backup({ images: searchParams.has('images') }) }, null, 1), {
           ...noStore, 'Content-Disposition': `attachment; filename="culturo-${new Date().toISOString().slice(0, 10)}.json"`,
         });
       return send(req, res, 404, { error: 'Finns inte' });
@@ -207,16 +208,19 @@ export function createApp({ dataDir, password, posterOptions }) {
         'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=31536000',
       });
     }
-    const wanted = pathname === '/' || pathname === '/redigera' ? '/index.html' : pathname;
+    const wanted = pathname === '/' || pathname === '/edit' ? '/index.html' : pathname;
     if (!files.has(wanted)) scan(); // Filen kan ha tillkommit sedan servern startade.
     const file = files.get(wanted);
     if (!file) return send(req, res, 404, 'Sidan finns inte', { 'Content-Type': MIME['.txt'] });
     const ext = path.extname(file);
     const page = wanted === '/index.html';
-    send(req, res, 200, page ? fillPage(fs.readFileSync(file, 'utf8'), { ...store.settings, logo: logoFile() && store.settings.logo }) : fs.readFileSync(file), {
+    // Bara besök på den publika listan räknas, aldrig det egna redigerandet.
+    const stats = page && pathname !== '/edit' ? matomo : null;
+    send(req, res, 200, page ? fillPage(fs.readFileSync(file, 'utf8'), { ...store.settings, logo: logoFile() && store.settings.logo }, stats) : fs.readFileSync(file), {
       'Content-Type': MIME[ext] ?? 'application/octet-stream',
+      ...(stats && { 'Content-Security-Policy': CSP.replace(/(script|img|connect)-src 'self'/g, `$& ${stats.origin}`) }),
       // Bildväljaren visar förslag direkt från källorna, och en vald logotyp läses in som data:. Besökare laddar aldrig något utifrån.
-      ...(pathname === '/redigera' && { 'Content-Security-Policy': CSP.replace("img-src 'self'", "img-src 'self' data: https://image.tmdb.org https://covers.openlibrary.org https://archive.org https://*.archive.org") }),
+      ...(pathname === '/edit' && { 'Content-Security-Policy': CSP.replace("img-src 'self'", "img-src 'self' data: https://image.tmdb.org https://covers.openlibrary.org https://archive.org https://*.archive.org") }),
       ...(ext === '.woff2' && { 'Cache-Control': 'public, max-age=31536000' }),
     });
   }
@@ -235,6 +239,7 @@ if (import.meta.main ?? process.argv[1] === import.meta.filename) {
     dataDir: process.env.DATA_DIR || path.join(import.meta.dirname, 'data'),
     password: process.env.ADMIN_PASSWORD,
     posterOptions: { token: process.env.TMDB_TOKEN?.trim() },
+    matomo: readMatomo(process.env),
   });
   app.listen(port, process.env.HOST || '127.0.0.1', () => console.log(`${TOOL} körs på http://localhost:${port}`));
 }

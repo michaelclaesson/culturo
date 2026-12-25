@@ -1,18 +1,17 @@
 const $ = s => document.querySelector(s);
 const TYPES = [['', 'Allt'], ['film', 'Film'], ['series', 'Serier'], ['book', 'Böcker']];
-const URL_TYPES = { film: 'film', serier: 'series', bocker: 'book' };
 const SITE = document.title; // Servern har fyllt i sidans namn.
-const editing = location.pathname === '/redigera';
+const editing = location.pathname === '/edit';
 const collator = new Intl.Collator('sv', { numeric: true, sensitivity: 'base' });
 const grade = n => String(n).replace('.', ',');
 
 const query = new URLSearchParams(location.search);
 const state = {
   items: [], settings: { defaultYear: 'latest', hiddenYears: [] }, admin: false, selected: new Set(), status: '', search: '',
-  year: query.get('ar'),
-  type: URL_TYPES[query.get('typ')] ?? '',
-  sort: query.get('sort') === 'datum' ? 'date' : 'rating',
-  asc: query.get('ordning') === 'stigande',
+  year: query.get('year'),
+  type: TYPES.some(([t]) => t === query.get('type')) ? query.get('type') : '',
+  sort: query.get('sort') === 'date' ? 'date' : 'rating',
+  asc: query.get('order') === 'asc',
 };
 
 function el(tag, props = {}, ...kids) {
@@ -61,7 +60,7 @@ function toast(msg, undo) {
 const attempt = fn => async (...a) => { try { return await fn(...a); } catch (e) { toast(e.message); } };
 
 // --- Urval och sortering ---
-const yearOf = i => i.date ? i.date.slice(0, 4) : 'utan';
+const yearOf = i => i.date ? i.date.slice(0, 4) : 'none';
 // Titeln som visas först: den svenska om man föredrar det och den finns, annars originalet.
 const titleOf = i => (lookOn('swedishTitles') && i.titleSv) || i.title;
 const alive = i => state.status === 'deleted' ? i.deleted : !i.deleted;
@@ -79,7 +78,7 @@ function compare(a, b) {
 function current() {
   const words = state.search.toLocaleLowerCase('sv').split(/\s+/).filter(Boolean);
   const inYear = state.items.filter(i => alive(i) && (!STATUS[state.status] || STATUS[state.status](i))
-    && (state.year === 'alla' || yearOf(i) === state.year)
+    && (state.year === 'all' || yearOf(i) === state.year)
     && words.every(w => `${i.title} ${i.titleSv ?? ''} ${i.creator ?? ''} ${i.detail ?? ''}`.toLocaleLowerCase('sv').includes(w)));
   return { inYear, rows: inYear.filter(i => !state.type || i.type === state.type).sort(compare) };
 }
@@ -96,7 +95,7 @@ function dateText(d) {
   if (!d) return 'Saknar datum';
   if (d.length === 4) return d;
   return new Date(d + 'T12:00:00').toLocaleDateString('sv-SE',
-    { day: 'numeric', month: 'short', ...(state.year === 'alla' && { year: 'numeric' }) });
+    { day: 'numeric', month: 'short', ...(state.year === 'all' && { year: 'numeric' }) });
 }
 // Betyg i kvartssteg. Håll över för att se betyget, klicka för att välja. onpick får det nya och det förra värdet.
 function ratingPicker(label, value, onpick) {
@@ -229,16 +228,16 @@ function render(fresh = false) {
   applyLook();
   $('#adminbar').hidden = !state.admin;
   const years = [...new Set(state.items.filter(alive).map(yearOf))].sort().reverse();
-  const dated = years.filter(y => y !== 'utan');
+  const dated = years.filter(y => y !== 'none');
   const hidden = new Set(state.settings.hiddenYears ?? []), start = state.settings.defaultYear;
-  const available = y => y === 'alla' || years.includes(y);
-  if (!available(state.year)) state.year = available(start) ? start : dated.find(y => !hidden.has(y)) ?? dated[0] ?? 'alla';
+  const available = y => y === 'all' || years.includes(y);
+  if (!available(state.year)) state.year = available(start) ? start : dated.find(y => !hidden.has(y)) ?? dated[0] ?? 'all';
 
-  const heading = state.year === 'alla' ? 'Alla år' : state.year === 'utan' ? 'Utan år' : state.year;
+  const heading = state.year === 'all' ? 'Alla år' : state.year === 'none' ? 'Utan år' : state.year;
   $('#heading').textContent = state.items.length ? heading : String(new Date().getFullYear());
   document.title = state.items.length ? `${heading}, ${SITE}` : SITE;
   const nav = $('#years'), scroll = nav.scrollLeft;
-  const options = [...dated.map(y => [y, y]), ...(years.includes('utan') ? [['utan', 'Utan år']] : []), ['alla', 'Alla år']];
+  const options = [...dated.map(y => [y, y]), ...(years.includes('none') ? [['none', 'Utan år']] : []), ['all', 'Alla år']];
   nav.replaceChildren(...(state.items.length ? options : []).map(([v, t]) =>
     el('button', { type: 'button', 'data-key': v, 'aria-current': v === state.year ? 'true' : null,
       class: hidden.has(v) ? 'hidden-year' : null, title: hidden.has(v) ? 'Dolt för besökare' : null, onclick: () => go({ year: v }) },
@@ -252,12 +251,12 @@ function render(fresh = false) {
   }
 
   // Besökare ser bara kategorier som finns det valda året. Sökningen räknas inte, så knapparna ligger still medan man skriver.
-  const present = new Set(state.items.filter(i => state.year === 'alla' || yearOf(i) === state.year).map(i => i.type));
+  const present = new Set(state.items.filter(i => state.year === 'all' || yearOf(i) === state.year).map(i => i.type));
   const shown = v => state.admin || !v || present.has(v);
   if (!shown(state.type)) state.type = '';
   const { inYear, rows } = current();
   $('#types').replaceChildren(...TYPES.filter(([v]) => shown(v)).map(([v, t]) => el('button',
-    { type: 'button', class: v, 'data-key': v || 'allt', 'aria-pressed': String(state.type === v), onclick: () => go({ type: v }) },
+    { type: 'button', class: v, 'data-key': v || 'all', 'aria-pressed': String(state.type === v), onclick: () => go({ type: v }) },
     t, ' ', el('small', {}, String(v ? inYear.filter(i => i.type === v).length : inYear.length)))));
   $('#sorts').replaceChildren(...[['rating', 'Betyg', 'högst', 'lägst'], ['date', 'Datum', 'senast', 'tidigast']].map(([v, t, desc, asc]) => {
     const on = state.sort === v;
@@ -306,10 +305,10 @@ function go(change) {
   renderFromTop('year' in change);
   if (parent && key) document.querySelector(`#${parent} [data-key="${key}"]`)?.focus({ preventScroll: true });
   const q = new URLSearchParams();
-  if (state.year) q.set('ar', state.year);
-  if (state.type) q.set('typ', Object.keys(URL_TYPES).find(k => URL_TYPES[k] === state.type));
-  if (state.sort === 'date') q.set('sort', 'datum');
-  if (state.asc) q.set('ordning', 'stigande');
+  if (state.year) q.set('year', state.year);
+  if (state.type) q.set('type', state.type);
+  if (state.sort === 'date') q.set('sort', 'date');
+  if (state.asc) q.set('order', 'asc');
   history.replaceState(null, '', `?${q}`);
 }
 
@@ -406,7 +405,7 @@ $('#editor-undate').onclick = () => { const d = $('#editor-form').elements.date;
 $('#editor-delete').onclick = attempt(async () => { await remove([editItem.id]); $('#editor').close(); });
 $('#editor-reset').onclick = attempt(async () => { await patch([editItem.id], { action: 'reset' }); $('#editor').close(); toast('Originalet är återställt'); });
 
-$('#status').onchange = e => go({ status: e.target.value, ...(e.target.value === 'undated' && { year: 'alla' }) });
+$('#status').onchange = e => go({ status: e.target.value, ...(e.target.value === 'undated' && { year: 'all' }) });
 $('#search').oninput = e => {
   state.search = e.target.value;
   clearTimeout(searchTimer);
@@ -518,11 +517,11 @@ const BRAND = ['siteName', 'tagline', 'palette'];
 let newLogo; // undefined: oförändrad, null: ta bort, annars en ny PNG som data-URL
 const LOOK = { titleColor: true, titleSize: true, swedishTitles: false };
 let look = {};
-try { look = JSON.parse(localStorage.getItem('utseende')) ?? {}; } catch { /* sparade val går inte att läsa */ }
+try { look = JSON.parse(localStorage.getItem('look')) ?? {}; } catch { /* sparade val går inte att läsa */ }
 function lookOn(k) { return look[k] ?? state.settings[k] ?? LOOK[k]; }
 function saveLook() {
   for (const k of Object.keys(LOOK)) if (look[k] === (state.settings[k] ?? LOOK[k])) delete look[k];
-  try { localStorage.setItem('utseende', JSON.stringify(look)); } catch { /* gäller då bara tills sidan stängs */ }
+  try { localStorage.setItem('look', JSON.stringify(look)); } catch { /* gäller då bara tills sidan stängs */ }
   applyLook();
 }
 function applyLook() {
@@ -589,7 +588,7 @@ $('#logo-remove').onclick = () => { newLogo = null; $('#logo-file').value = ''; 
 function yearChoices(selected) {
   const shown = [...document.querySelectorAll('#year-boxes input:checked')].map(b => b.value);
   const s = $('#settings-form').elements.defaultYear;
-  s.replaceChildren(el('option', { value: 'latest' }, 'Senaste året'), ...shown.map(y => el('option', { value: y }, y)), el('option', { value: 'alla' }, 'Alla år'));
+  s.replaceChildren(el('option', { value: 'latest' }, 'Senaste året'), ...shown.map(y => el('option', { value: y }, y)), el('option', { value: 'all' }, 'Alla år'));
   s.value = [...s.options].some(o => o.value === selected) ? selected : 'latest';
 }
 $('#open-settings').onclick = () => {
@@ -695,7 +694,7 @@ function resetRestore() {
   $('#restore-preview').textContent = $('#backup .error').textContent = '';
   $('#do-restore').hidden = true;
 }
-$('#backup-images').onchange = e => { $('#get-backup').href = e.target.checked ? '/api/backup?bilder' : '/api/backup'; };
+$('#backup-images').onchange = e => { $('#get-backup').href = e.target.checked ? '/api/backup?images' : '/api/backup'; };
 $('#open-backup').onclick = () => { resetRestore(); $('#backup').showModal(); };
 async function previewCopy([file]) {
   resetRestore();

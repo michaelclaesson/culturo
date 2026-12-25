@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Store } from '../lib/store.js';
+import { readMatomo } from '../lib/matomo.js';
 import { createApp } from '../server.js';
 import { PALETTES, TOOL, fillPage } from '../lib/brand.js';
 
@@ -28,7 +29,7 @@ test('sidan fylls i med escapad text och utan kvarglömda platshållare', async 
   const app = createApp({ dataDir: d, password: 'ett-langt-losenord' });
   await new Promise(r => app.listen(0, '127.0.0.1', r));
   t.after(() => { app.close(); app.closeAllConnections(); });
-  for (const url of ['/', '/redigera', '/index.html']) {
+  for (const url of ['/', '/edit', '/index.html']) {
     const html = await (await fetch(`http://127.0.0.1:${app.address().port}${url}`)).text();
     assert.ok(html.includes('<title>&#60;b&#62;&#34;A&#34; &#38; $&#38;&#60;/b&#62;</title>'));
     assert.ok(html.includes('data-palette="rosa"') && !html.includes('{{') && !html.includes('undefined'));
@@ -68,4 +69,25 @@ test('varje tema har färger, ikoner och ett val i inställningarna', () => {
     assert.ok(html.includes(`<option value="${key}">`), key);
     for (const ext of ['svg', 'png']) assert.ok(fs.existsSync(pub(`icons/${key}.${ext}`)), key);
   }
+});
+
+test('Matomo: av utan inställningar, bara på den publika sidan, och felaktiga värden stoppar starten', async t => {
+  assert.equal(readMatomo({}), null);
+  assert.equal(readMatomo({ MATOMO_URL: '', MATOMO_SITE_ID: ' ' }), null);
+  const matomo = readMatomo({ MATOMO_URL: 'https://stats.example.com/matomo', MATOMO_SITE_ID: '12' });
+  assert.deepEqual(matomo, { url: 'https://stats.example.com/matomo/', origin: 'https://stats.example.com', host: 'stats.example.com', site: '12' });
+  for (const bad of [{ MATOMO_SITE_ID: '1' }, { MATOMO_URL: 'https://a.se' }, { MATOMO_URL: 'javascript:alert(1)', MATOMO_SITE_ID: '1' }, { MATOMO_URL: 'a.se', MATOMO_SITE_ID: '1' }, { MATOMO_URL: 'https://a.se', MATOMO_SITE_ID: 'x' }])
+    assert.throws(() => readMatomo(bad));
+  const open = async options => {
+    const app = createApp({ dataDir: dir(), password: 'ett-langt-losenord', ...options });
+    await new Promise(r => app.listen(0, '127.0.0.1', r));
+    t.after(() => { app.close(); app.closeAllConnections(); });
+    return async u => { const r = await fetch(`http://127.0.0.1:${app.address().port}${u}`); return { csp: r.headers.get('content-security-policy'), html: await r.text() }; };
+  };
+  const off = await open({}), on = await open({ matomo });
+  for (const { csp, html } of [await off('/'), await off('/edit'), await on('/edit')])
+    assert.ok(!csp.includes('stats.example.com') && !/matomo|consent/i.test(html));
+  const { csp, html } = await on('/');
+  for (const k of ['script', 'img', 'connect']) assert.ok(csp.includes(`${k}-src 'self' https://stats.example.com;`));
+  assert.ok(html.includes('content="https://stats.example.com/matomo/" data-site="12"') && html.includes('id="consent"') && !html.includes('{{'));
 });

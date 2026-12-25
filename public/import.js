@@ -59,7 +59,7 @@ export function letterboxd({ diary = [], ratings = [], watched = [] }) {
     logged.add(filmKey(r));
     const date = isoDate(r['Watched Date']);
     items.push({
-      key: 'dagbok|' + (r['Letterboxd URI'] || `${filmKey(r)}|${r['Watched Date']}`), ...base(r),
+      key: 'diary|' + (r['Letterboxd URI'] || `${filmKey(r)}|${r['Watched Date']}`), ...base(r),
       date: date ?? isoDate(r.Date), unsure: !date, rating: stars(r.Rating),
       detail: r.Rewatch === 'Yes' ? 'Omtitt' : null,
     });

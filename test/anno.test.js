@@ -154,16 +154,16 @@ test('Letterboxd: egna val följer med när en film förs in i dagboken', () => 
     for (const c of changes) s.update(['letterboxd:film|Heat|1995'], c);
     return s;
   };
-  const a = row('dagbok|a'), b = row('dagbok|b', { date: '2024-06-01' }), again = row('dagbok|c', { detail: 'Omtitt' });
+  const a = row('diary|a'), b = row('diary|b', { date: '2024-06-01' }), again = row('diary|c', { detail: 'Omtitt' });
 
   let s = start({ set: { rating: 4.5 } }, { action: 'hide' });
   assert.equal(s.import('letterboxd', [b, a], { full: true, dry: true }).added, 1);
   assert.deepEqual(Object.keys(s.items), ['letterboxd:film|Heat|1995'], 'torrkörning ändrar inget');
   s.import('letterboxd', [b, a], { full: true });
   assert.equal(s.all().length, 2);
-  let first = s.view('letterboxd:dagbok|a');
+  let first = s.view('letterboxd:diary|a');
   assert.deepEqual([first.rating, first.hidden, first.date, first.unsure], [4.5, true, '2024-05-01', false]);
-  assert.equal(s.view('letterboxd:dagbok|b').rating, 3);
+  assert.equal(s.view('letterboxd:diary|b').rating, 3);
 
   s = start({ set: { date: '2019' } });
   s.import('letterboxd', [a], { full: true });
@@ -203,7 +203,7 @@ test('säkerhetskopia: allt följer med till en ny installation, och trasiga kop
     { key: 'a', type: 'film', title: 'A', date: '2024-01-01', unsure: true }, { key: 'b', type: 'film', title: 'B', date: '2024-01-02' }, { key: 'c', type: 'film', title: 'C' }] });
   await a.call('PATCH', '/api/items', { ids: ['letterboxd:a'], set: { rating: 4.5, date: null, titleSv: 'Å' }, action: 'hide' });
   await a.call('PATCH', '/api/items', { ids: ['letterboxd:b'], action: 'delete' });
-  await a.call('PUT', '/api/settings', { defaultYear: 'alla', hiddenYears: ['2020'], siteName: 'Min lista', palette: 'rosa', logo: png });
+  await a.call('PUT', '/api/settings', { defaultYear: 'all', hiddenYears: ['2020'], siteName: 'Min lista', palette: 'rosa', logo: png });
   const { data: copy } = await a.call('GET', '/api/backup');
   await b.call('POST', '/api/items', { type: 'film', title: 'Gammal', date: '2020' });
   const before = (await b.call('GET', '/api/items')).data;
@@ -222,4 +222,18 @@ test('säkerhetskopia: allt följer med till en ny installation, och trasiga kop
   const saved = fs.readdirSync(path.join(b.d, 'backup')).sort().at(-1);
   assert.equal((await b.call('POST', '/api/restore', { copy: JSON.parse(fs.readFileSync(path.join(b.d, 'backup', saved), 'utf8')) })).status, 200);
   assert.deepEqual((await b.call('GET', '/api/items')).data.items, before.items);
+});
+
+test('äldre filer och kopior med svenska värden översätts, utan dubbletter vid nästa import', () => {
+  const film = { type: 'film', title: 'Heat', date: '2024-05-01' };
+  const old = { version: 1, settings: { defaultYear: 'alla', hiddenYears: [] }, items: { 'letterboxd:dagbok|a': { source: 'letterboxd', src: film, edit: { rating: 4 } } } };
+  const d = dir();
+  fs.writeFileSync(path.join(d, 'anno.json'), JSON.stringify(old));
+  const loaded = new Store(d), restored = new Store(dir());
+  restored.restore(old);
+  for (const s of [loaded, restored]) {
+    assert.equal(s.settings.defaultYear, 'all');
+    s.import('letterboxd', [{ key: 'diary|a', ...film }], { full: true });
+    assert.deepEqual(s.all().map(i => [i.id, i.rating]), [['letterboxd:diary|a', 4]]);
+  }
 });

@@ -6,4 +6,4 @@ globalThis.applyTheme = theme => {
   for (const m of document.querySelectorAll('meta[name=theme-color]'))
     m.content = (forced ? theme === 'dark' : m.media.includes('dark')) ? shell.dark : shell.light;
 };
-try { applyTheme(JSON.parse(localStorage.getItem('utseende'))?.theme); } catch { /* sparade val går inte att läsa */ }
+try { applyTheme(JSON.parse(localStorage.getItem('look'))?.theme); } catch { /* sparade val går inte att läsa */ }
