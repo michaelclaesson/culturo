@@ -41,6 +41,10 @@ button, select, label:has(input[type=checkbox]) { cursor: pointer; }
 .brand { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; margin: 0 0 clamp(1.1rem, 3vw, 2.25rem); }
 .brand a { display: inline-flex; align-items: center; gap: .35em; color: inherit; font-size: clamp(1.625rem, 3vw, 2rem); line-height: 1.1; font-weight: 700; letter-spacing: -.03em; text-decoration: none; }
 .brand a svg { flex: none; width: 1.6em; height: 1.6em; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.brand a img { flex: none; width: auto; height: 1.6em; max-width: min(65vw, 12em); object-fit: contain; object-position: left; }
+#logo-file::file-selector-button { min-height: 2.75rem; margin-right: .75rem; padding: 0 1.1rem; border: 1px solid var(--ink); border-radius: 99px; background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.logo-now { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+.logo-now img { height: 3.5rem; max-width: 16rem; padding: .5rem; border-radius: 10px; background: var(--shell); object-fit: contain; }
 .brand a .play { fill: var(--logo-accent); stroke: none; }
 .brand a:hover { text-decoration: underline; text-underline-offset: .2em; }
 .tagline { margin-left: auto; }
@@ -159,8 +163,8 @@ body:has(.bulk:not([hidden])) .toast { bottom: calc(5.75rem + env(safe-area-inse
 dialog { width: min(36rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow: auto; padding: clamp(1.1rem, 4vw, 2rem); border: 0; border-radius: 18px; background: var(--ground); color: var(--ink); }
 dialog::backdrop { background: rgb(23 25 29 / .6); }
 dialog h2 { margin: 0 0 1.1rem; font-size: 1.75rem; line-height: 1.1; letter-spacing: -.03em; }
-dialog form > label, dialog .pair label, dialog .field { display: grid; gap: .3rem; margin-bottom: .9rem; font-weight: 600; align-content: end; }
-dialog form > .check { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; margin: 0; }
+dialog form > label, .tab-panel > label, dialog .pair label, dialog .field { display: grid; gap: .3rem; margin-bottom: .9rem; font-weight: 600; align-content: end; }
+dialog form > .check, .tab-panel > .check { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; margin: 0; }
 dialog label input:not([type=checkbox]), dialog label select { width: 100%; font-weight: 400; }
 dialog label small { font-weight: 400; color: var(--soft); font-size: .9rem; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
@@ -170,6 +174,14 @@ dialog label small { font-weight: 400; color: var(--soft); font-size: .9rem; }
 .drop { position: relative; display: grid; place-items: center; min-height: 7rem; padding: 1rem; border: 2px dashed var(--soft); border-radius: 12px; text-align: center; font-weight: 600; }
 .drop input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
 .drop:has(:focus-visible), .drop.over { border-color: var(--trigger); background: var(--raised); }
+/* Fast höjd, så att rutan inte hoppar mellan flikarna. Bara fliken rullar, Spara syns alltid. */
+#settings { width: min(52rem, calc(100vw - 1.5rem)); overflow: hidden; }
+#settings form { display: flex; flex-direction: column; height: min(36rem, calc(100dvh - 1.5rem - 2 * clamp(1.1rem, 4vw, 2rem))); }
+.tabs { display: flex; flex: none; gap: .25rem; overflow-x: auto; border-bottom: 1px solid var(--line); }
+.tabs button { min-width: 2.75rem; min-height: 2.75rem; padding: 0 .75rem; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--soft); white-space: nowrap; }
+.tabs button[aria-selected=true] { border-color: var(--ink); color: var(--ink); font-weight: 700; }
+.tabs :focus-visible { outline-offset: -3px; }
+.tab-panel { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -.5rem; padding: 1.1rem .5rem; }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0; font-weight: 600; } .hint { margin: .1rem 0 .3rem; color: var(--soft); }
 .quick { margin-left: -.7rem; }
 .year-boxes { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 0 .75rem; }

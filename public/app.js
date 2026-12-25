@@ -478,6 +478,7 @@ $('#poster-auto').onclick = () => choosePoster('auto');
 // --- Utseende ---
 // Egna val sparas i webbläsaren. Bara det som avviker från sidans inställningar sparas.
 const BRAND = ['siteName', 'tagline', 'palette'];
+let newLogo; // undefined: oförändrad, null: ta bort, annars en ny PNG som data-URL
 const LOOK = { titleColor: true, titleSize: true, swedishTitles: false };
 let look = {};
 try { look = JSON.parse(localStorage.getItem('utseende')) ?? {}; } catch { /* sparade val går inte att läsa */ }
@@ -507,6 +508,47 @@ for (const b of document.querySelectorAll('[data-theme-choice]')) b.onclick = ()
 };
 
 // --- Inställningar ---
+const tabs = [...document.querySelectorAll('#settings [role=tab]')];
+function openTab(tab) {
+  for (const t of tabs) {
+    t.setAttribute('aria-selected', String(t === tab));
+    t.tabIndex = t === tab ? 0 : -1;
+    document.getElementById(t.getAttribute('aria-controls')).hidden = t !== tab;
+  }
+}
+for (const [i, t] of tabs.entries()) {
+  t.onclick = () => openTab(t);
+  t.onkeydown = e => {
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1 + tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    openTab(tabs[to % tabs.length]);
+    tabs[to % tabs.length].focus();
+  };
+}
+function showLogo(src) {
+  $('#logo-now').hidden = !src;
+  if (src) $('#logo-preview').src = src; else $('#logo-preview').removeAttribute('src');
+}
+// Ritas om till PNG i lagom storlek, vad filen än var från början.
+async function toLogo(file) {
+  const img = new Image();
+  img.src = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); });
+  try { await img.decode(); } catch { throw new Error('Bilden går inte att läsa. Välj en PNG, SVG, WebP eller JPEG.'); }
+  const { naturalWidth: w, naturalHeight: h } = img;
+  if (!w || !h) throw new Error('Bilden saknar mått. Spara den som PNG och försök igen.');
+  const scale = Math.min(240 / h, 1200 / w, file.type === 'image/svg+xml' ? Infinity : 1);
+  const c = el('canvas', { width: Math.max(1, Math.round(w * scale)), height: Math.max(1, Math.round(h * scale)) });
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/png');
+}
+$('#logo-file').onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  $('#settings .error').textContent = '';
+  try { showLogo(newLogo = await toLogo(file)); } catch (x) { e.target.value = ''; $('#settings .error').textContent = x.message; }
+};
+$('#logo-remove').onclick = () => { newLogo = null; $('#logo-file').value = ''; showLogo(null); };
 function yearChoices(selected) {
   const shown = [...document.querySelectorAll('#year-boxes input:checked')].map(b => b.value);
   const s = $('#settings-form').elements.defaultYear;
@@ -520,6 +562,11 @@ $('#open-settings').onclick = () => {
     el('input', { type: 'checkbox', value: y, checked: !state.settings.hiddenYears.includes(y) }), y, el('small', {}, String(counts[y])))));
   yearChoices(state.settings.defaultYear);
   for (const k of Object.keys(LOOK)) $('#settings-form').elements[k].checked = state.settings[k] ?? LOOK[k];
+  openTab(tabs[0]);
+  newLogo = undefined;
+  $('#logo-file').value = '';
+  showLogo(state.settings.logo && `/brand/${state.settings.logo.file}`);
+  $('#settings-form').elements.showName.checked = state.settings.showName;
   for (const k of BRAND) $('#settings-form').elements[k].value = state.settings[k] ?? '';
   $('#settings .error').textContent = '';
   $('#settings').showModal();
@@ -538,13 +585,14 @@ $('#settings-form').onsubmit = async e => {
       hiddenYears: [...document.querySelectorAll('#year-boxes input:not(:checked)')].map(c => c.value),
       titleColor: e.target.elements.titleColor.checked, titleSize: e.target.elements.titleSize.checked,
       swedishTitles: e.target.elements.swedishTitles.checked,
+      showName: e.target.elements.showName.checked, logo: newLogo && newLogo.split(',')[1],
       ...Object.fromEntries(BRAND.map(k => [k, e.target.elements[k].value])),
     });
     // Visa det du nyss sparade, även om du valt något annat med kugghjulet.
     for (const k of Object.keys(LOOK)) delete look[k];
     saveLook();
     // Namn, tema och ikoner fylls i av servern.
-    if (BRAND.some(k => before[k] !== state.settings[k])) return location.reload();
+    if (newLogo !== undefined || [...BRAND, 'showName'].some(k => before[k] !== state.settings[k])) return location.reload();
     $('#settings').close();
     render();
     toast('Inställningarna är sparade');

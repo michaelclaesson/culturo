@@ -46,11 +46,13 @@ Entries flagged as uncertain are found under **Visa → Osäkert datum**. The da
 
 ## Make it yours
 
-Log in at `/redigera` and open **Sidans inställningar** (site settings):
+Log in at `/redigera` and open **Sidans inställningar** (site settings). The settings are split into three tabs: **Namn och utseende** (name and look), **Titlar** (titles) and **År** (years).
 
 | Setting | In the interface | Default |
 |---|---|---|
 | Site name | Sidans namn | Culturo |
+| Show the name next to the logo | Visa namnet bredvid logotypen | On |
+| Your own logo | Egen logotyp | The book icon |
 | Tagline | Underrubrik | None |
 | Theme | Tema: Neutralt or Rosa | Neutralt |
 | Colour titles by type | Färga titlarna efter typ | On |
@@ -62,6 +64,14 @@ Log in at `/redigera` and open **Sidans inställningar** (site settings):
 These settings are saved in `data/`, which is outside git, so updating the code never overwrites them.
 
 Visitors can pick light or dark mode and change how titles look with the cog on the page. Their choices are saved in their own browser.
+
+### Use your own logo
+
+Under **Sidans inställningar → Egen logotyp**, choose a PNG, SVG, WebP or JPEG. Pick one that is visible in both light and dark mode, preferably with a transparent background. It is saved as a PNG in `data/brand`.
+
+If the name is already part of your logo, turn off **Visa namnet bredvid logotypen**. The name is still used in the browser tab, link previews and by screen readers.
+
+A roughly square logo also becomes the browser tab icon. With a wide logo, the tab keeps the theme's icon. The home screen icon on phones always comes from the theme.
 
 ### Add your own theme
 
@@ -77,10 +87,6 @@ This means changing the code. In the examples below the theme is called `forest`
 3. Add the icons `public/icons/forest.svg` and `public/icons/forest.png` (180 × 180 pixels).
 4. In `public/index.html`, add `<option value="forest">Forest</option>` next to the other themes.
 5. Run `npm test`. It checks that no part is missing.
-
-### Change the logo
-
-The logo cannot be changed in the settings yet. To replace it, edit the `<svg>` inside `<div class="brand">` in `public/index.html`, and the icons in `public/icons`.
 
 ## Run with Docker
 
@@ -105,9 +111,10 @@ Everything is in `data/`:
 |---|---|
 | `data/anno.json` | Your lists, edits and site settings |
 | `data/backup` | Copies saved before each import and before the first change of the day. The latest 30 are kept. |
+| `data/brand` | Your logo, if you have added one |
 | `data/posters`, `data/posters.json` | Downloaded images and their index |
 
-**To move to another machine**, stop the site and copy the whole `data/` folder. **Hämta kopia** on `/redigera` downloads the lists and settings, but not the images.
+**To move to another machine**, stop the site and copy the whole `data/` folder. **Hämta kopia** on `/redigera` downloads the lists and settings, but not the images or the logo.
 
 Neither `data/` nor `.env` is tracked by git. Keep it that way.
 

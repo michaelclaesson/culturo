@@ -39,6 +39,28 @@ test('utan inställningar visas verktygets namn och standardtemat', () => {
   assert.equal(fillPage('{{name}} {{palette}}', { palette: 'borttaget' }), `${TOOL} neutral`);
 });
 
+test('egen logotyp: sparas, visas, byts och tas bort', async t => {
+  const d = dir(), s = new Store(d), png = fs.readFileSync(pub('icons/rosa.png')).toString('base64');
+  for (const bad of ['PHN2Zz4=', 'x'.repeat(2_000_001), { file: '../secret' }]) assert.throws(() => s.configure({ ...base, logo: bad }));
+  const { logo } = s.configure({ ...base, logo: png, showName: false });
+  assert.deepEqual([logo.width, logo.height], [180, 180]);
+  assert.deepEqual(s.configure(base).logo, logo);
+  const app = createApp({ dataDir: d, password: 'ett-langt-losenord' });
+  await new Promise(r => app.listen(0, '127.0.0.1', r));
+  t.after(() => { app.close(); app.closeAllConnections(); });
+  const get = u => fetch(`http://127.0.0.1:${app.address().port}${u}`);
+  const html = await (await get('/')).text();
+  assert.ok(html.includes(`<img src="/brand/${logo.file}"`) && html.includes(`rel="icon" href="/brand/${logo.file}"`) && html.includes('<span class="sr">'));
+  assert.equal((await get(`/brand/${logo.file}`)).headers.get('content-type'), 'image/png');
+  assert.equal((await get('/brand/secret')).status, 404);
+  const file = path.join(d, 'brand', logo.file);
+  s.configure({ ...base, logo: null });
+  assert.equal(s.settings.logo, null);
+  assert.ok(!fs.existsSync(file));
+  // Filen saknas men inställningen finns kvar i servern: standardlogotypen visas.
+  assert.ok((await (await get('/')).text()).includes('<!--logo--><svg'));
+});
+
 test('varje tema har färger, ikoner och ett val i inställningarna', () => {
   const css = fs.readFileSync(pub('style.css'), 'utf8'), html = fs.readFileSync(pub('index.html'), 'utf8');
   for (const [key, { light, dark }] of Object.entries(PALETTES)) {

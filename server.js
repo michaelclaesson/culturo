@@ -27,6 +27,12 @@ export function createApp({ dataDir, password, posterOptions }) {
   const syncPosters = () => { if (posterOptions) posters.sync(); };
   const withPoster = i => ({ ...i, poster: posters.fileFor(i) });
 
+  // Filen saknas om bara anno.json har flyttats. Visa då standardlogotypen.
+  const logoFile = () => {
+    const f = store.settings.logo && path.join(dataDir, 'brand', path.basename(store.settings.logo.file));
+    return f && fs.existsSync(f) ? f : null;
+  };
+
   const saltFile = path.join(dataDir, 'secret');
   if (!fs.existsSync(saltFile)) fs.writeFileSync(saltFile, randomBytes(32), { mode: 0o600 });
   const salt = fs.readFileSync(saltFile);
@@ -179,16 +185,22 @@ export function createApp({ dataDir, password, posterOptions }) {
         'Content-Type': poster[2] === 'jpg' ? 'image/jpeg' : `image/${poster[2]}`, 'Cache-Control': 'public, max-age=2592000',
       });
     }
+    if (pathname.startsWith('/brand/')) {
+      const full = logoFile();
+      if (full && pathname === `/brand/${path.basename(full)}`) return send(req, res, 200, fs.readFileSync(full), {
+        'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=31536000',
+      });
+    }
     const wanted = pathname === '/' || pathname === '/redigera' ? '/index.html' : pathname;
     if (!files.has(wanted)) scan(); // Filen kan ha tillkommit sedan servern startade.
     const file = files.get(wanted);
     if (!file) return send(req, res, 404, 'Sidan finns inte', { 'Content-Type': MIME['.txt'] });
     const ext = path.extname(file);
     const page = wanted === '/index.html';
-    send(req, res, 200, page ? fillPage(fs.readFileSync(file, 'utf8'), store.settings) : fs.readFileSync(file), {
+    send(req, res, 200, page ? fillPage(fs.readFileSync(file, 'utf8'), { ...store.settings, logo: logoFile() && store.settings.logo }) : fs.readFileSync(file), {
       'Content-Type': MIME[ext] ?? 'application/octet-stream',
-      // Bildväljaren visar förslag direkt från källorna. Besökare laddar aldrig något utifrån.
-      ...(pathname === '/redigera' && { 'Content-Security-Policy': CSP.replace("img-src 'self'", "img-src 'self' https://image.tmdb.org https://covers.openlibrary.org https://archive.org https://*.archive.org") }),
+      // Bildväljaren visar förslag direkt från källorna, och en vald logotyp läses in som data:. Besökare laddar aldrig något utifrån.
+      ...(pathname === '/redigera' && { 'Content-Security-Policy': CSP.replace("img-src 'self'", "img-src 'self' data: https://image.tmdb.org https://covers.openlibrary.org https://archive.org https://*.archive.org") }),
       ...(ext === '.woff2' && { 'Cache-Control': 'public, max-age=31536000' }),
     });
   }
