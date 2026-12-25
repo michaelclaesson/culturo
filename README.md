@@ -91,6 +91,12 @@ An imported game only gets a cover when the name matches exactly and the platfor
 
 With a `TMDB_TOKEN`, films and series get links to TMDB and IMDb under the title. They are looked up in the background. For imported entries, a link is only added when title and year match, so some entries may lack one. To search again, select the entries in `/edit` and choose **Get links**. If the wrong film or series was found, choose the right one under **Edit → Choose film or image** or **Choose series or image**.
 
+### Year in review
+
+Visitors see a summary at the top of each year with at least three titles: how many of each type compared to the year before, the average rating and how the ratings are spread, the busiest month, names that come back, the top rated and longest titles, and time watched, pages read and hours played. Choose a type to see the summary for that type alone. Hidden entries and entries with an uncertain date are not counted.
+
+Running times, directors and creators come from TMDB and page counts from Open Library. They are looked up in the background. A page count is the median of the editions of a book. A series only counts with the seasons you have noted, such as `Season 2`. If something is unknown, the summary shows how many titles the total is based on. To get everything again, choose **Tools → Refetch data** and pick a year and a type. What you have filled in yourself is kept.
+
 ### Roadmap
 
 Planned, but not supported yet:
@@ -99,7 +105,6 @@ Planned, but not supported yet:
 - **StoryGraph**: books you have read.
 - **Films from Trakt**: only series are imported today.
 - **Duplicate check between sources**: needed for the above, so that a film in both Letterboxd and IMDb is only listed once.
-- **Year in review**: a summary at the top of each year, with the number of films, series, books and games compared to the year before, minutes watched, pages read, hours played, average rating and how the ratings are spread, favourites, the busiest month, and the names that come back most often. Your own playing times are saved when you import games. Running times and page counts are not saved today, so they will have to be fetched or imported first.
 - **Link previews**: an image with the year and some of its posters when you share a link to your list.
 - **Comments**: a short note of your own on an entry. You choose whether visitors can see it. Review notes from HowLongToBeat could then be imported too.
 - **More sources for games**: import from Grouvee. Backloggd may follow, if it offers an export. Approximate playing times from IGDB, for games without a time of your own.
@@ -204,6 +209,7 @@ Everything is in `data/`:
 | `data/brand` | Your logo, if you have added one |
 | `data/lang` | Your own translations, if you have added any |
 | `data/posters`, `data/posters.json` | Downloaded images and their index |
+| `data/details.json` | Running times, directors and page counts. Fetched again if removed |
 
 ### Back up
 

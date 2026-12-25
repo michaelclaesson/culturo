@@ -34,6 +34,7 @@
   </div>
   <div id="tools" class="look menu" popover role="group" aria-label="{{t.admin.tools}}">
     <button type="button" id="open-import">{{t.admin.import}}</button>
+    <button type="button" id="open-refetch">{{t.admin.refetch}}</button>
     <button type="button" id="open-backup">{{t.admin.backup}}</button>
     <button type="button" id="open-settings">{{t.admin.settings}}</button>
   </div>
@@ -83,6 +84,7 @@
   <p id="poster-status" class="poster-status" hidden></p>
   <p id="status-line" class="sr" role="status"></p>
   <label id="all-row" class="all-row" hidden><input type="checkbox" id="select-all"> <span>{{t.list.selectAll}}</span></label>
+  <details id="summary" class="summary" hidden><summary></summary><div></div></details>
   <ol id="list" class="list"></ol>
   <div id="empty" class="empty" hidden></div>
 </main>
@@ -217,6 +219,18 @@
   <p class="error" role="alert"></p>
   <div id="preview"></div>
   <div class="actions"><button type="button" class="btn quiet" data-close>{{t.action.close}}</button><button type="button" class="btn solid" id="do-import" hidden>{{t.import.submit}}</button></div>
+</dialog>
+<dialog id="refetch" aria-labelledby="refetch-h">
+  <form id="refetch-form">
+    <h2 id="refetch-h">{{t.admin.refetch}}</h2>
+    <p>{{t.refetch.text}}</p>
+    <div class="pair">
+      <label>{{t.years.label}} <select name="year"></select></label>
+      <label>{{t.editor.type}} <select name="type"><option value="">{{t.types.all}}</option><option value="film">{{t.types.film}}</option><option value="series">{{t.types.series}}</option><option value="book">{{t.types.book}}</option><option value="game">{{t.types.game}}</option></select></label>
+    </div>
+    <p id="refetch-count" class="hint" role="status"></p>
+    <div class="actions"><button type="button" class="btn quiet" data-close>{{t.action.cancel}}</button><button class="btn solid">{{t.refetch.submit}}</button></div>
+  </form>
 </dialog>
 <dialog id="backup" aria-labelledby="backup-h">
   <h2 id="backup-h">{{t.admin.backup}}</h2>

@@ -7,6 +7,7 @@ import { Store, InputError, clean } from './lib/store.js';
 import { Languages } from './lib/languages.js';
 import { Posters, refOf, titleKey, workKey } from './lib/posters.js';
 import { Links } from './lib/links.js';
+import { Details } from './lib/details.js';
 import { Games, Igdb } from './lib/igdb.js';
 import { TOOL, fillPage } from './lib/brand.js';
 import { readMatomo } from './lib/matomo.js';
@@ -36,10 +37,11 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
   const games = new Games(dataDir, { igdb, getItems: () => store.all() });
   const posters = new Posters(dataDir, { ...posterOptions, games, getItems: () => store.all() });
   const links = new Links(dataDir, { posters, getItems: () => store.all() });
+  const details = new Details(dataDir, { posters, links, getItems: () => store.all() });
   const search = new Search({ posters, igdb, googleKey, fetch: posterOptions?.fetch });
-  if (posterOptions) { posters.start(); links.start(); games.start(); }
-  const syncWorks = () => { if (posterOptions) { posters.sync(); links.sync(); games.sync(); } };
-  const extras = i => ({ poster: posters.fileFor(i), links: links.for(i), ...games.for(i) });
+  if (posterOptions) { posters.start(); links.start(); games.start(); details.start(); }
+  const syncWorks = () => { if (posterOptions) { posters.sync(); links.sync(); games.sync(); details.sync(); } };
+  const extras = i => ({ poster: posters.fileFor(i), links: links.for(i), ...games.for(i), ...details.for(i) });
   const withExtras = i => ({ ...i, ...extras(i) });
   // Den valda träffen lämnar aldrig servern, men behövs för att hitta bilden och länkarna till besökare.
   const forVisitors = i => ({ ...i, ...extras(store.view(i.id)) });
@@ -197,7 +199,7 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
       if (route === 'PUT /api/settings') return send(req, res, 200, store.configure(await body(req)), noStore);
       if (route === 'GET /api/posters') {
         const { pending, error } = posters.status();
-        return send(req, res, 200, { pending: Math.max(pending, games.pending()), links: links.pending(), error: error && t(error) }, noStore);
+        return send(req, res, 200, { pending: Math.max(pending, games.pending()), links: links.pending(), details: details.pending(), error: error && t(error) }, noStore);
       }
       if (route === 'POST /api/posters/search' || route === 'PUT /api/posters') {
         const b = await body(req);
@@ -241,6 +243,21 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
         } catch (e) {
           console.error(e.message);
           return send(req, res, 502, { error: t(e.key ?? 'error.tmdb') });
+        }
+      }
+      // Hämtar om uppgifterna för en typ i taget, även det som redan finns.
+      if (route === 'POST /api/details') {
+        const { ids } = await body(req);
+        if (!Array.isArray(ids) || !ids.length || ids.length > 20) throw new InputError('error.noItems');
+        const items = ids.filter(id => typeof id === 'string' && Object.hasOwn(store.items, id)).map(id => store.view(id));
+        const played = items.filter(i => i.type === 'game');
+        try {
+          const got = await Promise.all(played.map(i => games.get(i, { fresh: true })));
+          const found = got.filter(e => e.id).length + await details.fetch(items);
+          return send(req, res, 200, { found }, noStore);
+        } catch (e) {
+          console.error(e.message);
+          return send(req, res, 502, { error: t(e.key ?? (played.length ? 'error.igdb' : 'error.details')) });
         }
       }
       if (route === 'POST /api/import') {

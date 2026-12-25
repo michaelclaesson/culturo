@@ -1,5 +1,6 @@
 import { t, lang, siteLanguage, languages, explain } from './i18n.js';
 import { Problem } from './translate.js';
+import { summarize } from './summary.js';
 
 const $ = s => document.querySelector(s);
 const TYPES = ['', 'film', 'series', 'book', 'game'];
@@ -93,6 +94,9 @@ function playTime(minutes) {
   const [value, unit] = minutes < 60 ? [minutes, 'minute'] : [Math.round(minutes / 60), 'hour'];
   return new Intl.NumberFormat(lang, { style: 'unit', unit, unitDisplay: 'short' }).format(value);
 }
+// En films längd, till exempel "3 tim 21 min".
+const duration = minutes => [[Math.floor(minutes / 60), 'hour'], [minutes % 60, 'minute']].filter(([n]) => n)
+  .map(([n, unit]) => new Intl.NumberFormat(lang, { style: 'unit', unit, unitDisplay: 'short' }).format(n)).join(' ');
 const alive = i => state.status === 'deleted' ? i.deleted : !i.deleted;
 const STATUS = { undated: i => !i.date, noImage: i => !i.poster, unrated: i => i.rating == null, unsure: i => i.unsure, edited: i => i.edited, hidden: i => i.hidden };
 
@@ -261,8 +265,58 @@ function renderFromTop(fresh) {
   clearTimeout(searchTimer);
   drawn = 0;
   render(fresh);
-  const above = $('#list').getBoundingClientRect().top - $('.controls').getBoundingClientRect().bottom;
+  const above = $($('#summary').hidden ? '#list' : '#summary').getBoundingClientRect().top - $('.controls').getBoundingClientRect().bottom;
   if (above < 0) scrollBy(0, above);
+}
+
+// Året i siffror, för besökare. Den följer den valda typen, men visas inte medan man söker.
+$('#summary').open = matchMedia('(min-width: 46rem)').matches; // På en telefon skulle den skjuta ner listan för långt.
+const FAVOURITES = 6;
+// På en pekskärm går det inte att hålla över en stapel. Där visas antalet när man trycker, och försvinner vid nästa tryck.
+let tip = null;
+addEventListener('click', e => {
+  const bar = e.target.closest('.bars > span');
+  tip?.classList.remove('tip');
+  tip = bar === tip ? null : bar;
+  tip?.classList.add('tip');
+});
+function bars(values, names, label, strong = () => false, cls = 'bars') {
+  const max = Math.max(...values, 1);
+  return el('div', { class: cls, role: 'img', 'aria-label': `${label}: ${values.map((n, i) => `${names[i].long} ${n}`).join(', ')}` },
+    ...values.map((n, i) => {
+      const bar = el('i');
+      bar.style.height = `${n / max * 100}%`;
+      return el('span', { class: strong(i) ? 'strong' : null }, el('b', {}, bar), el('small', {}, names[i].short), el('em', {}, `${names[i].long}: ${t('list.count', { n })}`));
+    }));
+}
+function renderSummary() {
+  const box = $('#summary'), s = !state.admin && !state.search.trim() && /^\d{4}$/.test(state.year) ? summarize(state.items, state.year, state.type) : null;
+  box.hidden = !s;
+  if (!s) return;
+  const part = (title, ...kids) => el('section', {}, el('h3', {}, title), ...kids);
+  const change = d => d ? t(d > 0 ? 'summary.more' : 'summary.fewer', { n: Math.abs(d) }) : t('summary.same');
+  const month = (m, style) => new Date(2024, m, 15).toLocaleDateString(lang, { month: style });
+  const months = s.months.map((_, m) => ({ short: month(m, 'narrow'), long: month(m, 'long') }));
+  // Kvartsbetyg ligger i samma stapel som halvan under.
+  const steps = s.ratings.map((_, i) => { const r = (i + 1) / 2; return { short: i % 2 ? grade(r) : '', long: s.quarters[i] ? `${grade(r)}–${grade(r + .25)}` : grade(r) }; });
+  const total = (name, value, { known, n }) => el('li', {}, el('span', {}, name), el('strong', {}, value), known < n && el('small', {}, t('summary.known', { known, n })));
+  const left = s.favourites.length - FAVOURITES;
+  box.querySelector('summary').textContent = t('summary.title', { year: state.year });
+  box.querySelector('div').replaceChildren(...[
+    part(s.compared ? t('summary.compared', { year: s.compared }) : t('summary.count'), el('ul', {},
+      ...s.kinds.map(k => el('li', { class: k.type }, typeIcon(k.type), el('span', {}, t(`types.${k.type}`)), el('strong', {}, String(k.n)), s.compared && el('small', {}, change(k.n - k.before)))),
+      )),
+    s.totals.length && part(t('summary.time'), el('ul', {}, ...s.totals.map(k => total(t(`summary.${k.name}`), k.name === 'pages' ? decimals.format(k.sum) : playTime(k.sum), k)))),
+    s.longest.length && part(t('summary.longest'), el('ul', {}, ...s.longest.map(({ item: i, value }) => el('li', { class: i.type }, typeIcon(i.type), el('span', {}, titleOf(i)),
+      el('small', {}, i.type === 'book' ? t('summary.pageCount', { n: value, pages: decimals.format(value) }) : i.type === 'film' ? duration(value) : playTime(value)))))),
+    s.average != null && part(t('summary.average', { rating: decimals.format(Math.round(s.average * 10) / 10) }), bars(s.ratings, steps, t('sort.rating'), undefined, 'bars rated')),
+    s.months.some(Boolean) && part(s.busiest.length ? t('summary.busiest', { month: new Intl.ListFormat(lang).format(s.busiest.map(m => months[m].long)) }) : t('summary.months'),
+      bars(s.months, months, t('summary.months'), m => s.busiest.includes(m))),
+    s.names.length && part(t('summary.names'), el('ul', {}, ...s.names.map(c => el('li', { class: c.type }, typeIcon(c.type), el('span', {}, c.name), el('strong', {}, String(c.n)))))),
+    s.favourites.length && el('section', { class: 'favourites' }, el('h3', {}, t('summary.favourites', { rating: grade(s.top) })),
+      el('ul', {}, ...s.favourites.slice(0, FAVOURITES).map(i => el('li', { class: i.type, title: titleOf(i) }, posterEl(i), el('span', { class: 'sr' }, titleOf(i)))),
+        left > 0 && el('li', { class: 'left' }, t('summary.left', { n: left })))),
+  ].filter(Boolean));
 }
 
 function render(fresh = false) {
@@ -311,6 +365,7 @@ function render(fresh = false) {
   }));
   $('.controls').hidden = !state.items.length;
 
+  renderSummary();
   drawList(rows);
   $('#list').classList.toggle('fresh', fresh);
   $('#status-line').textContent = t('list.count', { n: rows.length });
@@ -764,9 +819,9 @@ async function watchPosters() {
   let s;
   try { s = await api('GET', '/api/posters'); } catch { progress('background', null); return; }
   const was = line.dataset.busy;
-  const busy = s.pending + s.links;
+  const busy = s.pending + s.links + s.details;
   line.dataset.busy = busy ? '1' : '';
-  progress('background', s.pending ? t('images.pending', { left: s.pending }) : s.links ? t('bulk.linksPending', { left: s.links }) : null);
+  progress('background', s.pending ? t('images.pending', { left: s.pending }) : s.links ? t('bulk.linksPending', { left: s.links }) : s.details ? t('refetch.pending', { left: s.details }) : null);
   // Ett fel står kvar ovanför listan tills det är löst.
   line.textContent = busy ? '' : s.error ?? '';
   line.hidden = !line.textContent;
@@ -1036,6 +1091,50 @@ function resetRestore() {
   $('#do-restore').hidden = true;
 }
 $('#backup-images').onchange = e => { $('#get-backup').href = e.target.checked ? '/api/backup?images' : '/api/backup'; };
+// --- Hämta om uppgifter ---
+const refetchItems = () => {
+  const { year, type } = $('#refetch-form').elements;
+  return state.items.filter(i => !i.deleted && (year.value === 'all' || yearOf(i) === year.value) && (!type.value || i.type === type.value));
+};
+function countRefetch() {
+  const n = refetchItems().length;
+  $('#refetch-count').textContent = t('list.count', { n });
+  $('#refetch-form .solid').disabled = !n || refetching;
+}
+let refetching = false;
+$('#open-refetch').onclick = () => {
+  const { year, type } = $('#refetch-form').elements, years = [...new Set(state.items.filter(i => !i.deleted).map(yearOf))].sort().reverse();
+  year.replaceChildren(el('option', { value: 'all' }, t('years.all')), ...years.map(y => el('option', { value: y }, y === 'none' ? t('years.none') : y)));
+  year.value = years.includes(state.year) ? state.year : 'all';
+  type.value = state.type;
+  countRefetch();
+  $('#refetch').showModal();
+};
+$('#refetch-form').oninput = countRefetch;
+$('#refetch-form').onsubmit = attempt(async e => {
+  e.preventDefault();
+  const items = refetchItems(), n = items.length;
+  let left = n, found = 0, problem = null;
+  refetching = true;
+  $('#refetch').close();
+  try {
+    for (const kind of TYPES.slice(1)) {
+      // Open Library svarar på ungefär en bok i sekunden, så där är varje omgång mindre.
+      const ids = items.filter(i => i.type === kind).map(i => i.id), size = kind === 'book' ? 5 : 20;
+      for (let at = 0; at < ids.length; at += size) {
+        progress('own', t('refetch.pending', { left: left - at }));
+        // Saknas en nyckel eller svarar inte källan går det ändå att hämta de andra typerna.
+        try { found += (await api('POST', '/api/details', { ids: ids.slice(at, at + size) })).found; } catch (x) { problem = x; break; }
+      }
+      left -= ids.length;
+    }
+    toast([t('refetch.done', { found, n }), problem && explain(problem)].filter(Boolean).join('. '));
+  } finally {
+    refetching = false;
+    progress('own', null);
+    await refreshPosters();
+  }
+});
 $('#open-backup').onclick = () => { resetRestore(); $('#backup').showModal(); };
 async function previewCopy([file]) {
   resetRestore();
