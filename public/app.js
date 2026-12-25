@@ -420,6 +420,7 @@ for (const b of document.querySelectorAll('[data-bulk]')) b.onclick = attempt(as
     hide: `${count(ids.length)} ${ids.length === 1 ? 'dold' : 'dolda'} för besökare`, show: `${count(ids.length)} visas för besökare`,
   }[action], action === 'hide' || action === 'show' ? attempt(() => patch(ids, { action: action === 'hide' ? 'show' : 'hide' })) : null);
 });
+$('#open-about').onclick = () => $('#about').showModal();
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
 
 // --- Posters ---

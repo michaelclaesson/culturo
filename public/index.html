@@ -19,11 +19,14 @@
   <div class="brand">
     <a href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 8.5C12 5 7 4.5 2.5 6V24C7 22.5 12 23 16 26.5C20 23 25 22.5 29.5 24V6C25 4.5 20 5 16 8.5Z M16 8.5V26.5 M6.5 12.5H11.5 M6.5 17H11.5"/><path class="play" d="M19.5 10.8L26.5 15.5L19.5 20.2Z"/></svg>Kulturbokslutet</a>
     <span class="tagline">Fin- och fulkultur, år för år</span>
-    <button type="button" id="open-look" class="gear" popovertarget="look" aria-label="Utseende" title="Utseende"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="9" pathLength="80" stroke-dasharray="5 5"/></svg></button>
+    <button type="button" id="open-look" class="gear" popovertarget="look" aria-label="Utseende" title="Utseende"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
   </div>
   <div id="look" class="look" popover role="group" aria-label="Utseende">
+    <!-- Kugghjul, sol och måne: Lucide, lucide.dev, ISC-licens, © Lucide Contributors -->
     <div id="themes" class="themes" role="group" aria-label="Ljust eller mörkt">
-      <button type="button" data-theme-choice="auto">Auto</button><button type="button" data-theme-choice="light">Ljust</button><button type="button" data-theme-choice="dark">Mörkt</button>
+      <button type="button" data-theme-choice="auto"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="half" d="M12 3a9 9 0 0 1 0 18z"/></svg>Auto</button>
+      <button type="button" data-theme-choice="light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.930 4.930l1.410 1.410M17.660 17.660l1.410 1.410M2 12h2M20 12h2M6.340 17.660l-1.410 1.410M19.070 4.930l-1.410 1.410"/></svg>Ljust</button>
+      <button type="button" data-theme-choice="dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg>Mörkt</button>
     </div>
     <label><input type="checkbox" data-look="titleColor"> <span>Färg på titlarna</span></label>
     <label><input type="checkbox" data-look="titleSize"> <span>Större titlar ju högre betyg</span></label>
@@ -69,11 +72,7 @@
   <ol id="list" class="list"></ol>
   <div id="empty" class="empty" hidden></div>
 </main>
-<footer class="credits">
-  <a href="https://www.themoviedb.org/" target="_blank" rel="noopener"><img src="/tmdb.svg" alt="TMDB" height="14"></a>
-  <p lang="en">This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
-  <p>Bokomslag från <a href="https://openlibrary.org/" target="_blank" rel="noopener">Open Library</a>.</p>
-</footer>
+<footer class="credits"><button type="button" id="open-about">Om sidan och källor</button></footer>
 </div>
 
 <div id="bulk" class="bulk" role="region" aria-label="Markerade poster" hidden>
@@ -172,6 +171,18 @@
   <div id="candidates" class="candidates"></div>
   <form id="poster-url" class="inline"><input name="url" type="url" placeholder="Eller klistra in en bildlänk" aria-label="Bildlänk" pattern="https://.*" title="Länken måste börja med https://" required><button class="btn">Använd</button></form>
   <div class="actions"><button type="button" class="btn quiet" id="poster-none">Ingen bild</button><button type="button" class="btn quiet" id="poster-auto">Välj automatiskt</button><span class="spacer"></span><button type="button" class="btn quiet" data-close>Stäng</button></div>
+</dialog>
+<dialog id="about" class="about" aria-labelledby="about-h">
+  <h2 id="about-h">Om sidan och källor</h2>
+  <p>Kulturbokslutet samlar filmer, serier och böcker med betyg, år för år.</p>
+  <h3>Film och serier</h3>
+  <a href="https://www.themoviedb.org/" target="_blank" rel="noopener"><img src="/tmdb.svg" alt="TMDB" height="14"></a>
+  <p>Bilderna kommer från TMDB. Webbplatsen använder TMDB och TMDB:s API:er men är inte godkänd, certifierad eller på annat sätt sanktionerad av TMDB.</p>
+  <!-- TMDB:s villkor kräver den här ordalydelsen, synlig för besökaren. -->
+  <p class="notice" lang="en">This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
+  <h3>Böcker</h3>
+  <p>Omslagen kommer från <a href="https://openlibrary.org/" target="_blank" rel="noopener">Open Library</a> och många av de svenska titlarna från <a href="https://libris.kb.se/" target="_blank" rel="noopener">Libris</a>.</p>
+  <div class="actions"><button type="button" class="btn" data-close>Stäng</button></div>
 </dialog>
 <noscript>Listan behöver JavaScript för att visas.</noscript>
 </body>
