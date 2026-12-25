@@ -38,15 +38,15 @@ button, select, label:has(input[type=checkbox]) { cursor: pointer; }
 
 /* Namn och årtal */
 .top { padding: clamp(1rem, 2vw, 1.75rem) var(--gutter) 0; }
-.brand { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; margin: 0 0 clamp(1.1rem, 3vw, 2.25rem); }
-.brand a { display: inline-flex; align-items: center; gap: .35em; color: inherit; font-size: clamp(1.625rem, 3vw, 2rem); line-height: 1.1; font-weight: 700; letter-spacing: -.03em; text-decoration: none; }
-.brand a svg { flex: none; width: 1.6em; height: 1.6em; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-.brand a img { flex: none; width: auto; height: 1.6em; max-width: min(65vw, 12em); object-fit: contain; object-position: left; }
+.brand { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .75rem; margin: 0 0 clamp(1.1rem, 3vw, 2.25rem); }
+.brand > a:first-child { display: inline-flex; align-items: center; gap: .35em; color: inherit; font-size: clamp(1.625rem, 3vw, 2rem); line-height: 1.1; font-weight: 700; letter-spacing: -.03em; text-decoration: none; }
+.brand > a:first-child svg { flex: none; width: 1.6em; height: 1.6em; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.brand > a:first-child img { flex: none; width: auto; height: 1.6em; max-width: min(65vw, 12em); object-fit: contain; object-position: left; }
 #logo-file::file-selector-button { min-height: 2.75rem; margin-right: .75rem; padding: 0 1.1rem; border: 1px solid var(--ink); border-radius: 99px; background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
 .logo-now { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
 .logo-now img { height: 3.5rem; max-width: 16rem; padding: .5rem; border-radius: 10px; background: var(--shell); object-fit: contain; }
-.brand a .play { fill: var(--logo-accent); stroke: none; }
-.brand a:hover { text-decoration: underline; text-underline-offset: .2em; }
+.brand > a:first-child .play { fill: var(--logo-accent); stroke: none; }
+.brand > a:first-child:hover { text-decoration: underline; text-underline-offset: .2em; }
 .tagline { margin-left: auto; }
 .gear { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-right: -.6rem; padding: 0; border: 0; border-radius: 99px; background: none; }
 .gear:hover, .gear[aria-expanded=true] { background: color-mix(in srgb, var(--ground) 45%, transparent); }
@@ -55,6 +55,13 @@ button, select, label:has(input[type=checkbox]) { cursor: pointer; }
 .themes .half { fill: currentColor; stroke: none; }
 .look { position: absolute; inset: calc(clamp(1rem, 2vw, 1.75rem) + 3rem) var(--gutter) auto auto; width: max-content; max-width: calc(100vw - 2rem); margin: 0; padding: 1rem 1.25rem .6rem; border: 1px solid var(--line); border-radius: 18px; background: var(--raised); color: var(--ink); box-shadow: 0 8px 30px rgb(23 25 29 / .2); }
 .look label { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; }
+.look select { flex: 1; min-width: 0; }
+.admin-tools { display: flex; gap: .5rem; }
+#open-tools { gap: .35rem; }
+#open-tools svg { width: 1.1rem; height: 1.1rem; margin-right: -.25rem; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.menu { padding: .5rem; }
+.menu button { display: block; width: 100%; min-height: 2.75rem; padding: 0 1rem; border: 0; border-radius: 10px; background: none; text-align: left; }
+.menu button:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); }
 .themes { display: flex; gap: .25rem; margin-bottom: .4rem; }
 .themes button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 2.75rem; padding: 0 clamp(.5rem, 3.3vw, .9rem); border: 0; border-radius: 99px; background: none; }
 .themes button:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); }
@@ -91,7 +98,11 @@ main { padding: .75rem var(--gutter) 0; }
 .row .title a { color: inherit; text-decoration: none; }
 .row .title a:hover { text-decoration: underline; text-decoration-thickness: .06em; text-underline-offset: .1em; }
 .row .meta { color: var(--soft); font-size: 1rem; margin: .15rem 0 0; }
+.row .meta span { display: inline-block; }
 .row .meta span + span { margin-left: 1rem; }
+.row .meta .out + .out { margin-left: .6rem; }
+.row .meta a { color: inherit; text-underline-offset: .2em; }
+.row .meta a:hover { color: var(--ink); }
 .row .meta .swedish { color: var(--ink); }
 .row .date { color: var(--soft); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .s10 { --size: clamp(2.3rem, 6.4vw, 5.5rem); } .s9 { --size: clamp(2rem, 5.2vw, 4.4rem); }
@@ -130,7 +141,6 @@ main { padding: .75rem var(--gutter) 0; }
 .about .notice { color: var(--soft); font-size: .9rem; } .about .actions { margin-top: 1.4rem; }
 
 /* Redigering */
-.adminbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 1rem var(--gutter) 0; }
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 1.1rem; border: 1.5px solid var(--ink); border-radius: 99px; background: none; color: var(--ink); font-weight: 600; text-decoration: none; white-space: nowrap; }
 .btn:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); }
 .btn.solid { background: var(--ink); color: var(--ground); } .btn.solid:hover { opacity: .88; }
@@ -216,12 +226,14 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 
 @media (max-width: 46rem) {
   .controls { position: static; }
-  .gear { margin-left: auto; } .tagline { order: 1; flex: 0 0 100%; }
+  .admin-tools { order: 1; flex: 0 0 100%; margin-top: .75rem; }
+  .admin .tools { flex-wrap: wrap; gap: .5rem 1.25rem; }
+  #status-filter { flex: 0 0 100%; } #status { flex: 1; }
+  .brand { column-gap: .4rem; } .brand > a:first-child { flex: 1; min-width: 0; font-size: clamp(1.15rem, 5.2vw, 1.625rem); } .brand > .btn { padding: 0 .3rem; font-size: 1rem; }
+  .tagline { order: 1; flex: 0 0 100%; }
   .controls { gap: .25rem 0; }
   .tools { flex: 0 0 100%; min-width: 0; }
   #search { flex: 1 1 0; width: 0; font-size: 1rem; }
-  .adminbar .spacer { display: none; }
-  .adminbar .btn.quiet { padding: 0 .4rem; }
   .row { grid-template-columns: 3.75rem 1fr auto; gap: 0 .9rem; padding: .6rem 0; }
   .row .poster { width: 3.75rem; grid-row: 1 / 3; align-self: start; }
   .row > .text { grid-column: 2 / -1; align-self: end; }

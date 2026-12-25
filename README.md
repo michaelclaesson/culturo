@@ -21,7 +21,7 @@ You need [Node 22 or later](https://nodejs.org/), or Docker (see [Run with Docke
    | Variable | Required | What it does |
    |---|---|---|
    | `ADMIN_PASSWORD` | Yes | The password for `/edit`, at least 12 characters. Changing it logs everyone out. |
-   | `TMDB_TOKEN` | No | Fetches posters for films and series. Create a free account at [themoviedb.org](https://www.themoviedb.org/) and copy the API Read Access Token from the API section of your account settings. |
+   | `TMDB_TOKEN` | No | Fetches posters, and links to TMDB and IMDb, for films and series. Create a free account at [themoviedb.org](https://www.themoviedb.org/) and copy the API Read Access Token from the API section of your account settings. |
    | `MATOMO_URL`, `MATOMO_SITE_ID` | No | Turns on visitor statistics, see [Visitor statistics](#visitor-statistics). |
    | `PORT` | No | The port when running with Node, 3000 by default. |
 
@@ -29,7 +29,7 @@ You need [Node 22 or later](https://nodejs.org/), or Docker (see [Run with Docke
 
        npm start
 
-5. Open http://localhost:3000/edit, log in and choose **Import data**.
+5. Open http://localhost:3000/edit, log in and choose **Tools → Import data**.
 
 ## Import your lists
 
@@ -45,6 +45,10 @@ You can also add entries by hand with **Add**.
 
 Entries flagged as uncertain are found under **Show → Uncertain date**. The date decides which year an entry belongs to. Entries without a date are only visible to you.
 
+### Links to TMDB and IMDb
+
+With a `TMDB_TOKEN`, films and series get links to TMDB and IMDb under the title. They are looked up in the background. A link is only added when title and year match, so some entries may lack one. To search again, select the entries in `/edit` and choose **Get links**.
+
 ### Roadmap
 
 Planned, but not supported yet:
@@ -56,7 +60,7 @@ Planned, but not supported yet:
 
 ## Make it yours
 
-Log in at `/edit` and open **Site settings**.
+Log in at `/edit`, or with **Log in** at the top right of the page, and open **Tools → Site settings**.
 
 | Setting | Tab | Default |
 |---|---|---|
@@ -74,7 +78,7 @@ Log in at `/edit` and open **Site settings**.
 
 These settings are saved in `data/`, which is outside git, so updating the code never overwrites them.
 
-Visitors can pick light or dark mode and change how titles look with the cog on the page. Their choices are saved in their own browser.
+Visitors can pick light or dark mode, choose another language and change how titles look with the cog on the page. Their choices are saved in their own browser.
 
 ### Use your own logo
 
@@ -86,7 +90,7 @@ A roughly square logo also becomes the browser tab icon. With a wide logo, the t
 
 ### Languages
 
-Choose the language under **Site settings → Language**. English and Swedish are included.
+Choose the language under **Site settings → Language**. Visitors can switch to another for themselves with the cog. English and Swedish are included.
 
 To add a language, copy `lang/en.json` to `data/lang/`, name it after the language code, such as `de.json` or `pt-BR.json`, and translate the texts. Set `language` at the top to the name shown in the menu. Reload `/edit` and the language can be chosen, without a restart.
 
@@ -122,6 +126,8 @@ Culturo can count visits with your own [Matomo](https://matomo.org/). Add the ad
 With Docker, run `docker compose up -d` to load the new values.
 
 Visitors are then asked to accept or decline, and can see what is stored in their browser. Nothing is loaded from or sent to Matomo unless they accept. They can change their mind with the cog on the page, and Matomo's cookies are removed if they do. Visits to `/edit` are never counted.
+
+Besides page views and outgoing links, choices of year, category and sort order and searches are sent as events in the category `List`, with the actions `year`, `type`, `sort` and `search`. The value of a search is the number of matches.
 
 If you leave the values empty, there are no statistics and no question.
 

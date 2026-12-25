@@ -1,6 +1,7 @@
 // Följer bara med på sidan när Matomo är inställt. Inget laddas från Matomo förrän besökaren har godkänt.
 const $ = s => document.querySelector(s);
-const KEY = 'consent', { content: url, dataset: { site } } = $('meta[name=matomo]');
+// Byt värde när statistiken utökas, så att de som godkände en mindre omfattning får frågan igen.
+const KEY = 'consent', GRANTED = 'granted-2', { content: url, dataset: { site } } = $('meta[name=matomo]');
 const title = document.title; // Året läggs till senare. Statistiken får samma namn oavsett vad som hinner först.
 let choice = null, loaded = false;
 const read = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
@@ -26,8 +27,8 @@ function clearCookies() {
 function apply(value) {
   choice = value;
   $('#consent').hidden = choice !== null;
-  $('#allow-statistics').checked = choice === 'granted';
-  if (choice === 'granted') return start();
+  $('#allow-statistics').checked = choice === GRANTED;
+  if (choice === GRANTED) return start();
   clearCookies();
   // Ett skript som redan körs går bara att stoppa helt genom att ladda om sidan.
   if (loaded) location.reload();
@@ -39,16 +40,20 @@ function choose(value) {
 }
 
 $('#consent-deny').onclick = () => choose('denied');
-$('#consent-allow').onclick = () => choose('granted');
-$('#allow-statistics').onchange = e => choose(e.target.checked ? 'granted' : 'denied');
+$('#consent-allow').onclick = () => choose(GRANTED);
+$('#allow-statistics').onchange = e => choose(e.target.checked ? GRANTED : 'denied');
 $('#open-consent').onclick = () => {
   $('#look').hidePopover();
   $('#consent').hidden = false;
   $('#consent details').open = true;
   $('#consent-h').focus();
 };
+// Val av år, kategori och ordning samt sökningar. Det som görs före ett godkännande skickas aldrig.
+addEventListener('track', e => {
+  if (choice === GRANTED && loaded) window._paq.push(['trackEvent', 'List', ...e.detail.filter(v => v !== undefined)]);
+});
 // Valet gäller direkt även i andra öppna flikar.
 addEventListener('storage', e => { if (e.key === KEY || e.key === null) apply(valid(read())); });
 
-function valid(v) { return v === 'granted' || v === 'denied' ? v : null; }
+function valid(v) { return v === GRANTED || v === 'denied' ? v : null; }
 apply(valid(read()));

@@ -1,4 +1,4 @@
-import { t, lang, languages, explain } from './i18n.js';
+import { t, lang, siteLanguage, languages, explain } from './i18n.js';
 import { Problem } from './translate.js';
 
 const $ = s => document.querySelector(s);
@@ -183,6 +183,8 @@ function rowEl(i) {
   // Den andra titeln står under, så att båda alltid går att se.
   const name = titleOf(i);
   if (i.titleSv && i.titleSv !== i.title) meta.unshift(name === i.title ? el('span', { class: 'swedish', lang: 'sv' }, i.titleSv) : el('span', { class: 'original' }, i.title));
+  for (const [k, site] of [['tmdb', 'TMDB'], ['imdb', 'IMDb']]) if (i.links?.[k])
+    meta.push(el('span', { class: 'out' }, el('a', { href: i.links[k], target: '_blank', rel: 'noopener', 'aria-label': t('item.linkTo', { title: name, site }) }, site)));
   if (state.admin && i.unsure) meta.push(el('span', { class: 'flag' }, t('item.unsure')));
   if (state.admin && i.hidden) meta.push(el('span', { class: 'flag' }, t('item.hidden')));
   const title = el('h2', { class: 'title' }, i.url ? el('a', { href: i.url, target: '_blank', rel: 'noopener' }, name) : name);
@@ -238,7 +240,7 @@ function render(fresh = false) {
   applyLook();
   // Svenska titlar är bara till nytta på en svensk sida, eller när de redan finns.
   document.body.classList.toggle('no-swedish', !/^sv\b/.test(lang) && !state.items.some(i => i.titleSv));
-  $('#adminbar').hidden = !state.admin;
+  for (const id of ['#admin-tools', '#logout', '#status-filter']) $(id).hidden = !state.admin;
   const years = [...new Set(state.items.filter(alive).map(yearOf))].sort().reverse();
   const dated = years.filter(y => y !== 'none');
   const hidden = new Set(state.settings.hiddenYears ?? []), start = state.settings.defaultYear;
@@ -294,6 +296,7 @@ function render(fresh = false) {
   renderBulk(rows);
 }
 
+const lacksLinks = i => i.type !== 'book' && !(i.links?.tmdb && i.links.imdb);
 function renderBulk(rows = current().rows) {
   const n = state.selected.size, gone = state.status === 'deleted';
   $('#bulk').hidden = !n;
@@ -304,16 +307,33 @@ function renderBulk(rows = current().rows) {
   $('#bulk-hide').hidden = gone || picked.every(i => i.hidden);
   $('#bulk-show').hidden = gone || !picked.some(i => i.hidden);
   $('#bulk-swedish').hidden = gone || !picked.some(i => i.type === 'book' && !i.titleSv);
+  $('#bulk-links').hidden = gone || !picked.some(lacksLinks);
   $('#bulk-undate').hidden = gone || !picked.some(i => i.date);
   $('#all-row').hidden = !state.admin || !rows.length;
   $('#select-all').checked = n > 0 && n === rows.length;
   $('#select-all').indeterminate = n > 0 && n < rows.length;
 }
 
+// Tas emot av consent.js, som bara skickar vidare om besökaren har godkänt statistik.
+const track = (action, name, value) => dispatchEvent(new CustomEvent('track', { detail: [action, name, value] }));
+let trackTimer, tracked = '';
+// Vänta tills man har skrivit klart, så att varje bokstav inte blir en egen sökning.
+function trackSearch() {
+  clearTimeout(trackTimer);
+  trackTimer = setTimeout(() => {
+    const words = state.search.trim().toLocaleLowerCase(lang);
+    if (words.length > 1 && words !== tracked) track('search', words, current().rows.length);
+    tracked = words;
+  }, 1500);
+}
+
 function go(change) {
   // Listan ritas om, så lägg tillbaka tangentbordsfokus på samma knapp.
   const parent = document.activeElement?.closest('#years, #types, #sorts')?.id, key = document.activeElement?.dataset.key;
   Object.assign(state, change);
+  if ('year' in change) track('year', change.year);
+  if ('type' in change) track('type', change.type || 'all');
+  if ('sort' in change || 'asc' in change) track('sort', `${state.sort} ${state.asc ? 'asc' : 'desc'}`);
   renderFromTop('year' in change);
   if (parent && key) document.querySelector(`#${parent} [data-key="${key}"]`)?.focus({ preventScroll: true });
   const q = new URLSearchParams();
@@ -329,6 +349,8 @@ async function load(fresh) {
   state.items = data.items;
   state.settings = data.settings;
   state.admin = editing && data.admin;
+  $('#to-edit').hidden = editing;
+  if (data.admin) $('#to-edit').textContent = t('action.edit');
   if (editing && !data.admin) {
     showLogin();
     return;
@@ -422,6 +444,7 @@ $('#search').oninput = e => {
   state.search = e.target.value;
   clearTimeout(searchTimer);
   searchTimer = setTimeout(renderFromTop, 150);
+  trackSearch();
 };
 $('#select-all').onchange = e => { state.selected = new Set(e.target.checked ? current().rows.map(i => i.id) : []); render(); };
 $('#bulk-clear').onclick = () => { state.selected.clear(); render(); };
@@ -458,6 +481,22 @@ $('#bulk-swedish').onclick = attempt(async e => {
     toast(t('bulk.librisDone', { found, n: ids.length }));
   } finally { button.disabled = false; render(); }
 });
+$('#bulk-links').onclick = attempt(async e => {
+  const button = e.currentTarget, ids = state.items.filter(i => state.selected.has(i.id) && lacksLinks(i)).map(i => i.id);
+  let found = 0;
+  button.disabled = true;
+  try {
+    for (let n = 0; n < ids.length; n += 20) {
+      toast(t('bulk.linksPending', { left: ids.length - n }));
+      found += (await api('POST', '/api/links', { ids: ids.slice(n, n + 20) })).found;
+    }
+    toast(t('bulk.linksDone', { found, n: ids.length }));
+  } finally {
+    button.disabled = false;
+    // Omtittar av samma verk kan också ha fått länkar.
+    await refreshPosters();
+  }
+});
 for (const b of document.querySelectorAll('[data-bulk]')) b.onclick = attempt(async () => {
   const ids = [...state.selected], action = b.dataset.bulk;
   if (action === 'delete') return remove(ids);
@@ -480,11 +519,12 @@ async function watchPosters() {
   let s;
   try { s = await api('GET', '/api/posters'); } catch { return; }
   const was = line.dataset.busy;
-  line.dataset.busy = s.pending ? '1' : '';
-  line.textContent = s.pending ? t('images.pending', { left: s.pending }) : s.error ?? '';
+  const busy = s.pending + s.links;
+  line.dataset.busy = busy ? '1' : '';
+  line.textContent = s.pending ? t('images.pending', { left: s.pending }) : s.links ? t('bulk.linksPending', { left: s.links }) : s.error ?? '';
   line.hidden = !line.textContent;
-  if (s.pending) posterTimer = setTimeout(watchPosters, 2500);
-  if (was && !s.pending) await refreshPosters();
+  if (busy) posterTimer = setTimeout(watchPosters, 2500);
+  if (was && !busy) await refreshPosters();
 }
 async function refreshPosters() {
   state.items = (await api('GET', '/api/items')).items;
@@ -530,9 +570,11 @@ let newLogo; // undefined: oförändrad, null: ta bort, annars en ny PNG som dat
 const LOOK = { titleColor: true, titleSize: true, swedishTitles: false };
 let look = {};
 try { look = JSON.parse(localStorage.getItem('look')) ?? {}; } catch { /* sparade val går inte att läsa */ }
-function lookOn(k) { return look[k] ?? state.settings[k] ?? LOOK[k]; }
+// Den som har bytt till ett annat språk än sidans får originaltitlar, om det inte är svenska som valts.
+const lookDefault = k => k === 'swedishTitles' && lang !== siteLanguage && !/^sv\b/.test(lang) ? false : state.settings[k] ?? LOOK[k];
+function lookOn(k) { return look[k] ?? lookDefault(k); }
 function saveLook() {
-  for (const k of Object.keys(LOOK)) if (look[k] === (state.settings[k] ?? LOOK[k])) delete look[k];
+  for (const k of Object.keys(LOOK)) if (look[k] === lookDefault(k)) delete look[k];
   try { localStorage.setItem('look', JSON.stringify(look)); } catch { /* gäller då bara tills sidan stängs */ }
   applyLook();
 }
@@ -544,6 +586,13 @@ function applyLook() {
   applyTheme(look.theme);
 }
 $('#look').addEventListener('toggle', e => $('#open-look').setAttribute('aria-expanded', String(e.newState === 'open')));
+// Menyn öppnas under sin knapp, som flyttar sig med skärmens bredd.
+$('#tools').addEventListener('beforetoggle', e => {
+  $('#open-tools').setAttribute('aria-expanded', String(e.newState === 'open'));
+  const { bottom, left } = $('#open-tools').getBoundingClientRect();
+  $('#tools').style.inset = `${bottom + scrollY + 6}px auto auto ${left + scrollX}px`;
+});
+for (const b of document.querySelectorAll('#tools button')) b.addEventListener('click', () => $('#tools').hidePopover());
 for (const b of document.querySelectorAll('[data-look]')) b.onchange = () => {
   look[b.dataset.look] = b.checked;
   saveLook();
@@ -554,6 +603,16 @@ for (const b of document.querySelectorAll('[data-theme-choice]')) b.onclick = ()
   if (b.dataset.themeChoice === 'auto') delete look.theme; else look.theme = b.dataset.themeChoice;
   saveLook();
 };
+
+// Språket fylls i av servern, så valet sparas i en kaka. Sidans eget språk behöver ingen.
+function chooseLanguage(code) {
+  document.cookie = `language=${code ?? ''}; Path=/; Max-Age=${code ? 365 * 86400 : 0}; SameSite=Lax`;
+}
+const ownLanguage = $('#own-language select');
+$('#own-language').hidden = languages.length < 2;
+ownLanguage.replaceChildren(...languages.map(l => el('option', { value: l.code, lang: l.code }, l.name)));
+ownLanguage.value = lang;
+ownLanguage.onchange = () => { chooseLanguage(ownLanguage.value === siteLanguage ? null : ownLanguage.value); location.reload(); };
 
 // --- Inställningar ---
 const tabs = [...document.querySelectorAll('#settings [role=tab]')];
@@ -618,7 +677,7 @@ $('#open-settings').onclick = () => {
   $('#settings-form').elements.language.replaceChildren(...languages.map(l => el('option', { value: l.code, lang: l.code }, l.name)));
   for (const k of BRAND) $('#settings-form').elements[k].value = state.settings[k] ?? '';
   // Språkfilen kan ha tagits bort. Då visas sidan på engelska.
-  $('#settings-form').elements.language.value = lang;
+  $('#settings-form').elements.language.value = siteLanguage;
   $('#settings .error').textContent = '';
   $('#settings').showModal();
 };
@@ -642,6 +701,7 @@ $('#settings-form').onsubmit = async e => {
     // Visa det du nyss sparade, även om du valt något annat med kugghjulet.
     for (const k of Object.keys(LOOK)) delete look[k];
     saveLook();
+    if (before.language !== state.settings.language) chooseLanguage(null);
     // Namn, tema och ikoner fylls i av servern.
     if (newLogo !== undefined || [...BRAND, 'showName'].some(k => before[k] !== state.settings[k])) return location.reload();
     $('#settings').close();

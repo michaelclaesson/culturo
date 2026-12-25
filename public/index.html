@@ -22,7 +22,18 @@
   <div class="brand">
     <a href="/"><!--logo--><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 8.5C12 5 7 4.5 2.5 6V24C7 22.5 12 23 16 26.5C20 23 25 22.5 29.5 24V6C25 4.5 20 5 16 8.5Z M16 8.5V26.5 M6.5 12.5H11.5 M6.5 17H11.5"/><path class="play" d="M19.5 10.8L26.5 15.5L19.5 20.2Z"/></svg><!--/logo--><span class="{{nameClass}}">{{name}}</span></a>
     <span class="tagline">{{tagline}}</span>
+    <div id="admin-tools" class="admin-tools" role="group" aria-label="{{t.admin.label}}" hidden>
+      <button type="button" id="open-new" class="btn solid">{{t.admin.add}}</button>
+      <button type="button" id="open-tools" class="btn" popovertarget="tools" aria-expanded="false">{{t.admin.tools}}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    </div>
+    <a id="to-edit" class="btn quiet" href="/edit" hidden>{{t.login.submit}}</a>
+    <button type="button" id="logout" class="btn quiet" hidden>{{t.admin.logout}}</button>
     <button type="button" id="open-look" class="gear" popovertarget="look" aria-label="{{t.look.label}}" title="{{t.look.label}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  </div>
+  <div id="tools" class="look menu" popover role="group" aria-label="{{t.admin.tools}}">
+    <button type="button" id="open-import">{{t.admin.import}}</button>
+    <button type="button" id="open-backup">{{t.admin.backup}}</button>
+    <button type="button" id="open-settings">{{t.admin.settings}}</button>
   </div>
   <div id="look" class="look" popover role="group" aria-label="{{t.look.label}}">
     <!-- Cog, sun and moon: Lucide, lucide.dev, ISC license, © Lucide Contributors -->
@@ -34,6 +45,7 @@
     <label><input type="checkbox" data-look="titleColor"> <span>{{t.look.titleColor}}</span></label>
     <label><input type="checkbox" data-look="titleSize"> <span>{{t.look.titleSize}}</span></label>
     <label data-swedish><input type="checkbox" data-look="swedishTitles"> <span>{{t.look.swedishTitles}}</span></label>
+    <label id="own-language" hidden>{{t.settings.language}} <select></select></label>
     <!--matomo--><div class="stats">
       <label><input type="checkbox" id="allow-statistics"> <span>{{t.look.statistics}}</span></label>
       <button type="button" id="open-consent">{{t.look.stored}}</button>
@@ -43,32 +55,23 @@
   <nav id="years" class="years" aria-label="{{t.years.label}}"></nav>
 </header>
 
-<section id="adminbar" class="adminbar" aria-label="{{t.admin.label}}" hidden>
-  <button type="button" id="open-import" class="btn solid">{{t.admin.import}}</button>
-  <button type="button" id="open-new" class="btn">{{t.admin.add}}</button>
-  <button type="button" id="open-settings" class="btn">{{t.admin.settings}}</button>
-  <label class="field-inline">{{t.admin.show}}
-    <select id="status">
-      <option value="">{{t.admin.showAll}}</option>
-      <option value="unrated">{{t.admin.showUnrated}}</option>
-      <option value="unsure">{{t.admin.showUnsure}}</option>
-      <option value="undated">{{t.admin.showUndated}}</option>
-      <option value="edited">{{t.admin.showEdited}}</option>
-      <option value="hidden">{{t.admin.showHidden}}</option>
-      <option value="deleted">{{t.admin.showDeleted}}</option>
-    </select>
-  </label>
-  <span class="spacer"></span>
-  <button type="button" id="open-backup" class="btn quiet">{{t.admin.backup}}</button>
-  <button type="button" id="logout" class="btn quiet">{{t.admin.logout}}</button>
-</section>
-
 <div class="panel">
 <div class="controls">
   <div id="types" class="types" role="group" aria-label="{{t.types.label}}"></div>
   <div class="tools">
     <div id="sorts" class="sorts" role="group" aria-label="{{t.sort.label}}"></div>
     <input id="search" type="search" placeholder="{{t.search.placeholder}}" aria-label="{{t.search.placeholder}}" autocomplete="off">
+    <label id="status-filter" class="field-inline" hidden>{{t.admin.show}}
+      <select id="status">
+        <option value="">{{t.admin.showAll}}</option>
+        <option value="unrated">{{t.admin.showUnrated}}</option>
+        <option value="unsure">{{t.admin.showUnsure}}</option>
+        <option value="undated">{{t.admin.showUndated}}</option>
+        <option value="edited">{{t.admin.showEdited}}</option>
+        <option value="hidden">{{t.admin.showHidden}}</option>
+        <option value="deleted">{{t.admin.showDeleted}}</option>
+      </select>
+    </label>
   </div>
 </div>
 
@@ -89,6 +92,7 @@
   <button type="button" class="btn" data-bulk="confirm" id="bulk-confirm">{{t.bulk.confirm}}</button>
   <button type="button" class="btn" id="bulk-undate">{{t.bulk.undate}}</button>
   <button type="button" class="btn" id="bulk-swedish" data-swedish>{{t.bulk.swedish}}</button>
+  <button type="button" class="btn" id="bulk-links">{{t.bulk.links}}</button>
   <button type="button" class="btn" data-bulk="hide" id="bulk-hide">{{t.bulk.hide}}</button>
   <button type="button" class="btn" data-bulk="show" id="bulk-show">{{t.bulk.show}}</button>
   <button type="button" class="btn danger" data-bulk="delete" id="bulk-delete">{{t.action.delete}}</button>
@@ -105,6 +109,7 @@
     <dl>
       <div><dt>consent <small>local storage</small></dt><dd>{{t.consent.consent}}</dd></div>
       <div><dt>look <small>local storage</small></dt><dd>{{t.consent.look}}</dd></div>
+      <div><dt>language <small>cookie</small></dt><dd>{{t.consent.language}}</dd></div>
       <div><dt>anno <small>cookie</small></dt><dd>{{t.consent.login}}</dd></div>
     </dl>
     <h3>{{t.consent.statistics}}</h3>

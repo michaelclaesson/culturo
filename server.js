@@ -6,6 +6,7 @@ import { createHash, createHmac, scryptSync, timingSafeEqual, randomBytes } from
 import { Store, InputError } from './lib/store.js';
 import { Languages } from './lib/languages.js';
 import { Posters } from './lib/posters.js';
+import { Links } from './lib/links.js';
 import { TOOL, fillPage } from './lib/brand.js';
 import { readMatomo } from './lib/matomo.js';
 import { swedishTitle } from './lib/libris.js';
@@ -23,12 +24,17 @@ const MIME = {
 export function createApp({ dataDir, password, posterOptions, matomo = null }) {
   if (!password || password.length < 12) throw new Error('ADMIN_PASSWORD must be set and at least 12 characters long.');
   const store = new Store(dataDir), languages = new Languages(dataDir);
-  const t = (key, params) => languages.get(store.settings.language).t(key, params);
+  // En besökare kan ha valt ett annat språk än sidans under kugghjulet.
+  const languageFor = req => {
+    const own = /(?:^|;\s*)language=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1];
+    return languages.get(languages.has(own) ? own : store.settings.language);
+  };
 
   const posters = new Posters(dataDir, { ...posterOptions, getItems: () => store.all() });
-  if (posterOptions) posters.start();
-  const syncPosters = () => { if (posterOptions) posters.sync(); };
-  const withPoster = i => ({ ...i, poster: posters.fileFor(i) });
+  const links = new Links(dataDir, { posters, getItems: () => store.all() });
+  if (posterOptions) { posters.start(); links.start(); }
+  const syncWorks = () => { if (posterOptions) { posters.sync(); links.sync(); } };
+  const withExtras = i => ({ ...i, poster: posters.fileFor(i), links: links.for(i) });
 
   // Filen saknas om bara anno.json har flyttats. Visa då standardlogotypen.
   const logoFile = () => {
@@ -110,13 +116,13 @@ export function createApp({ dataDir, password, posterOptions, matomo = null }) {
   async function handle(req, res) {
     const { pathname, searchParams } = new URL(req.url, 'http://x');
     const route = `${req.method} ${pathname}`;
-    const admin = authed(req);
+    const admin = authed(req), language = languageFor(req), { t } = language;
     const noStore = { 'Cache-Control': 'private, no-store' };
 
     if (route === 'GET /api/items')
       return send(req, res, 200, {
         admin, settings: admin ? store.settings : store.publicSettings(),
-        items: (admin ? store.all() : store.public()).map(withPoster),
+        items: (admin ? store.all() : store.public()).map(withExtras),
       }, noStore);
 
     if (route === 'POST /api/login') {
@@ -137,13 +143,13 @@ export function createApp({ dataDir, password, posterOptions, matomo = null }) {
       if (!admin) return send(req, res, 401, { error: t('error.login') });
       if (route === 'POST /api/items') {
         const made = store.create(await body(req));
-        syncPosters();
-        return send(req, res, 201, withPoster(made), noStore);
+        syncWorks();
+        return send(req, res, 201, withExtras(made), noStore);
       }
       if (route === 'PUT /api/settings') return send(req, res, 200, store.configure(await body(req)), noStore);
       if (route === 'GET /api/posters') {
         const { pending, error } = posters.status();
-        return send(req, res, 200, { pending, error: error && t(error) }, noStore);
+        return send(req, res, 200, { pending, links: links.pending(), error: error && t(error) }, noStore);
       }
       if (route === 'POST /api/posters/search' || route === 'PUT /api/posters') {
         const b = await body(req);
@@ -166,8 +172,8 @@ export function createApp({ dataDir, password, posterOptions, matomo = null }) {
       if (route === 'PATCH /api/items') {
         const b = await body(req);
         const items = store.update(b.ids, b);
-        syncPosters();
-        return send(req, res, 200, { items: items.map(withPoster) }, noStore);
+        syncWorks();
+        return send(req, res, 200, { items: items.map(withExtras) }, noStore);
       }
       if (route === 'POST /api/swedish') {
         const { ids } = await body(req);
@@ -176,12 +182,23 @@ export function createApp({ dataDir, password, posterOptions, matomo = null }) {
         const found = await Promise.all(ids.filter(missing).map(async id => [id, await swedishTitle(store.view(id))]));
         // Du kan ha skrivit in en egen titel medan sökningen pågick.
         const items = found.filter(([id, titleSv]) => titleSv && missing(id)).flatMap(([id, titleSv]) => store.update([id], { set: { titleSv } }));
-        return send(req, res, 200, { items: items.map(withPoster) }, noStore);
+        return send(req, res, 200, { items: items.map(withExtras) }, noStore);
+      }
+      if (route === 'POST /api/links') {
+        const { ids } = await body(req);
+        if (!Array.isArray(ids) || !ids.length || ids.length > 20) throw new InputError('error.noItems');
+        try {
+          const found = await links.fetch(ids.filter(id => typeof id === 'string' && Object.hasOwn(store.items, id)).map(id => store.view(id)));
+          return send(req, res, 200, { found }, noStore);
+        } catch (e) {
+          console.error(e.message);
+          return send(req, res, 502, { error: t(e.key ?? 'error.tmdb') });
+        }
       }
       if (route === 'POST /api/import') {
         const b = await body(req);
         const dry = b.dry === true, count = store.import(b.source, b.items, { full: b.full === true, dry });
-        if (!dry) syncPosters();
+        if (!dry) syncWorks();
         return send(req, res, 200, count, noStore);
       }
       if (route === 'POST /api/restore') {
@@ -190,7 +207,7 @@ export function createApp({ dataDir, password, posterOptions, matomo = null }) {
         const count = store.restore(copy, { dry: dry === true });
         if (dry !== true) {
           posters.restore(copy.posters);
-          syncPosters();
+          syncWorks();
         }
         return send(req, res, 200, count, noStore);
       }
@@ -231,7 +248,7 @@ export function createApp({ dataDir, password, posterOptions, matomo = null }) {
     // Bara besök på den publika listan räknas, aldrig det egna redigerandet.
     const stats = page && pathname !== '/edit' ? matomo : null;
     send(req, res, 200, page ? fillPage(fs.readFileSync(file, 'utf8'), { ...store.settings, logo: logoFile() && store.settings.logo },
-      { matomo: stats, assets: `/v-${version()}`, language: languages.get(store.settings.language), languages: pathname === '/edit' ? languages.list() : [] }) : fs.readFileSync(file), {
+      { matomo: stats, assets: `/v-${version()}`, language, siteLanguage: languages.get(store.settings.language).code, languages: languages.list() }) : fs.readFileSync(file), {
       'Content-Type': MIME[ext] ?? 'application/octet-stream',
       ...(stats && { 'Content-Security-Policy': CSP.replace(/(script|img|connect)-src 'self'/g, `$& ${stats.origin}`) }),
       // Bildväljaren visar förslag direkt från källorna, och en vald logotyp läses in som data:. Besökare laddar aldrig något utifrån.
@@ -246,7 +263,7 @@ export function createApp({ dataDir, password, posterOptions, matomo = null }) {
     const known = err instanceof InputError;
     if (!known) console.error(err);
     if (res.headersSent) return res.destroy();
-    send(req, res, known ? 400 : 500, { error: known ? t(err.key, err.params) : t('error.server') }, { Connection: 'close' });
+    send(req, res, known ? 400 : 500, { error: known ? languageFor(req).t(err.key, err.params) : languageFor(req).t('error.server') }, { Connection: 'close' });
   }));
 }
 
