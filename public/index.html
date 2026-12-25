@@ -27,6 +27,7 @@
     </div>
     <label><input type="checkbox" data-look="titleColor"> <span>Färg på titlarna</span></label>
     <label><input type="checkbox" data-look="titleSize"> <span>Större titlar ju högre betyg</span></label>
+    <label><input type="checkbox" data-look="swedishTitles"> <span>Svenska titlar när de finns</span></label>
   </div>
   <h1 id="heading"></h1>
   <nav id="years" class="years" aria-label="År"></nav>
@@ -109,7 +110,7 @@
     <label>Svensk titel <input name="titleSv" maxlength="500"></label>
     <div class="pair">
       <label>Typ <select name="type"><option value="film">Film</option><option value="series">Serie</option><option value="book">Bok</option></select></label>
-      <label>Betyg <select name="rating"></select></label>
+      <div class="field"><span>Betyg</span><input type="hidden" name="rating"><span id="editor-rating"></span></div>
     </div>
     <label>Datum
       <span class="inline"><input name="date" inputmode="numeric" placeholder="2026-03-14 eller 2026" pattern="\d{4}(-\d{2}-\d{2})?" title="ÅÅÅÅ-MM-DD eller bara ÅÅÅÅ" aria-describedby="date-help"><button type="button" class="btn" id="editor-undate">Ta bort datum</button></span>
@@ -151,6 +152,7 @@
     <p class="hint">Så ser sidan ut från början. Besökare kan ändra titlarna för egen del med kugghjulet.</p>
     <label class="check"><input type="checkbox" name="titleColor"> <span>Färga titlarna efter typ</span></label>
     <label class="check"><input type="checkbox" name="titleSize"> <span>Större titlar ju högre betyg</span></label>
+    <label class="check"><input type="checkbox" name="swedishTitles"> <span>Svenska titlar när de finns</span></label>
     <label>Visa först <select name="defaultYear"></select></label>
     <fieldset>
       <legend>År som går att välja</legend>

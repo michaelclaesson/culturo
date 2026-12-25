@@ -61,6 +61,8 @@ const attempt = fn => async (...a) => { try { return await fn(...a); } catch (e)
 
 // --- Urval och sortering ---
 const yearOf = i => i.date ? i.date.slice(0, 4) : 'utan';
+// Titeln som visas först: den svenska om man föredrar det och den finns, annars originalet.
+const titleOf = i => (lookOn('swedishTitles') && i.titleSv) || i.title;
 const alive = i => state.status === 'deleted' ? i.deleted : !i.deleted;
 const STATUS = { undated: i => !i.date, unrated: i => i.rating == null, unsure: i => i.unsure, edited: i => i.edited, hidden: i => i.hidden };
 
@@ -70,7 +72,7 @@ function compare(a, b) {
   const order = state.sort === 'rating'
     ? by(a.rating, b.rating, dir) || by(a.date, b.date, -1)
     : by(a.date, b.date, dir) || by(a.rating, b.rating, -1);
-  return order || collator.compare(a.title, b.title);
+  return order || collator.compare(titleOf(a), titleOf(b));
 }
 
 function current() {
@@ -95,45 +97,97 @@ function dateText(d) {
   return new Date(d + 'T12:00:00').toLocaleDateString('sv-SE',
     { day: 'numeric', month: 'short', ...(state.year === 'alla' && { year: 'numeric' }) });
 }
-function ratingOptions(select, value) {
-  select.replaceChildren(el('option', { value: '' }, '–'));
-  for (let r = 5; r > 0; r -= .25) select.append(el('option', { value: String(r) }, grade(r)));
-  select.value = value == null ? '' : String(value);
-  return select;
+// Betyg i kvartssteg. Håll över för att se betyget, klicka för att välja. onpick får det nya och det förra värdet.
+function ratingPicker(label, value, onpick) {
+  let saved = value ?? null, shown = saved, pressed = false;
+  const on = svg('0 0 100 20', STAR, 'on'), number = el('span', { class: 'number', 'aria-hidden': 'true' });
+  const show = v => {
+    shown = v;
+    on.style.clipPath = `inset(0 ${100 - (v ?? 0) * 20}% 0 0)`;
+    number.textContent = v == null ? '–' : grade(v);
+    slider.setAttribute('aria-valuenow', String(v ?? 0));
+    slider.setAttribute('aria-valuetext', v == null ? 'Inget betyg' : `${grade(v)} av 5`);
+    clear.classList.toggle('gone', saved == null);
+  };
+  const pick = v => {
+    const before = saved;
+    saved = v;
+    show(v);
+    if (v !== before) onpick(v, before);
+  };
+  const at = e => {
+    const box = slider.getBoundingClientRect();
+    return Math.min(20, Math.max(1, Math.ceil((e.clientX - box.left) / box.width * 20))) / 4;
+  };
+  const slider = el('span', { class: 'stars', role: 'slider', tabindex: '0', 'aria-label': label, 'aria-valuemin': '0', 'aria-valuemax': '5',
+    onpointerdown: e => { if (e.button) return; pressed = true; slider.setPointerCapture(e.pointerId); show(at(e)); },
+    onpointermove: e => { if (pressed || e.pointerType === 'mouse') show(at(e)); },
+    onpointerup: e => { if (pressed) { pressed = false; pick(at(e)); } },
+    onpointercancel: () => { pressed = false; show(saved); },
+    onpointerleave: () => { if (!pressed) show(saved); },
+    // Piltangenterna provar ett betyg. Det sparas med Enter eller när man går vidare, inte för varje steg.
+    onkeydown: e => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const step = { ArrowRight: .25, ArrowUp: .25, ArrowLeft: -.25, ArrowDown: -.25 }[e.key];
+      if (step) show(Math.min(5, Math.max(.25, (shown ?? 0) + step)));
+      else if (/^[1-5]$/.test(e.key)) show(Number(e.key));
+      else if (e.key === 'Home') show(.25);
+      else if (e.key === 'End') show(5);
+      else if (e.key === 'Delete' || e.key === 'Backspace') show(null);
+      else if (e.key === 'Enter') pick(shown);
+      else if (e.key === 'Escape' && shown !== saved) show(saved);
+      else return;
+      e.preventDefault();
+    },
+    onblur: () => { if (!pressed) pick(shown); },
+  }, svg('0 0 100 20', STAR, 'off'), on);
+  const clear = el('button', { type: 'button', class: 'clear', 'aria-label': `Ta bort: ${label}`, title: 'Ta bort betyget', onclick: () => { slider.focus({ preventScroll: true }); pick(null); } }, '×');
+  show(saved);
+  return el('span', { class: 'picker' }, slider, number, clear);
 }
 
 function posterEl(i) {
   if (i.poster) return el('img', { class: 'poster', src: `/posters/${i.poster}`, alt: '', loading: 'lazy', decoding: 'async', width: 72, height: 108 });
-  return el('span', { class: 'poster blank', 'aria-hidden': 'true' }, [...i.title][0].toLocaleUpperCase('sv'));
+  return el('span', { class: 'poster blank', 'aria-hidden': 'true' }, [...titleOf(i)][0].toLocaleUpperCase('sv'));
+}
+
+function ratingCell(i) {
+  const cell = el('div', { class: 'rate' });
+  const draw = () => cell.replaceChildren(ratingPicker(`Betyg för ${titleOf(i)}`, i.rating, save));
+  // Raden ligger kvar där den är tills listan ritas om, så att den inte hoppar iväg under pekaren.
+  const set = async rating => {
+    await patch([i.id], { set: { rating } }, false);
+    Object.assign(i, state.items.find(x => x.id === i.id));
+  };
+  const save = attempt(async (v, before) => {
+    try { await set(v); } catch (err) { draw(); throw err; }
+    toast(v ? `${titleOf(i)} fick ${grade(v)}` : `Betyget för ${titleOf(i)} är borttaget`, attempt(async () => { await set(before); draw(); }));
+  });
+  draw();
+  return cell;
 }
 
 function rowEl(i) {
   const label = state.type ? null : { film: 'Film', series: 'Serie', book: 'Bok' }[i.type];
   const meta = [i.creator, i.detail, i.released, label].filter(v => v != null && v !== '').map(v => el('span', {}, String(v)));
-  if (i.titleSv) meta.unshift(el('span', { class: 'swedish', lang: 'sv' }, i.titleSv));
+  // Den andra titeln står under, så att båda alltid går att se.
+  const name = titleOf(i);
+  if (i.titleSv && i.titleSv !== i.title) meta.unshift(name === i.title ? el('span', { class: 'swedish', lang: 'sv' }, i.titleSv) : el('span', { class: 'original' }, i.title));
   if (state.admin && i.unsure) meta.push(el('span', { class: 'flag' }, 'Osäkert datum'));
   if (state.admin && i.hidden) meta.push(el('span', { class: 'flag' }, 'Dold'));
-  const title = el('h2', { class: 'title' }, i.url ? el('a', { href: i.url, target: '_blank', rel: 'noopener' }, i.title) : i.title);
+  const title = el('h2', { class: 'title' }, i.url ? el('a', { href: i.url, target: '_blank', rel: 'noopener' }, name) : name);
   const text = el('div', { class: 'text' }, title, meta.length ? el('p', { class: 'meta' }, ...meta) : null);
   const date = el('div', { class: 'date' }, dateText(i.date));
   const cls = `row ${i.type} s${String((i.rating ?? 0) * 2).replace('.', '-')}${i.deleted ? ' gone' : ''}${i.hidden ? ' concealed' : ''}`;
   if (!state.admin) return el('li', { class: cls }, posterEl(i), text, el('div', { class: 'rate' }, starsEl(i.rating)), date);
   return el('li', { class: cls },
-    el('input', { type: 'checkbox', checked: state.selected.has(i.id), 'aria-label': `Markera ${i.title}`,
+    el('input', { type: 'checkbox', checked: state.selected.has(i.id), 'aria-label': `Markera ${name}`,
       onchange: e => { state.selected[e.target.checked ? 'add' : 'delete'](i.id); renderBulk(); } }),
     posterEl(i),
     text,
-    el('div', { class: 'rate' }, ratingOptions(el('select', { 'aria-label': `Betyg för ${i.title}`,
-      onchange: attempt(async e => {
-        const s = e.target, v = s.value;
-        try {
-          await patch([i.id], { set: { rating: v ? Number(v) : null } }, false);
-          Object.assign(i, state.items.find(x => x.id === i.id));
-          toast(v ? `${i.title} fick ${grade(v)}` : `Betyget för ${i.title} är borttaget`);
-        } catch (err) { ratingOptions(s, i.rating); throw err; }
-      }) }), i.rating)),
+    ratingCell(i),
     date,
-    el('button', { type: 'button', class: 'btn', 'aria-label': `Redigera ${i.title}`, onclick: () => openEditor(state.items.find(x => x.id === i.id)) }, 'Redigera'));
+    el('button', { type: 'button', class: 'btn', 'aria-label': `Redigera ${name}`, onclick: () => openEditor(state.items.find(x => x.id === i.id)) }, 'Redigera'));
 }
 
 function render(fresh = false) {
@@ -276,7 +330,8 @@ function openEditor(item) {
   for (const k of ['title', 'titleSv', 'date', 'creator', 'released', 'detail', 'url']) f[k].value = item?.[k] ?? '';
   f.type.value = item?.type ?? (state.type || 'film');
   if (!item) f.date.value = localToday();
-  ratingOptions(f.rating, item?.rating);
+  f.rating.value = item?.rating ?? '';
+  $('#editor-rating').replaceChildren(ratingPicker('Betyg', item?.rating, v => { f.rating.value = v ?? ''; }));
   f.visible.checked = !item?.hidden;
   $('#poster-edit').hidden = !item;
   if (item) $('#editor-poster').replaceChildren(posterEl(item));
@@ -420,23 +475,29 @@ $('#poster-auto').onclick = () => choosePoster('auto');
 
 // --- Utseende ---
 // Egna val sparas i webbläsaren. Bara det som avviker från sidans inställningar sparas.
+const LOOK = { titleColor: true, titleSize: true, swedishTitles: false };
 let look = {};
 try { look = JSON.parse(localStorage.getItem('utseende')) ?? {}; } catch { /* sparade val går inte att läsa */ }
+function lookOn(k) { return look[k] ?? state.settings[k] ?? LOOK[k]; }
 function saveLook() {
-  for (const k of ['titleColor', 'titleSize']) if (look[k] === (state.settings[k] ?? true)) delete look[k];
+  for (const k of Object.keys(LOOK)) if (look[k] === (state.settings[k] ?? LOOK[k])) delete look[k];
   try { localStorage.setItem('utseende', JSON.stringify(look)); } catch { /* gäller då bara tills sidan stängs */ }
   applyLook();
 }
 function applyLook() {
-  const on = k => look[k] ?? state.settings[k] ?? true;
-  document.body.classList.toggle('one-color', !on('titleColor'));
-  document.body.classList.toggle('one-size', !on('titleSize'));
-  for (const b of document.querySelectorAll('[data-look]')) b.checked = on(b.dataset.look);
+  document.body.classList.toggle('one-color', !lookOn('titleColor'));
+  document.body.classList.toggle('one-size', !lookOn('titleSize'));
+  for (const b of document.querySelectorAll('[data-look]')) b.checked = lookOn(b.dataset.look);
   for (const b of document.querySelectorAll('[data-theme-choice]')) b.setAttribute('aria-pressed', String(b.dataset.themeChoice === (look.theme ?? 'auto')));
   applyTheme(look.theme);
 }
 $('#look').addEventListener('toggle', e => $('#open-look').setAttribute('aria-expanded', String(e.newState === 'open')));
-for (const b of document.querySelectorAll('[data-look]')) b.onchange = () => { look[b.dataset.look] = b.checked; saveLook(); };
+for (const b of document.querySelectorAll('[data-look]')) b.onchange = () => {
+  look[b.dataset.look] = b.checked;
+  saveLook();
+  // Titlarna byts i själva listan, och ordningen kan ändras.
+  if (b.dataset.look === 'swedishTitles' && state.items.length) render();
+};
 for (const b of document.querySelectorAll('[data-theme-choice]')) b.onclick = () => {
   if (b.dataset.themeChoice === 'auto') delete look.theme; else look.theme = b.dataset.themeChoice;
   saveLook();
@@ -455,7 +516,7 @@ $('#open-settings').onclick = () => {
   $('#year-boxes').replaceChildren(...Object.keys(counts).sort().reverse().map(y => el('label', {},
     el('input', { type: 'checkbox', value: y, checked: !state.settings.hiddenYears.includes(y) }), y, el('small', {}, String(counts[y])))));
   yearChoices(state.settings.defaultYear);
-  for (const k of ['titleColor', 'titleSize']) $('#settings-form').elements[k].checked = state.settings[k];
+  for (const k of Object.keys(LOOK)) $('#settings-form').elements[k].checked = state.settings[k] ?? LOOK[k];
   $('#settings .error').textContent = '';
   $('#settings').showModal();
 };
@@ -471,10 +532,10 @@ $('#settings-form').onsubmit = async e => {
       defaultYear: e.target.elements.defaultYear.value,
       hiddenYears: [...document.querySelectorAll('#year-boxes input:not(:checked)')].map(c => c.value),
       titleColor: e.target.elements.titleColor.checked, titleSize: e.target.elements.titleSize.checked,
+      swedishTitles: e.target.elements.swedishTitles.checked,
     });
     // Visa det du nyss sparade, även om du valt något annat med kugghjulet.
-    delete look.titleColor;
-    delete look.titleSize;
+    for (const k of Object.keys(LOOK)) delete look[k];
     saveLook();
     $('#settings').close();
     render();

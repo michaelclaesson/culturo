@@ -12,7 +12,7 @@ Kräver Node 22 eller senare. Inga paket behöver installeras.
 
 ## Utseende
 
-Kugghjulet på sidan låter alla välja ljust eller mörkt och stänga av titlarnas färg och storlek. Valen sparas i webbläsaren. Under "Sidans inställningar" på `/redigera` väljer du hur titlarna ser ut från början.
+Kugghjulet på sidan låter alla välja ljust eller mörkt och stänga av titlarnas färg och storlek och visa svenska titlar först när de finns. Valen sparas i webbläsaren. Under "Sidans inställningar" på `/redigera` väljer du hur titlarna ser ut från början.
 
 ## Data
 
