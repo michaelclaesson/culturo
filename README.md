@@ -79,7 +79,7 @@ Planned, but not supported yet:
 - **Year in review**: a summary at the top of each year, with the number of films, series and books compared to the year before, minutes watched, pages read, average rating and how the ratings are spread, favourites, the busiest month, and the names that come back most often. Running times and page counts are not saved today, so they will have to be fetched or imported first.
 - **Link previews**: an image with the year and some of its posters when you share a link to your list.
 - **Comments**: a short note of your own on an entry. You choose whether visitors can see it.
-- **Games**: a fourth type, for games you feel done with. First adding by hand, with search, covers and approximate playing times from IGDB, then import from Grouvee. Backloggd and HowLongToBeat may follow, if they offer an export.
+- **Games**: a fourth type, for games you feel done with. First adding by hand, with search, covers and approximate playing times from IGDB, then import from HowLongToBeat, with your own playing times, and after that Grouvee. Backloggd may follow, if it offers an export.
 
 ## Make it yours
 
