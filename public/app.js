@@ -276,7 +276,7 @@ function render(fresh = false) {
   empty.hidden = rows.length > 0;
   if (!rows.length) empty.replaceChildren(el('p', {}, state.items.length
     ? 'Inget matchar det du valt. Byt år eller ta bort ett filter.'
-    : state.admin ? 'Listan är tom. Läs in dina exportfiler för att fylla den.' : 'Här är tomt än så länge.'));
+    : state.admin ? 'Listan är tom. Importera dina exportfiler för att fylla den.' : 'Här är tomt än så länge.'));
 
   const visible = new Set(rows.map(i => i.id));
   for (const id of state.selected) if (!visible.has(id)) state.selected.delete(id);
@@ -653,7 +653,7 @@ async function previewFiles(list) {
   try {
     const { readFiles } = await import('./import.js');
     const found = await readFiles(list);
-    if (!found.length) throw new Error('Hittade inget att läsa in. Välj exportfilen från Letterboxd, Goodreads eller Trakt.');
+    if (!found.length) throw new Error('Hittade inget att importera. Välj exportfilen från Letterboxd, Goodreads eller Trakt.');
     for (const b of found) {
       b.result = await api('POST', '/api/import', { ...b, dry: true, full: true });
       const r = b.result, unsure = b.items.filter(i => i.unsure).length;
@@ -680,7 +680,7 @@ $('#do-import').onclick = async e => {
     for (const { source, items, full } of batches) await api('POST', '/api/import', { source, items, full });
     $('#importer').close();
     await load();
-    toast('Filerna är inlästa');
+    toast('Importen är klar');
   } catch (x) { $('#importer .error').textContent = x.message; } finally { button.disabled = false; }
 };
 

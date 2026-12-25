@@ -28,7 +28,7 @@ You need [Node 22 or later](https://nodejs.org/), or Docker (see [Run with Docke
 
        npm start
 
-5. Open http://localhost:3000/redigera, log in and choose **Läs in filer** (import files).
+5. Open http://localhost:3000/redigera, log in and choose **Importera data** (import data).
 
 ## Import your lists
 
@@ -43,6 +43,15 @@ Files are read in your browser. You can import the same source as often as you l
 You can also add entries by hand with **Lägg till**.
 
 Entries flagged as uncertain are found under **Visa → Osäkert datum**. The date decides which year an entry belongs to. Entries without a date are only visible to you.
+
+### Roadmap
+
+Planned, but not supported yet:
+
+- **IMDb**: films and series from your ratings. The dates will be flagged as uncertain, since IMDb exports the date you rated a title, not the date you watched it.
+- **StoryGraph**: books you have read.
+- **Films from Trakt**: only series are imported today.
+- **Duplicate check between sources**: needed for the above, so that a film in both Letterboxd and IMDb is only listed once.
 
 ## Make it yours
 
