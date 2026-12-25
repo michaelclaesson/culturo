@@ -24,6 +24,7 @@ You need [Node 22 or later](https://nodejs.org/), or Docker (see [Run with Docke
    | `TMDB_TOKEN` | No | Search for films and series when you add them, and get posters and links to TMDB and IMDb. Create a free account at [themoviedb.org](https://www.themoviedb.org/) and copy the API Read Access Token from the API section of your account settings. |
    | `GOOGLE_BOOKS_KEY` | No | Adds matches from Google Books when you search for books, see [Google Books](#google-books). |
    | `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` | No | Search for games when you add them, and get covers, release years and developers from IGDB, see [Games and IGDB](#games-and-igdb). |
+   | `AUTO_FETCH` | No | Set to `false` to stop images, links and details from being looked up by themselves, see [What is fetched, and when](#what-is-fetched-and-when). On by default. |
    | `MATOMO_URL`, `MATOMO_SITE_ID` | No | Turns on visitor statistics, see [Visitor statistics](#visitor-statistics). |
    | `PORT` | No | The port when running with Node, 3000 by default. |
 
@@ -98,6 +99,26 @@ With a `TMDB_TOKEN`, films and series get links to TMDB and IMDb under the title
 Visitors see a summary at the top of each year with at least three titles: how many of each type compared to the year before, the average rating and how the ratings are spread, the busiest month, names that come back, the top rated and longest titles, and time watched, pages read and hours played. Choose a type to see the summary for that type alone. Hidden entries and entries with an uncertain date are not counted. To leave the summary out, turn off **Site settings → Years → Show the year in review**.
 
 Running times, directors and creators come from TMDB and page counts from Open Library. They are looked up in the background. A page count is the median of the editions of a book. A series only counts with the seasons you have noted, such as `Season 2`. If something is unknown, the summary shows how many titles the total is based on. To get everything again, choose **Tools → Refetch data** and pick a year and a type. What you have filled in yourself is kept.
+
+### What is fetched, and when
+
+Culturo looks up what your entries lack: images, links, running times, directors, page counts and details about games. This happens when the server starts, once a day, and when you add, import or change something. The first time, or after a large import, it can take several minutes. Everything is saved in `data/`, so a work is not looked up again until its details are old. Your list in `anno.json` is not changed by this.
+
+To decide for yourself, set `AUTO_FETCH=false` in `.env` and restart. Then nothing is fetched until you ask for it:
+
+- An entry you add, or choose another match for, still gets its image and details.
+- **Tools → Refetch data** gets details for the year and type you choose, and images that are missing. Use it after an import.
+- TMDB only allows its images and details to be stored for six months. With automatic fetching they are renewed in time. Without it, that is up to you.
+
+The requests are spaced out to respect each service, also when you search or refetch:
+
+| Service | At most | The service's own limit |
+|---|---|---|
+| TMDB | 20 per second | [About 40 per second](https://developer.themoviedb.org/docs/rate-limiting) |
+| Open Library | Just under 1 per second | [1 per second](https://openlibrary.org/developers/api) |
+| IGDB | Just under 4 per second | [4 per second](https://api-docs.igdb.com/#rate-limits) |
+
+If one of these answers that there are too many requests, all requests to it wait for as long as it asks, up to a minute. After several errors in a row, the background stops and tries again after ten minutes. Libris and Google Books are only asked when you search, add a book or choose **Get Swedish title**.
 
 ### Share a year
 

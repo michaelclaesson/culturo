@@ -141,7 +141,7 @@ test('IGDB: one login is enough, it is renewed when it stops working, and the ke
 
 test('IGDB: at most four requests per second', async () => {
   const times = [], igdb = new Igdb({ id: 'a', secret: 'b', delay: 30, fetch: async u => String(u).includes('twitch') ? Response.json({ access_token: 't', expires_in: 5000 }) : (times.push(performance.now()), Response.json([])) });
-  assert.ok(new Igdb({}).delay >= 250);
+  assert.ok(new Igdb({}).pace.delay >= 250);
   await igdb.find('0');
   times.length = 0;
   await Promise.all(['1', '2', '3', '4'].map(q => igdb.find(q)));

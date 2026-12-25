@@ -1189,6 +1189,7 @@ $('#refetch-form').onsubmit = attempt(async e => {
     refetching = false;
     progress('own', null);
     await refreshPosters();
+    watchPosters();
   }
 });
 $('#open-backup').onclick = () => { resetRestore(); $('#backup').showModal(); };

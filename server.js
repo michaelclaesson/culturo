@@ -25,7 +25,15 @@ const MIME = {
   '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
 };
 
-export function createApp({ dataDir, password, posterOptions, googleKey = null, twitch = null, matomo = null }) {
+// Whether missing images, links and details are looked up by themselves. A typo must not start hundreds of lookups.
+export function readAuto(value) {
+  const v = (value ?? '').trim().toLowerCase();
+  if (['', 'true'].includes(v)) return true;
+  if (v === 'false') return false;
+  throw new Error('AUTO_FETCH must be true or false.');
+}
+
+export function createApp({ dataDir, password, posterOptions, autoFetch: auto = true, googleKey = null, twitch = null, matomo = null }) {
   if (!password || password.length < 12) throw new Error('ADMIN_PASSWORD must be set and at least 12 characters long.');
   const store = new Store(dataDir), languages = new Languages(dataDir);
   // A visitor may have chosen another language than the site's under the cog.
@@ -35,13 +43,14 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
   };
 
   const igdb = new Igdb({ ...twitch, ...(posterOptions?.fetch && { fetch: posterOptions.fetch }) });
-  const games = new Games(dataDir, { igdb, getItems: () => store.all() });
-  const posters = new Posters(dataDir, { ...posterOptions, games, getItems: () => store.all() });
-  const links = new Links(dataDir, { posters, getItems: () => store.all() });
-  const details = new Details(dataDir, { posters, links, getItems: () => store.all() });
+  const games = new Games(dataDir, { igdb, auto, getItems: () => store.all() });
+  const posters = new Posters(dataDir, { ...posterOptions, games, auto, getItems: () => store.all() });
+  const links = new Links(dataDir, { posters, auto, getItems: () => store.all() });
+  const details = new Details(dataDir, { posters, links, auto, getItems: () => store.all() });
   const search = new Search({ posters, igdb, googleKey, fetch: posterOptions?.fetch });
   if (posterOptions) { posters.start(); links.start(); games.start(); details.start(); }
-  const syncWorks = () => { if (posterOptions) { posters.sync(); links.sync(); games.sync(); details.sync(); } };
+  // ids are the entries to look up even when automatic fetching is off, since the user has asked for them.
+  const syncWorks = ids => { if (posterOptions) { posters.sync(ids); links.sync(ids); games.sync(ids); details.sync(ids); } };
   const extras = i => ({ poster: posters.fileFor(i), links: links.for(i), ...games.for(i), ...details.for(i) });
   const withExtras = i => ({ ...i, ...extras(i) });
   // The chosen match never leaves the server, but is needed to find the image and links for visitors.
@@ -76,7 +85,7 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
       if (item.type === 'game') await games.get(linked, { fresh: true });
       else await links.fetch([linked]);
     } catch (e) { console.error(e.message); }
-    syncWorks();
+    syncWorks(same.map(i => i.id));
   }
 
   // A rewatch imported later gets the work already chosen for the entry with the same title and year.
@@ -199,7 +208,7 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
         const b = await body(req), made = store.create(b);
         if (links.knows(made)) posters.inherit(made);
         posters.suggest(made, b.poster);
-        syncWorks();
+        syncWorks([made.id]);
         return send(req, res, 201, withExtras(made), noStore);
       }
       if (route === 'POST /api/search' || route === 'POST /api/search/details') {
@@ -275,6 +284,8 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
         try {
           const got = await Promise.all(played.map(i => games.get(i, { fresh: true })));
           const found = got.filter(e => e.id).length + await details.fetch(items);
+          // Images already there are kept. Missing ones are fetched in the background.
+          if (!auto) syncWorks(items.map(i => i.id));
           return send(req, res, 200, { found }, noStore);
         } catch (e) {
           console.error(e.message);
@@ -362,6 +373,7 @@ if (import.meta.main ?? process.argv[1] === import.meta.filename) {
     dataDir: process.env.DATA_DIR || path.join(import.meta.dirname, 'data'),
     password: process.env.ADMIN_PASSWORD,
     posterOptions: { token: process.env.TMDB_TOKEN?.trim() },
+    autoFetch: readAuto(process.env.AUTO_FETCH),
     googleKey: process.env.GOOGLE_BOOKS_KEY?.trim() || null,
     twitch: { id: process.env.TWITCH_CLIENT_ID?.trim(), secret: process.env.TWITCH_CLIENT_SECRET?.trim() },
     matomo: readMatomo(process.env),
