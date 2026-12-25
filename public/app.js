@@ -359,10 +359,8 @@ async function load(fresh) {
   state.items = data.items;
   state.settings = data.settings;
   state.admin = editing && data.admin;
-  if (editing && !data.admin) {
-    showLogin();
-    return;
-  }
+  signedIn = data.admin;
+  if (editing && !data.admin) return showForbidden();
   if (!editing) state.items = state.items.filter(i => !i.deleted && !i.hidden && i.date && !(data.settings.hiddenYears ?? []).includes(yearOf(i)));
   render(fresh);
   if (state.admin) watchPosters();
@@ -381,8 +379,23 @@ async function remove(ids) {
   toast(t('bulk.deleted', { n: ids.length }), attempt(() => patch(ids, { action: 'restore' })));
 }
 
-function showLogin() { if (editing && !$('#login').open) $('#login').showModal(); }
-$('#login').addEventListener('cancel', e => e.preventDefault());
+let signedIn = null;
+function showLogin() { if (!$('#login').open) $('#login').showModal(); }
+// Inloggningen öppnas på sidan man är på. Den som redan är inloggad går direkt till redigeringen.
+$('#to-edit').onclick = e => {
+  if (signedIn !== false || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  showLogin();
+};
+// Servern har svarat med 403.
+function showForbidden() {
+  applyLook();
+  $('#heading').textContent = '403';
+  $('.controls').hidden = true;
+  $('#empty').hidden = false;
+  $('#empty').replaceChildren(el('p', {}, t('login.needed')), el('div', { class: 'inline' },
+    el('button', { type: 'button', class: 'btn solid', onclick: showLogin }, t('login.submit')), el('a', { class: 'btn', href: '/' }, t('login.back'))));
+}
 $('#login-form').addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target, err = f.querySelector('.error');
@@ -390,6 +403,9 @@ $('#login-form').addEventListener('submit', async e => {
   try {
     await api('POST', '/api/login', { password: f.password.value });
     f.reset();
+    if (!editing) return location.assign('/edit' + location.search);
+    // Sidan för den som inte är inloggad får inte visa bildförslag utifrån, så den laddas om.
+    if (!state.admin) return location.reload();
     $('#login').close();
     await load();
   } catch (x) { err.textContent = explain(x); }
@@ -401,10 +417,10 @@ function openEditor(item) {
   editItem = item;
   const f = $('#editor-form').elements;
   $('#editor-h').textContent = item ? t('action.edit') : t('admin.add');
-  for (const k of ['title', 'titleSv', 'date', 'creator', 'released', 'url']) f[k].value = item?.[k] ?? '';
+  for (const k of ['title', 'titleSv', 'creator', 'released', 'url']) f[k].value = item?.[k] ?? '';
   f.detail.value = item ? detailOf(item) ?? '' : '';
   f.type.value = item?.type ?? (state.type || 'film');
-  if (!item) f.date.value = localToday();
+  showDate(item ? item.date : localToday());
   f.rating.value = item?.rating ?? '';
   $('#editor-rating').replaceChildren(ratingPicker(t('rating.label'), item?.rating, v => { f.rating.value = v ?? ''; }));
   f.visible.checked = !item?.hidden;
@@ -421,7 +437,7 @@ $('#editor-form').addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target.elements, err = $('#editor .error');
   const set = {
-    title: f.title.value.trim(), titleSv: f.titleSv.value.trim() || null, type: f.type.value, date: f.date.value.trim() || null, creator: f.creator.value.trim() || null,
+    title: f.title.value.trim(), titleSv: f.titleSv.value.trim() || null, type: f.type.value, date: pickedDate(), creator: f.creator.value.trim() || null,
     released: f.released.value ? Number(f.released.value) : null, detail: f.detail.value.trim() || null,
     url: f.url.value.trim() || null, rating: f.rating.value ? Number(f.rating.value) : null,
   };
@@ -443,7 +459,36 @@ $('#editor-form').addEventListener('submit', async e => {
     toast(t('action.saved'));
   } catch (x) { err.textContent = explain(x); }
 });
-$('#editor-undate').onclick = () => { const d = $('#editor-form').elements.date; d.value = ''; d.focus(); };
+// Webbläsarens datumväljare klarar bara hela datum. Är bara året känt skrivs det i ett eget fält.
+function dateMode(onlyYear) {
+  const { day, year, onlyYear: box } = $('#editor-form').elements;
+  box.checked = onlyYear;
+  day.hidden = day.disabled = onlyYear;
+  year.hidden = year.disabled = !onlyYear;
+}
+function showDate(date) {
+  const { day, year } = $('#editor-form').elements;
+  day.value = date?.length > 4 ? date : '';
+  year.value = date?.slice(0, 4) ?? '';
+  dateMode(date?.length === 4);
+}
+function pickedDate() {
+  const { day, year, onlyYear } = $('#editor-form').elements;
+  // Har man bytt till hela datum utan att välja något behålls året.
+  return (onlyYear.checked ? year.value : day.value || year.value) || null;
+}
+$('#editor-form').elements.onlyYear.onchange = e => {
+  const { day, year } = $('#editor-form').elements;
+  if (e.target.checked && day.value) year.value = day.value.slice(0, 4);
+  if (!e.target.checked && !day.value.startsWith(year.value)) day.value = '';
+  dateMode(e.target.checked);
+};
+$('#editor-form').elements.day.onchange = e => { $('#editor-form').elements.year.value = e.target.value.slice(0, 4); };
+$('#editor-undate').onclick = () => {
+  const { day, year, onlyYear } = $('#editor-form').elements;
+  day.value = year.value = '';
+  (onlyYear.checked ? year : day).focus();
+};
 $('#editor-delete').onclick = attempt(async () => { await remove([editItem.id]); $('#editor').close(); });
 $('#editor-reset').onclick = attempt(async () => { await patch([editItem.id], { action: 'reset' }); $('#editor').close(); toast(t('editor.resetDone')); });
 

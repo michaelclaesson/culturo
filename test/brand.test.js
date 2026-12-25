@@ -107,3 +107,20 @@ test('CSS och JavaScript har en adress som ändras med innehållet', async t => 
   assert.equal((await get('/v-000000000000/app.js')).headers.get('cache-control'), 'no-store');
   assert.equal((await get(`/v-${version}/finns-inte.js`)).status, 404);
 });
+
+test('/edit svarar 403 utan inloggning och släpper in den som är inloggad', async t => {
+  const app = createApp({ dataDir: dir(), password: 'ett-langt-losenord' });
+  await new Promise(r => app.listen(0, '127.0.0.1', r));
+  t.after(() => { app.close(); app.closeAllConnections(); });
+  const base = `http://127.0.0.1:${app.address().port}`;
+  const get = (u, cookie = '') => fetch(base + u, { headers: { cookie } });
+  const out = await get('/edit');
+  assert.equal(out.status, 403);
+  assert.ok((await out.text()).includes('id="login"') && !out.headers.get('content-security-policy').includes('image.tmdb.org'));
+  assert.equal((await get('/edit', 'anno=9999999999999.fel')).status, 403);
+  assert.equal((await get('/')).status, 200);
+  const login = await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'ett-langt-losenord' }) });
+  const ok = await get('/edit', login.headers.get('set-cookie').split(';')[0]);
+  assert.equal(ok.status, 200);
+  assert.ok(ok.headers.get('content-security-policy').includes('image.tmdb.org'));
+});

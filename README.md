@@ -3,7 +3,7 @@
 A small self-hosted site for the films, series and books you have finished, year by year, with ratings. Import from Letterboxd, Goodreads and Trakt, edit what you like, and share the list.
 
 - `/` is the public list.
-- `/edit` is where you log in and edit.
+- `/edit` is where you edit. Choose **Manage** on the list to log in. Without logging in, `/edit` answers 403.
 
 Everyone runs their own instance with their own data. There are no accounts, no database and no npm dependencies. The interface is in English or Swedish, and you can [add other languages](#languages).
 
@@ -29,7 +29,7 @@ You need [Node 22 or later](https://nodejs.org/), or Docker (see [Run with Docke
 
        npm start
 
-5. Open http://localhost:3000/edit, log in and choose **Tools → Import data**.
+5. Open http://localhost:3000, choose **Manage**, log in and choose **Tools → Import data**.
 
 ## Import your lists
 
@@ -60,7 +60,7 @@ Planned, but not supported yet:
 
 ## Make it yours
 
-Log in at `/edit`, or with **Manage** at the top right of the page, and open **Tools → Site settings**.
+Log in with **Manage** at the top right of the page, and open **Tools → Site settings**.
 
 | Setting | Tab | Default |
 |---|---|---|

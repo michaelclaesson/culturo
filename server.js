@@ -247,12 +247,13 @@ export function createApp({ dataDir, password, posterOptions, matomo = null }) {
     const page = wanted === '/index.html';
     // Bara besök på den publika listan räknas, aldrig det egna redigerandet.
     const stats = page && pathname !== '/edit' ? matomo : null;
-    send(req, res, 200, page ? fillPage(fs.readFileSync(file, 'utf8'), { ...store.settings, logo: logoFile() && store.settings.logo },
+    const forbidden = pathname === '/edit' && !admin;
+    send(req, res, forbidden ? 403 : 200, page ? fillPage(fs.readFileSync(file, 'utf8'), { ...store.settings, logo: logoFile() && store.settings.logo },
       { matomo: stats, assets: `/v-${version()}`, language, siteLanguage: languages.get(store.settings.language).code, languages: languages.list() }) : fs.readFileSync(file), {
       'Content-Type': MIME[ext] ?? 'application/octet-stream',
       ...(stats && { 'Content-Security-Policy': CSP.replace(/(script|img|connect)-src 'self'/g, `$& ${stats.origin}`) }),
       // Bildväljaren visar förslag direkt från källorna, och en vald logotyp läses in som data:. Besökare laddar aldrig något utifrån.
-      ...(pathname === '/edit' && { 'Content-Security-Policy': CSP.replace("img-src 'self'", "img-src 'self' data: https://image.tmdb.org https://covers.openlibrary.org https://archive.org https://*.archive.org") }),
+      ...(pathname === '/edit' && admin && { 'Content-Security-Policy': CSP.replace("img-src 'self'", "img-src 'self' data: https://image.tmdb.org https://covers.openlibrary.org https://archive.org https://*.archive.org") }),
       // En sida som var öppen under en uppdatering kan fråga efter en gammal version. Det svaret får inte sparas.
       ...(asset && { 'Cache-Control': asset[1] === version() ? 'public, max-age=31536000, immutable' : 'no-store' }),
       ...(ext === '.woff2' && { 'Cache-Control': 'public, max-age=31536000' }),
