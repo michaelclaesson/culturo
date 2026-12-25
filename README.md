@@ -90,7 +90,7 @@ Log in with **Manage** at the top right of the page, and open **Tools → Site s
 | Your own logo | Name and look | The book icon |
 | Show the name next to the logo | Name and look | On |
 | Colour titles by type | Titles | On |
-| Larger titles for higher ratings | Titles | On |
+| Larger titles for higher ratings | Titles | Off |
 | Compact list with small images (when larger titles are off) | Titles | Off |
 | Swedish titles when available | Titles | Off |
 | Show first (the year shown first) | Years | Latest year |

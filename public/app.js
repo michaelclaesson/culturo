@@ -106,6 +106,13 @@ function current() {
 
 // --- Visning ---
 const STAR = [0, 1, 2, 3, 4].map(i => `M${i * 20 + 10} 1l2.7 5.9 6.4.7-4.8 4.3 1.4 6.3-5.7-3.2-5.7 3.2 1.4-6.3L${i * 20 + .9} 7.6l6.4-.7z`).join('');
+// Tv, filmremsa och bok: Lucide, lucide.dev, ISC-licens, © Lucide Contributors. Rektanglarna är omskrivna till path, så att varje ikon är ett enda element.
+const ICONS = {
+  film: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM7 3v18M3 7.5h4M3 12h18M3 16.5h4M17 3v18M17 7.5h4M17 16.5h4',
+  series: 'M17 2l-5 5-5-5M4 7h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z',
+  book: 'M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z',
+};
+const typeIcon = v => svg('0 0 24 24', ICONS[v], 'type-icon');
 function starsEl(r) {
   if (r == null) return el('span', { class: 'none' }, t('rating.none'));
   const on = svg('0 0 100 20', STAR, 'on');
@@ -189,11 +196,12 @@ function ratingCell(i) {
 }
 
 function rowEl(i) {
-  const label = state.type ? null : type(i);
-  const meta = [i.creator, detailOf(i), i.released, label].filter(v => v != null && v !== '').map(v => el('span', {}, String(v)));
+  const meta = [i.creator, detailOf(i), i.released].filter(v => v != null && v !== '').map(v => el('span', {}, String(v)));
   // Den andra titeln står under, så att båda alltid går att se.
   const name = titleOf(i);
   if (i.titleSv && i.titleSv !== i.title) meta.unshift(name === i.title ? el('span', { class: 'swedish', lang: 'sv' }, i.titleSv) : el('span', { class: 'original' }, i.title));
+  // Ikonen sitter ihop med det som står först, så att den inte blir ensam på en rad när en lång titel bryts.
+  if (!state.type) meta.unshift(el('span', {}, el('span', { class: 'type', role: 'img', 'aria-label': type(i), title: type(i) }, typeIcon(i.type)), meta.shift()));
   const out = [['imdb', 'IMDb'], ['tmdb', 'TMDB']].filter(([k]) => i.links?.[k])
     .map(([k, site]) => el('a', { class: k, href: i.links[k], target: '_blank', rel: 'noopener', 'aria-label': t('item.linkTo', { title: name, site }) }, site));
   if (out.length) meta.push(el('span', { class: 'out' }, ...out));
@@ -283,7 +291,7 @@ function render(fresh = false) {
   const { inYear, rows } = current();
   $('#types').replaceChildren(...TYPES.filter(shown).map(v => el('button',
     { type: 'button', class: v, 'data-key': v || 'all', 'aria-pressed': String(state.type === v), onclick: () => go({ type: v }) },
-    t(`types.${v || 'all'}`), ' ', el('small', {}, String(v ? inYear.filter(i => i.type === v).length : inYear.length)))));
+    v && typeIcon(v), t(`types.${v || 'all'}`), ' ', el('small', {}, String(v ? inYear.filter(i => i.type === v).length : inYear.length)))));
   $('#sorts').replaceChildren(...['rating', 'date'].map(v => {
     const on = state.sort === v;
     return el('button', { type: 'button', 'data-key': v, class: on && state.asc ? 'asc' : null, 'aria-pressed': String(on),
@@ -773,7 +781,7 @@ $('#poster-auto').onclick = () => choosePoster('auto');
 // Egna val sparas i webbläsaren. Bara det som avviker från sidans inställningar sparas.
 const BRAND = ['siteName', 'tagline', 'palette', 'language'];
 let newLogo; // undefined: oförändrad, null: ta bort, annars en ny PNG som data-URL
-const LOOK = { titleColor: true, titleSize: true, compact: false, swedishTitles: false };
+const LOOK = { titleColor: true, titleSize: false, compact: false, swedishTitles: false };
 let look = {};
 try { look = JSON.parse(localStorage.getItem('look')) ?? {}; } catch { /* sparade val går inte att läsa */ }
 // Den som har bytt till ett annat språk än sidans får originaltitlar, om det inte är svenska som valts.

@@ -82,6 +82,7 @@ h1 { min-height: .82em; color: var(--shell-ink); margin: 0 0 0 -.04em; font-size
 .types button { font-size: 1.125rem; }
 .types button[aria-pressed=true], .sorts button[aria-pressed=true] { color: var(--c, var(--ink)); font-weight: 700; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: .4em; }
 .types small { font-size: .8em; font-weight: 400; font-variant-numeric: tabular-nums; }
+.types .type-icon { margin-right: .4em; }
 .tools { gap: 1.25rem; flex: 1 1 auto; justify-content: flex-end; }
 .sorts { gap: 1.1rem; }
 .sorts svg { fill: currentColor; width: .7em; height: .7em; margin-left: .35em; transition: transform .2s; }
@@ -108,6 +109,8 @@ main { padding: .75rem var(--gutter) 0; }
 .out a:hover { filter: brightness(1.12); text-decoration: underline; }
 .out a:focus-visible { border-radius: 99px; }
 .row .meta .swedish { color: var(--ink); }
+.type-icon { width: 1.15em; height: 1.15em; vertical-align: -.2em; fill: none; stroke: var(--c); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.row .type:not(:last-child) { margin-right: .5rem; }
 .row .date { color: var(--soft); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .s10 { --size: clamp(2.3rem, 6.4vw, 5.5rem); } .s9 { --size: clamp(2rem, 5.2vw, 4.4rem); }
 .s9-5 { --size: clamp(2.15rem, 5.8vw, 4.95rem); } .s8-5 { --size: clamp(1.88rem, 4.7vw, 3.95rem); }
@@ -257,6 +260,8 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 #preview label { display: flex; align-items: center; gap: .6rem; } #preview label input { width: 1.3rem; }
 .empty { padding: 3rem 0; font-size: 1.35rem; max-width: 34ch; } .empty p { margin: 0 0 1rem; }
 
+/* Här får ikonerna inte plats bredvid orden i filtret. */
+@media (max-width: 30rem) { .types .type-icon { display: none; } }
 @media (max-width: 46rem) {
   .controls { position: static; }
   .admin-tools { order: 1; flex: 0 0 100%; margin-top: .75rem; }
