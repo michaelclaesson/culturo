@@ -76,6 +76,9 @@ Planned, but not supported yet:
 - **StoryGraph**: books you have read.
 - **Films from Trakt**: only series are imported today.
 - **Duplicate check between sources**: needed for the above, so that a film in both Letterboxd and IMDb is only listed once.
+- **Year in review**: a summary at the top of each year, with the number of films, series and books compared to the year before, minutes watched, pages read, average rating and how the ratings are spread, favourites, the busiest month, and the names that come back most often. Running times and page counts are not saved today, so they will have to be fetched or imported first.
+- **Link previews**: an image with the year and some of its posters when you share a link to your list.
+- **Comments**: a short note of your own on an entry. You choose whether visitors can see it.
 
 ## Make it yours
 
