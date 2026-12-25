@@ -191,6 +191,39 @@ function rowEl(i) {
     el('button', { type: 'button', class: 'btn', 'aria-label': `Redigera ${name}`, onclick: () => openEditor(state.items.find(x => x.id === i.id)) }, 'Redigera'));
 }
 
+// Bara början av listan ritas. Resten fylls på när man närmar sig slutet, så att långa listor går snabbt att byta och söka i.
+const PAGE = 100;
+let listed = [], drawn = 0, searchTimer;
+const listEnd = new IntersectionObserver(seen => { if (seen.at(-1).isIntersecting) drawMore(); }, { rootMargin: '1500px 0px' });
+function watchEnd() {
+  listEnd.disconnect();
+  if (drawn < listed.length) listEnd.observe($('#list').lastElementChild);
+}
+function drawList(rows) {
+  listed = rows;
+  // Efter en ändring ritas lika många rader som förut, så att sidan inte hoppar.
+  drawn = Math.min(rows.length, Math.max(PAGE, drawn));
+  $('#list').replaceChildren(...rows.slice(0, drawn).map(rowEl));
+  watchEnd();
+}
+function drawMore(n = PAGE) {
+  const next = listed.slice(drawn, drawn + n);
+  drawn += next.length;
+  $('#list').classList.remove('fresh');
+  $('#list').append(...next.map(rowEl));
+  watchEnd();
+}
+addEventListener('beforeprint', () => drawMore(Infinity));
+
+// Ett nytt urval eller en ny ordning visas från början av listan.
+function renderFromTop(fresh) {
+  clearTimeout(searchTimer);
+  drawn = 0;
+  render(fresh);
+  const above = $('#list').getBoundingClientRect().top - $('.controls').getBoundingClientRect().bottom;
+  if (above < 0) scrollBy(0, above);
+}
+
 function render(fresh = false) {
   document.body.classList.toggle('admin', state.admin);
   applyLook();
@@ -235,7 +268,7 @@ function render(fresh = false) {
   }));
   $('.controls').hidden = !state.items.length;
 
-  $('#list').replaceChildren(...rows.map(rowEl));
+  drawList(rows);
   $('#list').classList.toggle('fresh', fresh);
   $('#status-line').textContent = `${rows.length} titlar`;
 
@@ -270,7 +303,7 @@ function go(change) {
   // Listan ritas om, så lägg tillbaka tangentbordsfokus på samma knapp.
   const parent = document.activeElement?.closest('#years, #types, #sorts')?.id, key = document.activeElement?.dataset.key;
   Object.assign(state, change);
-  render('year' in change);
+  renderFromTop('year' in change);
   if (parent && key) document.querySelector(`#${parent} [data-key="${key}"]`)?.focus({ preventScroll: true });
   const q = new URLSearchParams();
   if (state.year) q.set('ar', state.year);
@@ -374,7 +407,11 @@ $('#editor-delete').onclick = attempt(async () => { await remove([editItem.id]);
 $('#editor-reset').onclick = attempt(async () => { await patch([editItem.id], { action: 'reset' }); $('#editor').close(); toast('Originalet är återställt'); });
 
 $('#status').onchange = e => go({ status: e.target.value, ...(e.target.value === 'undated' && { year: 'alla' }) });
-$('#search').oninput = e => { state.search = e.target.value; render(); };
+$('#search').oninput = e => {
+  state.search = e.target.value;
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(renderFromTop, 150);
+};
 $('#select-all').onchange = e => { state.selected = new Set(e.target.checked ? current().rows.map(i => i.id) : []); render(); };
 $('#bulk-clear').onclick = () => { state.selected.clear(); render(); };
 $('#bulk-move').onclick = attempt(async () => {
