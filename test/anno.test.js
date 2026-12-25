@@ -35,8 +35,8 @@ test('Goodreads: bara lästa böcker, 0 är inget betyg', () => {
 });
 
 test('Trakt: säsongen hamnar på året den sågs klart, i svensk tid', () => {
-  const items = trakt([[play(1, 1, '2024-05-01T20:00:00Z'), play(2, 1, '2024-12-30T20:00:00Z'), play(2, 2, '2024-12-31T23:30:00Z')]]);
-  assert.deepEqual(items.map(i => [i.date, i.detail]), [['2024-05-01', 'Säsong 1'], ['2025-01-01', 'Säsong 2']]);
+  const items = trakt([[play(1, 1, '2024-05-01T20:00:00Z'), play(2, 1, '2024-12-30T20:00:00Z'), play(2, 2, '2024-12-31T23:30:00Z')]], 'Europe/Stockholm');
+  assert.deepEqual(items.map(i => [i.date, i.detail]), [['2024-05-01', '@seasons 1'], ['2025-01-01', '@seasons 2']]);
 });
 
 test('Trakt: enstaka omsett avsnitt flyttar inget, hel omtitt ger ny rad', () => {
@@ -154,7 +154,7 @@ test('Letterboxd: egna val följer med när en film förs in i dagboken', () => 
     for (const c of changes) s.update(['letterboxd:film|Heat|1995'], c);
     return s;
   };
-  const a = row('diary|a'), b = row('diary|b', { date: '2024-06-01' }), again = row('diary|c', { detail: 'Omtitt' });
+  const a = row('diary|a'), b = row('diary|b', { date: '2024-06-01' }), again = row('diary|c', { detail: '@rewatch' });
 
   let s = start({ set: { rating: 4.5 } }, { action: 'hide' });
   assert.equal(s.import('letterboxd', [b, a], { full: true, dry: true }).added, 1);
@@ -183,7 +183,7 @@ test('Letterboxd: egna val följer med när en film förs in i dagboken', () => 
 });
 
 test('säkerhetskopia: allt följer med till en ny installation, och trasiga kopior ändrar inget', async t => {
-  const png = fs.readFileSync(new URL('../public/icons/rosa.png', import.meta.url)).toString('base64');
+  const png = fs.readFileSync(new URL('../public/icons/pink.png', import.meta.url)).toString('base64');
   const start = async () => {
     const d = dir(), app = createApp({ dataDir: d, password: 'ett-langt-losenord' });
     await new Promise(r => app.listen(0, '127.0.0.1', r));
@@ -203,7 +203,7 @@ test('säkerhetskopia: allt följer med till en ny installation, och trasiga kop
     { key: 'a', type: 'film', title: 'A', date: '2024-01-01', unsure: true }, { key: 'b', type: 'film', title: 'B', date: '2024-01-02' }, { key: 'c', type: 'film', title: 'C' }] });
   await a.call('PATCH', '/api/items', { ids: ['letterboxd:a'], set: { rating: 4.5, date: null, titleSv: 'Å' }, action: 'hide' });
   await a.call('PATCH', '/api/items', { ids: ['letterboxd:b'], action: 'delete' });
-  await a.call('PUT', '/api/settings', { defaultYear: 'all', hiddenYears: ['2020'], siteName: 'Min lista', palette: 'rosa', logo: png });
+  await a.call('PUT', '/api/settings', { defaultYear: 'all', hiddenYears: ['2020'], siteName: 'Min lista', palette: 'pink', logo: png });
   const { data: copy } = await a.call('GET', '/api/backup');
   await b.call('POST', '/api/items', { type: 'film', title: 'Gammal', date: '2020' });
   const before = (await b.call('GET', '/api/items')).data;

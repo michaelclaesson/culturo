@@ -15,7 +15,7 @@
   --side: clamp(0px, 3vw, 3rem); --pad: clamp(1rem, 3vw, 2.5rem); --gutter: calc(var(--side) + var(--pad));
 }
 /* Rosa: färgerna kommer från en rosa handkontroll med skal, avtryckare, styrkors, knappar och vit baksida. */
-:root[data-palette=rosa] {
+:root[data-palette=pink] {
   --trigger: #35B8D0; --on-trigger: #17191D;
   --shell: light-dark(#F6AFC7, #17191D); --shell-ink: light-dark(#17191D, #F6AFC7);
   --film: light-dark(#C6257B, #FF8FC0); --series: light-dark(#007A91, #4FD0E6);
@@ -26,7 +26,7 @@
 :root[data-theme=dark] { color-scheme: dark; }
 
 * { box-sizing: border-box; }
-[hidden] { display: none !important; }
+[hidden], .no-swedish [data-swedish] { display: none !important; }
 html { background: var(--shell); -webkit-text-size-adjust: 100%; scrollbar-gutter: stable; }
 body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; color: var(--ink); font: 400 1.0625rem/1.45 Familjen, system-ui, sans-serif; }
 .panel { --gutter: var(--pad); flex: 1; margin: clamp(1rem, 2vw, 1.5rem) var(--side) 0; padding-bottom: 6rem; background: var(--ground); border-radius: clamp(1.5rem, 3vw, 2.5rem) clamp(1.5rem, 3vw, 2.5rem) 0 0; overflow: clip; }
@@ -155,14 +155,22 @@ input[type=checkbox] { width: 1.3rem; height: 1.3rem; accent-color: var(--trigge
 .toast .btn { color: inherit; text-decoration: underline; }
 body:has(.bulk:not([hidden])) .toast { bottom: calc(5.75rem + env(safe-area-inset-bottom)); }
 
-/* Samtycke till statistik. Neka och Godkänn ska väga lika tungt. */
-.consent { position: fixed; z-index: 15; inset: auto 1rem calc(1rem + env(safe-area-inset-bottom)); max-width: 34rem; max-height: calc(100dvh - 2rem); overflow: auto; margin: 0 auto; padding: 1.25rem 1.5rem; border: 1px solid var(--line); border-radius: 18px; background: var(--raised); box-shadow: 0 8px 30px rgb(23 25 29 / .3); }
-.consent h2 { margin: 0; font-size: 1.35rem; line-height: 1.2; letter-spacing: -.02em; } .consent h2:focus { outline: none; }
-.consent h3 { margin: 1rem 0 .3rem; font-size: 1rem; } .consent p { margin: .5rem 0; }
-.consent summary { min-height: 2.75rem; align-content: center; cursor: pointer; font-weight: 600; }
-.consent dl { margin: 0; } .consent dt { font-weight: 600; } .consent dd { margin: 0 0 .5rem; } .consent small { color: var(--soft); font-weight: 400; font-size: .9rem; }
-.consent .actions { position: sticky; bottom: -1.25rem; display: flex; gap: .6rem; margin: 0 0 -1.25rem; padding: .75rem 0 1.25rem; background: var(--raised); } .consent .actions .btn { flex: 1; }
-body:has(.consent:not([hidden])) .panel { padding-bottom: 20rem; }
+/* Samtycke till statistik. Rutan har omvänt läge mot sidan, ljus på mörkt och tvärtom, så att den syns. Båda svaren är lika stora och lika lätta att nå. */
+.consent { color-scheme: dark; position: fixed; z-index: 15; inset: auto 1rem calc(1rem + env(safe-area-inset-bottom)); max-width: 40rem; max-height: calc(100dvh - 2rem); overflow: auto; margin: 0 auto; padding: 1.75rem 1.75rem 0; border-top: 6px solid var(--trigger); border-radius: 18px; background: var(--ground); color: var(--ink); box-shadow: 0 12px 48px rgb(0 0 0 / .45); }
+@media (prefers-color-scheme: dark) { .consent { color-scheme: light; } }
+:root[data-theme=light] .consent { color-scheme: dark; }
+:root[data-theme=dark] .consent { color-scheme: light; }
+.consent h2 { margin: 0; font-size: 1.75rem; line-height: 1.15; letter-spacing: -.03em; } .consent h2:focus { outline: none; }
+.consent p { margin: .75rem 0; }
+.consent summary { min-height: 2.75rem; align-content: center; cursor: pointer; font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
+.consent h3 { margin: 1.25rem 0 .25rem; font-size: 1.15rem; }
+.consent dl { margin: 0; } .consent dl div { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 0 1.25rem; padding: .7rem 0; border-top: 1px solid var(--line); }
+.consent dt { font-weight: 700; } .consent dt small { display: block; color: var(--soft); font-weight: 400; font-size: .9rem; } .consent dd { margin: 0; }
+.consent .actions { position: sticky; bottom: 0; display: flex; gap: .75rem; margin: .5rem -1.75rem 0; padding: 1rem 1.75rem 1.5rem; background: var(--ground); }
+.consent .actions .btn { flex: 1; min-height: 3.25rem; border-width: 2px; font-size: 1.125rem; font-weight: 700; }
+.btn.primary { border-color: var(--trigger); background: var(--trigger); color: var(--on-trigger); } .btn.primary:hover { background: color-mix(in srgb, var(--trigger) 85%, var(--ink)); }
+@media (max-width: 34rem) { .consent { inset-inline: .5rem; padding-inline: 1.25rem; } .consent .actions { margin-inline: -1.25rem; padding-inline: 1.25rem; } .consent dl div { grid-template-columns: 1fr; } .consent dt small { display: inline; margin-left: .35rem; } }
+body:has(.consent:not([hidden])) .panel { padding-bottom: 24rem; }
 .stats { margin-top: .4rem; padding-top: .4rem; border-top: 1px solid var(--line); }
 .stats button { min-height: 2.75rem; padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: .2em; }
 @media (max-width: 72rem) {

@@ -1,5 +1,7 @@
 // Läser exportfiler från Letterboxd, Goodreads och Trakt direkt i webbläsaren.
 
+import { Problem } from './translate.js';
+
 async function inflate(bytes) {
   const s = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
   return new Uint8Array(await new Response(s).arrayBuffer());
@@ -9,10 +11,10 @@ export async function unzip(buffer) {
   const v = new DataView(buffer), out = [];
   let end = buffer.byteLength - 22;
   while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
-  if (end < 0) throw new Error('Zip-filen går inte att läsa');
+  if (end < 0) throw new Problem('error.zipRead');
   let p = v.getUint32(end + 16, true);
   for (let n = v.getUint16(end + 10, true); n > 0; n--) {
-    if (v.getUint32(p, true) !== 0x02014b50) throw new Error('Zip-filen är skadad');
+    if (v.getUint32(p, true) !== 0x02014b50) throw new Problem('error.zipDamaged');
     const method = v.getUint16(p + 10, true), size = v.getUint32(p + 20, true);
     const nameLen = v.getUint16(p + 28, true), local = v.getUint32(p + 42, true);
     const name = new TextDecoder().decode(new Uint8Array(buffer, p + 46, nameLen));
@@ -20,7 +22,7 @@ export async function unzip(buffer) {
     if (!/\.(csv|json)$/i.test(name)) continue;
     const start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
     const raw = new Uint8Array(buffer, start, size);
-    if (method !== 0 && method !== 8) throw new Error(`Okänd komprimering i ${name}`);
+    if (method !== 0 && method !== 8) throw new Problem('error.zipMethod', { name });
     out.push({ name, text: new TextDecoder().decode(method ? await inflate(raw) : raw) });
   }
   return out;
@@ -61,7 +63,7 @@ export function letterboxd({ diary = [], ratings = [], watched = [] }) {
     items.push({
       key: 'diary|' + (r['Letterboxd URI'] || `${filmKey(r)}|${r['Watched Date']}`), ...base(r),
       date: date ?? isoDate(r.Date), unsure: !date, rating: stars(r.Rating),
-      detail: r.Rewatch === 'Yes' ? 'Omtitt' : null,
+      detail: r.Rewatch === 'Yes' ? '@rewatch' : null,
     });
   }
   // Utan dagbokspost vet Letterboxd bara när filmen markerades, inte när den sågs.
@@ -87,9 +89,7 @@ export function goodreads(rows) {
   });
 }
 
-// Trakt sparar tid i UTC. Räkna om, annars hamnar nyårsaftonen på fel år.
-const localDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' });
-
+// Sparas som en kod, så att texten kan visas på sidans språk.
 function seasonsText(nums) {
   const s = [...nums].sort((a, b) => a - b), parts = [];
   for (let i = 0; i < s.length; i++) {
@@ -98,12 +98,14 @@ function seasonsText(nums) {
     parts.push(i === j ? `${s[i]}` : `${s[i]}–${s[j]}`);
     i = j;
   }
-  if (s.length === 1 && s[0] === 0) return 'Specialavsnitt';
-  return `Säsong ${parts.join(', ')}`;
+  if (s.length === 1 && s[0] === 0) return '@specials';
+  return `@seasons ${parts.join(', ')}`;
 }
 
 // En rad per serie och år. En säsong räknas till året då den sågs klart.
-export function trakt(lists) {
+export function trakt(lists, timeZone) {
+  // Trakt sparar tid i UTC. Räkna om till webbläsarens tidszon, annars hamnar nyårsaftonen på fel år. sv-SE ger formatet ÅÅÅÅ-MM-DD.
+  const localDay = new Intl.DateTimeFormat('sv-SE', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
   const history = [], fallback = [], ratings = new Map(), shows = new Map(), seenIds = new Set();
   const showId = s => String(s.ids?.trakt ?? s.ids?.slug ?? s.title);
   for (const e of lists.flat()) {
@@ -164,8 +166,8 @@ export function detect(files) {
     if (/(^|\/)(deleted|orphaned|likes|lists|__MACOSX)\//i.test(name)) continue;
     if (/\.json$/i.test(name)) {
       let data;
-      try { data = JSON.parse(text); } catch { throw new Error(`${name} är inte giltig JSON`); }
-      if (data?.settings && data.items) throw new Error('Det här är en säkerhetskopia. Återställ den under Säkerhetskopia i stället.');
+      try { data = JSON.parse(text); } catch { throw new Problem('error.fileJson', { name }); }
+      if (data?.settings && data.items) throw new Problem('error.backupInImport');
       tr.push(...arrays(data));
       sawTrakt = true;
       continue;

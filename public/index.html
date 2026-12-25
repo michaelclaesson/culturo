@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="sv" data-palette="{{palette}}">
+<html lang="{{lang}}" data-palette="{{palette}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,245 +7,249 @@
 <meta name="description" content="{{description}}">
 <meta name="theme-color" content="{{shellLight}}" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="{{shellDark}}" media="(prefers-color-scheme: dark)">
-<script src="/theme.js"></script>
+<script type="application/json" id="messages">{{messages}}</script>
+<script src="{{assets}}/theme.js"></script>
 <link rel="icon" href="{{icon}}">
 <link rel="apple-touch-icon" href="/icons/{{palette}}.png">
 <link rel="preload" href="/fonts/familjen-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css">
-<script type="module" src="/app.js"></script>
+<link rel="stylesheet" href="{{assets}}/style.css">
+<script type="module" src="{{assets}}/app.js"></script>
 <!--matomo--><meta name="matomo" content="{{matomoUrl}}" data-site="{{matomoSite}}">
-<script type="module" src="/consent.js"></script><!--/matomo-->
+<script type="module" src="{{assets}}/consent.js"></script><!--/matomo-->
 </head>
 <body>
 <header class="top">
   <div class="brand">
     <a href="/"><!--logo--><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 8.5C12 5 7 4.5 2.5 6V24C7 22.5 12 23 16 26.5C20 23 25 22.5 29.5 24V6C25 4.5 20 5 16 8.5Z M16 8.5V26.5 M6.5 12.5H11.5 M6.5 17H11.5"/><path class="play" d="M19.5 10.8L26.5 15.5L19.5 20.2Z"/></svg><!--/logo--><span class="{{nameClass}}">{{name}}</span></a>
     <span class="tagline">{{tagline}}</span>
-    <button type="button" id="open-look" class="gear" popovertarget="look" aria-label="Utseende" title="Utseende"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <button type="button" id="open-look" class="gear" popovertarget="look" aria-label="{{t.look.label}}" title="{{t.look.label}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
   </div>
-  <div id="look" class="look" popover role="group" aria-label="Utseende">
-    <!-- Kugghjul, sol och måne: Lucide, lucide.dev, ISC-licens, © Lucide Contributors -->
-    <div id="themes" class="themes" role="group" aria-label="Ljust eller mörkt">
-      <button type="button" data-theme-choice="auto"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="half" d="M12 3a9 9 0 0 1 0 18z"/></svg>Auto</button>
-      <button type="button" data-theme-choice="light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.930 4.930l1.410 1.410M17.660 17.660l1.410 1.410M2 12h2M20 12h2M6.340 17.660l-1.410 1.410M19.070 4.930l-1.410 1.410"/></svg>Ljust</button>
-      <button type="button" data-theme-choice="dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg>Mörkt</button>
+  <div id="look" class="look" popover role="group" aria-label="{{t.look.label}}">
+    <!-- Cog, sun and moon: Lucide, lucide.dev, ISC license, © Lucide Contributors -->
+    <div id="themes" class="themes" role="group" aria-label="{{t.look.theme}}">
+      <button type="button" data-theme-choice="auto"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="half" d="M12 3a9 9 0 0 1 0 18z"/></svg>{{t.look.auto}}</button>
+      <button type="button" data-theme-choice="light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.930 4.930l1.410 1.410M17.660 17.660l1.410 1.410M2 12h2M20 12h2M6.340 17.660l-1.410 1.410M19.070 4.930l-1.410 1.410"/></svg>{{t.look.light}}</button>
+      <button type="button" data-theme-choice="dark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg>{{t.look.dark}}</button>
     </div>
-    <label><input type="checkbox" data-look="titleColor"> <span>Färg på titlarna</span></label>
-    <label><input type="checkbox" data-look="titleSize"> <span>Större titlar ju högre betyg</span></label>
-    <label><input type="checkbox" data-look="swedishTitles"> <span>Svenska titlar när de finns</span></label>
+    <label><input type="checkbox" data-look="titleColor"> <span>{{t.look.titleColor}}</span></label>
+    <label><input type="checkbox" data-look="titleSize"> <span>{{t.look.titleSize}}</span></label>
+    <label data-swedish><input type="checkbox" data-look="swedishTitles"> <span>{{t.look.swedishTitles}}</span></label>
     <!--matomo--><div class="stats">
-      <label><input type="checkbox" id="allow-statistics"> <span>Tillåt besöksstatistik</span></label>
-      <button type="button" id="open-consent">Vad sparas?</button>
+      <label><input type="checkbox" id="allow-statistics"> <span>{{t.look.statistics}}</span></label>
+      <button type="button" id="open-consent">{{t.look.stored}}</button>
     </div><!--/matomo-->
   </div>
   <h1 id="heading"></h1>
-  <nav id="years" class="years" aria-label="År"></nav>
+  <nav id="years" class="years" aria-label="{{t.years.label}}"></nav>
 </header>
 
-<section id="adminbar" class="adminbar" aria-label="Redigering" hidden>
-  <button type="button" id="open-import" class="btn solid">Importera data</button>
-  <button type="button" id="open-new" class="btn">Lägg till</button>
-  <button type="button" id="open-settings" class="btn">Sidans inställningar</button>
-  <label class="field-inline">Visa
+<section id="adminbar" class="adminbar" aria-label="{{t.admin.label}}" hidden>
+  <button type="button" id="open-import" class="btn solid">{{t.admin.import}}</button>
+  <button type="button" id="open-new" class="btn">{{t.admin.add}}</button>
+  <button type="button" id="open-settings" class="btn">{{t.admin.settings}}</button>
+  <label class="field-inline">{{t.admin.show}}
     <select id="status">
-      <option value="">Allt</option>
-      <option value="unrated">Utan betyg</option>
-      <option value="unsure">Osäkert datum</option>
-      <option value="undated">Saknar datum</option>
-      <option value="edited">Ändrade av mig</option>
-      <option value="hidden">Dolda för besökare</option>
-      <option value="deleted">Borttagna</option>
+      <option value="">{{t.admin.showAll}}</option>
+      <option value="unrated">{{t.admin.showUnrated}}</option>
+      <option value="unsure">{{t.admin.showUnsure}}</option>
+      <option value="undated">{{t.admin.showUndated}}</option>
+      <option value="edited">{{t.admin.showEdited}}</option>
+      <option value="hidden">{{t.admin.showHidden}}</option>
+      <option value="deleted">{{t.admin.showDeleted}}</option>
     </select>
   </label>
   <span class="spacer"></span>
-  <button type="button" id="open-backup" class="btn quiet">Säkerhetskopia</button>
-  <button type="button" id="logout" class="btn quiet">Logga ut</button>
+  <button type="button" id="open-backup" class="btn quiet">{{t.admin.backup}}</button>
+  <button type="button" id="logout" class="btn quiet">{{t.admin.logout}}</button>
 </section>
 
 <div class="panel">
 <div class="controls">
-  <div id="types" class="types" role="group" aria-label="Typ"></div>
+  <div id="types" class="types" role="group" aria-label="{{t.types.label}}"></div>
   <div class="tools">
-    <div id="sorts" class="sorts" role="group" aria-label="Sortering"></div>
-    <input id="search" type="search" placeholder="Sök titel eller namn" aria-label="Sök titel eller namn" autocomplete="off">
+    <div id="sorts" class="sorts" role="group" aria-label="{{t.sort.label}}"></div>
+    <input id="search" type="search" placeholder="{{t.search.placeholder}}" aria-label="{{t.search.placeholder}}" autocomplete="off">
   </div>
 </div>
 
 <main>
   <p id="poster-status" class="poster-status" hidden></p>
   <p id="status-line" class="sr" role="status"></p>
-  <label id="all-row" class="all-row" hidden><input type="checkbox" id="select-all"> <span>Markera alla i listan</span></label>
+  <label id="all-row" class="all-row" hidden><input type="checkbox" id="select-all"> <span>{{t.list.selectAll}}</span></label>
   <ol id="list" class="list"></ol>
   <div id="empty" class="empty" hidden></div>
 </main>
-<footer class="credits"><button type="button" id="open-about">Om sidan och källor</button></footer>
+<footer class="credits"><button type="button" id="open-about">{{t.about.title}}</button></footer>
 </div>
 
-<div id="bulk" class="bulk" role="region" aria-label="Markerade poster" hidden>
+<div id="bulk" class="bulk" role="region" aria-label="{{t.bulk.label}}" hidden>
   <strong id="bulk-count"></strong>
-  <label class="field-inline">Flytta till år <input id="bulk-year" type="number" min="1900" max="2100" inputmode="numeric"></label>
-  <button type="button" class="btn" id="bulk-move">Flytta</button>
-  <button type="button" class="btn" data-bulk="confirm" id="bulk-confirm">Datumet stämmer</button>
-  <button type="button" class="btn" id="bulk-undate">Ta bort datum</button>
-  <button type="button" class="btn" id="bulk-swedish">Hämta svensk titel</button>
-  <button type="button" class="btn" data-bulk="hide" id="bulk-hide">Dölj</button>
-  <button type="button" class="btn" data-bulk="show" id="bulk-show">Visa</button>
-  <button type="button" class="btn danger" data-bulk="delete" id="bulk-delete">Ta bort</button>
-  <button type="button" class="btn" data-bulk="restore" id="bulk-restore">Återställ</button>
-  <button type="button" class="btn quiet" id="bulk-clear">Avmarkera</button>
+  <label class="field-inline">{{t.bulk.year}} <input id="bulk-year" type="number" min="1900" max="2100" inputmode="numeric"></label>
+  <button type="button" class="btn" id="bulk-move">{{t.bulk.move}}</button>
+  <button type="button" class="btn" data-bulk="confirm" id="bulk-confirm">{{t.bulk.confirm}}</button>
+  <button type="button" class="btn" id="bulk-undate">{{t.bulk.undate}}</button>
+  <button type="button" class="btn" id="bulk-swedish" data-swedish>{{t.bulk.swedish}}</button>
+  <button type="button" class="btn" data-bulk="hide" id="bulk-hide">{{t.bulk.hide}}</button>
+  <button type="button" class="btn" data-bulk="show" id="bulk-show">{{t.bulk.show}}</button>
+  <button type="button" class="btn danger" data-bulk="delete" id="bulk-delete">{{t.action.delete}}</button>
+  <button type="button" class="btn" data-bulk="restore" id="bulk-restore">{{t.action.restore}}</button>
+  <button type="button" class="btn quiet" id="bulk-clear">{{t.bulk.clear}}</button>
 </div>
 
 <!--matomo--><section id="consent" class="consent" aria-labelledby="consent-h" hidden>
-  <h2 id="consent-h" tabindex="-1">Får besöket räknas?</h2>
-  <p>Med ditt godkännande förs statistik över besöken med Matomo på {{matomoHost}}. Sidan fungerar lika bra om du nekar. Du kan ändra dig under kugghjulet.</p>
+  <h2 id="consent-h" tabindex="-1">{{t.consent.title}}</h2>
+  <p>{{t.consent.text}}</p>
   <details>
-    <summary>Det här sparas i din webbläsare</summary>
-    <h3>Nödvändigt</h3>
+    <summary>{{t.consent.details}}</summary>
+    <h3>{{t.consent.necessary}}</h3>
     <dl>
-      <dt>consent <small>local storage</small></dt><dd>Ditt svar här. Finns kvar tills du rensar webbläsaren.</dd>
-      <dt>look <small>local storage</small></dt><dd>Dina val under kugghjulet, om du ändrar något. Finns kvar tills du rensar webbläsaren.</dd>
-      <dt>anno <small>cookie</small></dt><dd>Håller den som sköter sidan inloggad i 90 dagar. Sätts aldrig för besökare.</dd>
+      <div><dt>consent <small>local storage</small></dt><dd>{{t.consent.consent}}</dd></div>
+      <div><dt>look <small>local storage</small></dt><dd>{{t.consent.look}}</dd></div>
+      <div><dt>anno <small>cookie</small></dt><dd>{{t.consent.login}}</dd></div>
     </dl>
-    <h3>Statistik, bara om du godkänner</h3>
+    <h3>{{t.consent.statistics}}</h3>
     <dl>
-      <dt>_pk_id <small>cookie</small></dt><dd>Känner igen återkommande besök. 13 månader.</dd>
-      <dt>_pk_ses <small>cookie</small></dt><dd>Håller ihop ett besök. 30 minuter.</dd>
-      <dt>_pk_ref <small>cookie</small></dt><dd>Minns vilken sida du kom från. 6 månader.</dd>
+      <div><dt>_pk_id <small>cookie</small></dt><dd>{{t.consent.id}}</dd></div>
+      <div><dt>_pk_ses <small>cookie</small></dt><dd>{{t.consent.session}}</dd></div>
+      <div><dt>_pk_ref <small>cookie</small></dt><dd>{{t.consent.referrer}}</dd></div>
     </dl>
-    <p>Matomo får då veta vilken sida du öppnar, vilka länkar du följer ut från den, din IP-adress och uppgifter om din webbläsare. Nekar du skickas ingenting.</p>
+    <p>{{t.consent.sent}}</p>
   </details>
-  <div class="actions"><button type="button" class="btn" id="consent-deny">Neka</button><button type="button" class="btn" id="consent-allow">Godkänn</button></div>
+  <div class="actions"><button type="button" class="btn" id="consent-deny">{{t.consent.deny}}</button><button type="button" class="btn primary" id="consent-allow">{{t.consent.allow}}</button></div>
 </section><!--/matomo-->
 
-<div id="toast" class="toast" role="status" hidden><span></span><button type="button" class="btn quiet" hidden>Ångra</button></div>
+<div id="toast" class="toast" role="status" hidden><span></span><button type="button" class="btn quiet" hidden>{{t.action.undo}}</button></div>
 
 <dialog id="login" aria-labelledby="login-h">
   <form id="login-form">
-    <h2 id="login-h">Logga in för att redigera</h2>
+    <h2 id="login-h">{{t.login.title}}</h2>
     <input type="text" name="username" value="anno" autocomplete="username" hidden>
-    <label>Lösenord <input type="password" name="password" autocomplete="current-password" required></label>
+    <label>{{t.login.password}} <input type="password" name="password" autocomplete="current-password" required></label>
     <p class="error" role="alert"></p>
-    <div class="actions"><a class="btn quiet" href="/">Till listan</a><button class="btn solid">Logga in</button></div>
+    <div class="actions"><a class="btn quiet" href="/">{{t.login.back}}</a><button class="btn solid">{{t.login.submit}}</button></div>
   </form>
 </dialog>
 
 <dialog id="editor" aria-labelledby="editor-h">
   <form id="editor-form">
-    <h2 id="editor-h">Redigera</h2>
-    <div class="poster-edit" id="poster-edit"><span id="editor-poster"></span><button type="button" class="btn" id="open-posters">Byt bild</button></div>
-    <label>Titel <input name="title" required maxlength="500"></label>
-    <label>Svensk titel <input name="titleSv" maxlength="500"></label>
+    <h2 id="editor-h">{{t.action.edit}}</h2>
+    <div class="poster-edit" id="poster-edit"><span id="editor-poster"></span><button type="button" class="btn" id="open-posters">{{t.editor.changeImage}}</button></div>
+    <label>{{t.editor.title}} <input name="title" required maxlength="500"></label>
+    <label data-swedish>{{t.editor.titleSv}} <input name="titleSv" maxlength="500"></label>
     <div class="pair">
-      <label>Typ <select name="type"><option value="film">Film</option><option value="series">Serie</option><option value="book">Bok</option></select></label>
-      <div class="field"><span>Betyg</span><input type="hidden" name="rating"><span id="editor-rating"></span></div>
+      <label>{{t.editor.type}} <select name="type"><option value="film">{{t.type.film}}</option><option value="series">{{t.type.series}}</option><option value="book">{{t.type.book}}</option></select></label>
+      <div class="field"><span>{{t.rating.label}}</span><input type="hidden" name="rating"><span id="editor-rating"></span></div>
     </div>
-    <label>Datum
-      <span class="inline"><input name="date" inputmode="numeric" placeholder="2026-03-14 eller 2026" pattern="\d{4}(-\d{2}-\d{2})?" title="ÅÅÅÅ-MM-DD eller bara ÅÅÅÅ" aria-describedby="date-help"><button type="button" class="btn" id="editor-undate">Ta bort datum</button></span>
-      <small id="date-help">Datumet avgör vilket år posten hamnar på. Det räcker med årtalet. Utan datum syns posten bara för dig.</small>
+    <label>{{t.editor.date}}
+      <span class="inline"><input name="date" inputmode="numeric" placeholder="{{t.editor.datePlaceholder}}" pattern="\d{4}(-\d{2}-\d{2})?" title="{{t.editor.dateFormat}}" aria-describedby="date-help"><button type="button" class="btn" id="editor-undate">{{t.bulk.undate}}</button></span>
+      <small id="date-help">{{t.editor.dateHelp}}</small>
     </label>
     <div class="pair">
-      <label>Författare eller regissör <input name="creator" maxlength="300"></label>
-      <label>Utgivningsår <input name="released" type="number" inputmode="numeric" min="-2999" max="2999"></label>
+      <label>{{t.editor.creator}} <input name="creator" maxlength="300"></label>
+      <label>{{t.editor.released}} <input name="released" type="number" inputmode="numeric" min="-2999" max="2999"></label>
     </div>
-    <label>Notering, till exempel säsong <input name="detail" maxlength="300"></label>
-    <label>Länk <input name="url" type="url" maxlength="1000"></label>
-    <label class="check"><input type="checkbox" name="visible"> <span>Visa för besökare</span></label>
+    <label>{{t.editor.detail}} <input name="detail" maxlength="300"></label>
+    <label>{{t.editor.url}} <input name="url" type="url" maxlength="1000"></label>
+    <label class="check"><input type="checkbox" name="visible"> <span>{{t.editor.visible}}</span></label>
     <p class="error" role="alert"></p>
     <div class="actions">
-      <button type="button" class="btn danger" id="editor-delete">Ta bort</button>
-      <button type="button" class="btn quiet" id="editor-reset">Återställ original</button>
+      <button type="button" class="btn danger" id="editor-delete">{{t.action.delete}}</button>
+      <button type="button" class="btn quiet" id="editor-reset">{{t.editor.reset}}</button>
       <span class="spacer"></span>
-      <button type="button" class="btn quiet" data-close>Avbryt</button>
-      <button class="btn solid">Spara</button>
+      <button type="button" class="btn quiet" data-close>{{t.action.cancel}}</button>
+      <button class="btn solid">{{t.action.save}}</button>
     </div>
   </form>
 </dialog>
 
 <dialog id="importer" aria-labelledby="importer-h">
-  <h2 id="importer-h">Importera data</h2>
+  <h2 id="importer-h">{{t.admin.import}}</h2>
   <dl class="howto">
-    <dt>Letterboxd</dt><dd>Settings, Data, Export your data. Välj hela zip-filen.</dd>
-    <dt>Goodreads</dt><dd>My Books, Import and export, Export library. Välj csv-filen.</dd>
-    <dt>Trakt</dt><dd>Exportera din data från inställningarna på Trakt. Välj zip-filen eller json-filerna.</dd>
+    <dt>Letterboxd</dt><dd>{{t.import.letterboxd}}</dd>
+    <dt>Goodreads</dt><dd>{{t.import.goodreads}}</dd>
+    <dt>Trakt</dt><dd>{{t.import.trakt}}</dd>
   </dl>
-  <label class="drop" id="drop"><input type="file" id="files" multiple accept=".zip,.csv,.json"><span>Välj filer eller släpp dem här</span></label>
+  <label class="drop" id="drop"><input type="file" id="files" multiple accept=".zip,.csv,.json"><span>{{t.import.drop}}</span></label>
   <p class="error" role="alert"></p>
   <div id="preview"></div>
-  <div class="actions"><button type="button" class="btn quiet" data-close>Stäng</button><button type="button" class="btn solid" id="do-import" hidden>Importera</button></div>
+  <div class="actions"><button type="button" class="btn quiet" data-close>{{t.action.close}}</button><button type="button" class="btn solid" id="do-import" hidden>{{t.import.submit}}</button></div>
 </dialog>
 <dialog id="backup" aria-labelledby="backup-h">
-  <h2 id="backup-h">Säkerhetskopia</h2>
-  <p>Kopian innehåller listan, dina ändringar, inställningarna, logotypen och vilka bilder du valt. Spara den på en annan enhet än den som sidan körs på.</p>
-  <label class="check"><input type="checkbox" id="backup-images" checked><span>Ta med bilder från egna länkar</span></label>
-  <p>Övriga bilder hämtas om automatiskt vid återställning.</p>
-  <p><a class="btn" id="get-backup" href="/api/backup?images" download>Hämta kopia</a></p>
-  <h3>Återställ</h3>
-  <p>Ersätter listan och inställningarna med det som finns i kopian.</p>
-  <label class="drop" id="restore-drop"><input type="file" id="restore-file" accept=".json"><span>Välj en kopia eller släpp den här</span></label>
+  <h2 id="backup-h">{{t.admin.backup}}</h2>
+  <p>{{t.backup.contents}}</p>
+  <label class="check"><input type="checkbox" id="backup-images" checked><span>{{t.backup.images}}</span></label>
+  <p>{{t.backup.otherImages}}</p>
+  <p><a class="btn" id="get-backup" href="/api/backup?images" download>{{t.backup.download}}</a></p>
+  <h3>{{t.action.restore}}</h3>
+  <p>{{t.backup.replaces}}</p>
+  <label class="drop" id="restore-drop"><input type="file" id="restore-file" accept=".json"><span>{{t.backup.drop}}</span></label>
   <p class="error" role="alert"></p>
   <p id="restore-preview" role="status"></p>
-  <div class="actions"><button type="button" class="btn quiet" data-close>Stäng</button><button type="button" class="btn solid" id="do-restore" hidden>Ersätt och återställ</button></div>
+  <div class="actions"><button type="button" class="btn quiet" data-close>{{t.action.close}}</button><button type="button" class="btn solid" id="do-restore" hidden>{{t.backup.submit}}</button></div>
 </dialog>
 <dialog id="settings" aria-labelledby="settings-h">
   <form id="settings-form">
-    <h2 id="settings-h">Sidans inställningar</h2>
-    <div class="tabs" role="tablist" aria-label="Inställningar">
-      <button type="button" role="tab" id="tab-brand" aria-controls="panel-brand">Namn och utseende</button>
-      <button type="button" role="tab" id="tab-titles" aria-controls="panel-titles">Titlar</button>
-      <button type="button" role="tab" id="tab-years" aria-controls="panel-years">År</button>
+    <h2 id="settings-h">{{t.admin.settings}}</h2>
+    <div class="tabs" role="tablist" aria-label="{{t.settings.tabs}}">
+      <button type="button" role="tab" id="tab-brand" aria-controls="panel-brand">{{t.settings.look}}</button>
+      <button type="button" role="tab" id="tab-titles" aria-controls="panel-titles">{{t.settings.titles}}</button>
+      <button type="button" role="tab" id="tab-years" aria-controls="panel-years">{{t.settings.years}}</button>
     </div>
     <div class="tab-panel" role="tabpanel" id="panel-brand" aria-labelledby="tab-brand">
       <div class="pair">
-        <label>Sidans namn <input name="siteName" maxlength="60" placeholder="{{tool}}"></label>
-        <label>Underrubrik <input name="tagline" maxlength="120"></label>
+        <label>{{t.settings.siteName}} <input name="siteName" maxlength="60" placeholder="{{tool}}"></label>
+        <label>{{t.settings.tagline}} <input name="tagline" maxlength="120"></label>
       </div>
-      <label>Tema <select name="palette"><option value="neutral">Neutralt</option><option value="rosa">Rosa</option></select></label>
-      <label>Egen logotyp <input type="file" id="logo-file" accept="image/png,image/svg+xml,image/webp,image/jpeg" aria-describedby="logo-help">
-        <small id="logo-help">Helst med genomskinlig bakgrund. Den ska synas både i ljust och mörkt läge.</small>
+      <div class="pair">
+        <label>{{t.settings.theme}} <select name="palette"><option value="neutral">{{t.theme.neutral}}</option><option value="pink">{{t.theme.pink}}</option></select></label>
+        <label>{{t.settings.language}} <select name="language"></select></label>
+      </div>
+      <label>{{t.settings.logo}} <input type="file" id="logo-file" accept="image/png,image/svg+xml,image/webp,image/jpeg" aria-describedby="logo-help">
+        <small id="logo-help">{{t.settings.logoHelp}}</small>
       </label>
-      <div class="logo-now" id="logo-now" hidden><img id="logo-preview" alt="Din logotyp"><button type="button" class="btn" id="logo-remove">Ta bort logotypen</button></div>
-      <label class="check"><input type="checkbox" name="showName"> <span>Visa namnet bredvid logotypen</span></label>
+      <div class="logo-now" id="logo-now" hidden><img id="logo-preview" alt="{{t.settings.logoAlt}}"><button type="button" class="btn" id="logo-remove">{{t.settings.logoRemove}}</button></div>
+      <label class="check"><input type="checkbox" name="showName"> <span>{{t.settings.showName}}</span></label>
     </div>
     <div class="tab-panel" role="tabpanel" id="panel-titles" aria-labelledby="tab-titles" hidden>
-      <p class="hint">Så ser titlarna ut från början. Besökare kan ändra det för egen del med kugghjulet.</p>
-      <label class="check"><input type="checkbox" name="titleColor"> <span>Färga titlarna efter typ</span></label>
-      <label class="check"><input type="checkbox" name="titleSize"> <span>Större titlar ju högre betyg</span></label>
-      <label class="check"><input type="checkbox" name="swedishTitles"> <span>Svenska titlar när de finns</span></label>
+      <p class="hint">{{t.settings.titlesHint}}</p>
+      <label class="check"><input type="checkbox" name="titleColor"> <span>{{t.settings.titleColor}}</span></label>
+      <label class="check"><input type="checkbox" name="titleSize"> <span>{{t.look.titleSize}}</span></label>
+      <label class="check" data-swedish><input type="checkbox" name="swedishTitles"> <span>{{t.look.swedishTitles}}</span></label>
     </div>
     <div class="tab-panel" role="tabpanel" id="panel-years" aria-labelledby="tab-years" hidden>
-      <label>Visa först <select name="defaultYear"></select></label>
+      <label>{{t.settings.defaultYear}} <select name="defaultYear"></select></label>
       <fieldset>
-        <legend>År som går att välja</legend>
-        <p class="hint">Dolda år syns bara för dig. Nya år visas automatiskt.</p>
-        <div class="quick"><button type="button" class="btn quiet" data-all="1">Markera alla</button><button type="button" class="btn quiet" data-all="">Avmarkera alla</button></div>
+        <legend>{{t.settings.yearChoice}}</legend>
+        <p class="hint">{{t.settings.yearHint}}</p>
+        <div class="quick"><button type="button" class="btn quiet" data-all="1">{{t.settings.checkAll}}</button><button type="button" class="btn quiet" data-all="">{{t.settings.uncheckAll}}</button></div>
         <div id="year-boxes" class="year-boxes"></div>
       </fieldset>
     </div>
     <p class="error" role="alert"></p>
-    <div class="actions"><button type="button" class="btn quiet" data-close>Avbryt</button><button class="btn solid">Spara</button></div>
+    <div class="actions"><button type="button" class="btn quiet" data-close>{{t.action.cancel}}</button><button class="btn solid">{{t.action.save}}</button></div>
   </form>
 </dialog>
 
 <dialog id="posters" aria-labelledby="posters-h">
-  <h2 id="posters-h">Byt bild</h2>
-  <form id="poster-search" class="inline"><input name="q" aria-label="Sök bild" required maxlength="300"><button class="btn solid">Sök</button></form>
+  <h2 id="posters-h">{{t.editor.changeImage}}</h2>
+  <form id="poster-search" class="inline"><input name="q" aria-label="{{t.images.search}}" required maxlength="300"><button class="btn solid">{{t.action.search}}</button></form>
   <p class="error" role="alert"></p>
   <div id="candidates" class="candidates"></div>
-  <form id="poster-url" class="inline"><input name="url" type="url" placeholder="Eller klistra in en bildlänk" aria-label="Bildlänk" pattern="https://.*" title="Länken måste börja med https://" required><button class="btn">Använd</button></form>
-  <div class="actions"><button type="button" class="btn quiet" id="poster-none">Ingen bild</button><button type="button" class="btn quiet" id="poster-auto">Välj automatiskt</button><span class="spacer"></span><button type="button" class="btn quiet" data-close>Stäng</button></div>
+  <form id="poster-url" class="inline"><input name="url" type="url" placeholder="{{t.images.urlPlaceholder}}" aria-label="{{t.images.url}}" pattern="https://.*" title="{{t.images.urlFormat}}" required><button class="btn">{{t.action.use}}</button></form>
+  <div class="actions"><button type="button" class="btn quiet" id="poster-none">{{t.images.none}}</button><button type="button" class="btn quiet" id="poster-auto">{{t.images.auto}}</button><span class="spacer"></span><button type="button" class="btn quiet" data-close>{{t.action.close}}</button></div>
 </dialog>
 <dialog id="about" class="about" aria-labelledby="about-h">
-  <h2 id="about-h">Om sidan och källor</h2>
-  <p>{{name}} samlar filmer, serier och böcker med betyg, år för år.</p>
-  <h3>Film och serier</h3>
+  <h2 id="about-h">{{t.about.title}}</h2>
+  <p>{{t.about.text}}</p>
+  <h3>{{t.about.screen}}</h3>
   <a href="https://www.themoviedb.org/" target="_blank" rel="noopener"><img src="/tmdb.svg" alt="TMDB" height="14"></a>
-  <p>Bilderna kommer från TMDB. Webbplatsen använder TMDB och TMDB:s API:er men är inte godkänd, certifierad eller på annat sätt sanktionerad av TMDB.</p>
-  <!-- TMDB:s villkor kräver den här ordalydelsen, synlig för besökaren. -->
+  <p>{{t.about.tmdb}}</p>
+  <!-- TMDB's terms require this wording, visible to the visitor. -->
   <p class="notice" lang="en">This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
-  <h3>Böcker</h3>
-  <p>Omslagen kommer från <a href="https://openlibrary.org/" target="_blank" rel="noopener">Open Library</a> och många av de svenska titlarna från <a href="https://libris.kb.se/" target="_blank" rel="noopener">Libris</a>.</p>
-  <div class="actions"><button type="button" class="btn" data-close>Stäng</button></div>
+  <h3>{{t.types.book}}</h3>
+  <p>{{t.about.covers}} <span data-swedish>{{t.about.libris}}</span></p>
+  <div class="actions"><button type="button" class="btn" data-close>{{t.action.close}}</button></div>
 </dialog>
-<noscript>Listan behöver JavaScript för att visas.</noscript>
+<noscript>{{t.noscript}}</noscript>
 </body>
 </html>

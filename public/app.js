@@ -1,15 +1,19 @@
+import { t, lang, languages, explain } from './i18n.js';
+import { Problem } from './translate.js';
+
 const $ = s => document.querySelector(s);
-const TYPES = [['', 'Allt'], ['film', 'Film'], ['series', 'Serier'], ['book', 'Böcker']];
+const TYPES = ['', 'film', 'series', 'book'];
 const SITE = document.title; // Servern har fyllt i sidans namn.
 const editing = location.pathname === '/edit';
-const collator = new Intl.Collator('sv', { numeric: true, sensitivity: 'base' });
-const grade = n => String(n).replace('.', ',');
+const collator = new Intl.Collator(lang, { numeric: true, sensitivity: 'base' });
+const decimals = new Intl.NumberFormat(lang, { maximumFractionDigits: 2 });
+const grade = n => decimals.format(n);
 
 const query = new URLSearchParams(location.search);
 const state = {
   items: [], settings: { defaultYear: 'latest', hiddenYears: [] }, admin: false, selected: new Set(), status: '', search: '',
   year: query.get('year'),
-  type: TYPES.some(([t]) => t === query.get('type')) ? query.get('type') : '',
+  type: TYPES.includes(query.get('type')) ? query.get('type') : '',
   sort: query.get('sort') === 'date' ? 'date' : 'rating',
   asc: query.get('order') === 'asc',
 };
@@ -40,10 +44,10 @@ async function api(method, url, body) {
   let res;
   try {
     res = await fetch(url, { method, ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
-  } catch { throw new Error('Servern svarar inte. Kontrollera anslutningen och försök igen.'); }
+  } catch { throw new Problem('error.offline'); }
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && url !== '/api/login') showLogin();
-  if (!res.ok) throw new Error(data.error ?? `Servern svarade med fel ${res.status}`);
+  if (!res.ok) throw data.error ? new Error(data.error) : new Problem('error.status', { status: res.status });
   return data;
 }
 
@@ -57,12 +61,18 @@ function toast(msg, undo) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { t.hidden = true; }, undo ? 8000 : 4000);
 }
-const attempt = fn => async (...a) => { try { return await fn(...a); } catch (e) { toast(e.message); } };
+const attempt = fn => async (...a) => { try { return await fn(...a); } catch (e) { toast(explain(e)); } };
 
 // --- Urval och sortering ---
 const yearOf = i => i.date ? i.date.slice(0, 4) : 'none';
 // Titeln som visas först: den svenska om man föredrar det och den finns, annars originalet.
 const titleOf = i => (lookOn('swedishTitles') && i.titleSv) || i.title;
+const type = i => t(`type.${i.type}`);
+// Säsonger och omtittar från importen är koder. Det man själv har skrivit visas som det är.
+function detailOf(i) {
+  const code = /^@(rewatch|specials|seasons)(?: (.+))?$/.exec(i.detail ?? '');
+  return code ? t(`detail.${code[1]}`, code[2] ? { seasons: code[2], n: /^\d+$/.test(code[2]) ? 1 : 2 } : {}) : i.detail;
+}
 const alive = i => state.status === 'deleted' ? i.deleted : !i.deleted;
 const STATUS = { undated: i => !i.date, unrated: i => i.rating == null, unsure: i => i.unsure, edited: i => i.edited, hidden: i => i.hidden };
 
@@ -76,25 +86,25 @@ function compare(a, b) {
 }
 
 function current() {
-  const words = state.search.toLocaleLowerCase('sv').split(/\s+/).filter(Boolean);
+  const words = state.search.toLocaleLowerCase(lang).split(/\s+/).filter(Boolean);
   const inYear = state.items.filter(i => alive(i) && (!STATUS[state.status] || STATUS[state.status](i))
     && (state.year === 'all' || yearOf(i) === state.year)
-    && words.every(w => `${i.title} ${i.titleSv ?? ''} ${i.creator ?? ''} ${i.detail ?? ''}`.toLocaleLowerCase('sv').includes(w)));
+    && words.every(w => `${i.title} ${i.titleSv ?? ''} ${i.creator ?? ''} ${detailOf(i) ?? ''}`.toLocaleLowerCase(lang).includes(w)));
   return { inYear, rows: inYear.filter(i => !state.type || i.type === state.type).sort(compare) };
 }
 
 // --- Visning ---
 const STAR = [0, 1, 2, 3, 4].map(i => `M${i * 20 + 10} 1l2.7 5.9 6.4.7-4.8 4.3 1.4 6.3-5.7-3.2-5.7 3.2 1.4-6.3L${i * 20 + .9} 7.6l6.4-.7z`).join('');
 function starsEl(r) {
-  if (r == null) return el('span', { class: 'none' }, 'Inget betyg');
+  if (r == null) return el('span', { class: 'none' }, t('rating.none'));
   const on = svg('0 0 100 20', STAR, 'on');
   on.style.clipPath = `inset(0 ${100 - r * 20}% 0 0)`;
-  return el('span', { class: 'stars', role: 'img', 'aria-label': `${grade(r)} av 5`, title: `${grade(r)} av 5` }, svg('0 0 100 20', STAR, 'off'), on);
+  return el('span', { class: 'stars', role: 'img', 'aria-label': t('rating.of', { rating: grade(r) }), title: t('rating.of', { rating: grade(r) }) }, svg('0 0 100 20', STAR, 'off'), on);
 }
 function dateText(d) {
-  if (!d) return 'Saknar datum';
+  if (!d) return t('item.noDate');
   if (d.length === 4) return d;
-  return new Date(d + 'T12:00:00').toLocaleDateString('sv-SE',
+  return new Date(d + 'T12:00:00').toLocaleDateString(lang,
     { day: 'numeric', month: 'short', ...(state.year === 'all' && { year: 'numeric' }) });
 }
 // Betyg i kvartssteg. Håll över för att se betyget, klicka för att välja. onpick får det nya och det förra värdet.
@@ -106,7 +116,7 @@ function ratingPicker(label, value, onpick) {
     on.style.clipPath = `inset(0 ${100 - (v ?? 0) * 20}% 0 0)`;
     number.textContent = v == null ? '–' : grade(v);
     slider.setAttribute('aria-valuenow', String(v ?? 0));
-    slider.setAttribute('aria-valuetext', v == null ? 'Inget betyg' : `${grade(v)} av 5`);
+    slider.setAttribute('aria-valuetext', v == null ? t('rating.none') : t('rating.of', { rating: grade(v) }));
     clear.classList.toggle('gone', saved == null);
   };
   const pick = v => {
@@ -141,19 +151,19 @@ function ratingPicker(label, value, onpick) {
     },
     onblur: () => { if (!pressed) pick(shown); },
   }, svg('0 0 100 20', STAR, 'off'), on);
-  const clear = el('button', { type: 'button', class: 'clear', 'aria-label': `Ta bort: ${label}`, title: 'Ta bort betyget', onclick: () => { slider.focus({ preventScroll: true }); pick(null); } }, '×');
+  const clear = el('button', { type: 'button', class: 'clear', 'aria-label': t('rating.clearFor', { label }), title: t('rating.clear'), onclick: () => { slider.focus({ preventScroll: true }); pick(null); } }, '×');
   show(saved);
   return el('span', { class: 'picker' }, slider, number, clear);
 }
 
 function posterEl(i) {
   if (i.poster) return el('img', { class: 'poster', src: `/posters/${i.poster}`, alt: '', loading: 'lazy', decoding: 'async', width: 72, height: 108 });
-  return el('span', { class: 'poster blank', 'aria-hidden': 'true' }, [...titleOf(i)][0].toLocaleUpperCase('sv'));
+  return el('span', { class: 'poster blank', 'aria-hidden': 'true' }, [...titleOf(i)][0].toLocaleUpperCase(lang));
 }
 
 function ratingCell(i) {
   const cell = el('div', { class: 'rate' });
-  const draw = () => cell.replaceChildren(ratingPicker(`Betyg för ${titleOf(i)}`, i.rating, save));
+  const draw = () => cell.replaceChildren(ratingPicker(t('rating.for', { title: titleOf(i) }), i.rating, save));
   // Raden ligger kvar där den är tills listan ritas om, så att den inte hoppar iväg under pekaren.
   const set = async rating => {
     await patch([i.id], { set: { rating } }, false);
@@ -161,33 +171,33 @@ function ratingCell(i) {
   };
   const save = attempt(async (v, before) => {
     try { await set(v); } catch (err) { draw(); throw err; }
-    toast(v ? `${titleOf(i)} fick ${grade(v)}` : `Betyget för ${titleOf(i)} är borttaget`, attempt(async () => { await set(before); draw(); }));
+    toast(v ? t('rating.saved', { title: titleOf(i), rating: grade(v) }) : t('rating.removed', { title: titleOf(i) }), attempt(async () => { await set(before); draw(); }));
   });
   draw();
   return cell;
 }
 
 function rowEl(i) {
-  const label = state.type ? null : { film: 'Film', series: 'Serie', book: 'Bok' }[i.type];
-  const meta = [i.creator, i.detail, i.released, label].filter(v => v != null && v !== '').map(v => el('span', {}, String(v)));
+  const label = state.type ? null : type(i);
+  const meta = [i.creator, detailOf(i), i.released, label].filter(v => v != null && v !== '').map(v => el('span', {}, String(v)));
   // Den andra titeln står under, så att båda alltid går att se.
   const name = titleOf(i);
   if (i.titleSv && i.titleSv !== i.title) meta.unshift(name === i.title ? el('span', { class: 'swedish', lang: 'sv' }, i.titleSv) : el('span', { class: 'original' }, i.title));
-  if (state.admin && i.unsure) meta.push(el('span', { class: 'flag' }, 'Osäkert datum'));
-  if (state.admin && i.hidden) meta.push(el('span', { class: 'flag' }, 'Dold'));
+  if (state.admin && i.unsure) meta.push(el('span', { class: 'flag' }, t('item.unsure')));
+  if (state.admin && i.hidden) meta.push(el('span', { class: 'flag' }, t('item.hidden')));
   const title = el('h2', { class: 'title' }, i.url ? el('a', { href: i.url, target: '_blank', rel: 'noopener' }, name) : name);
   const text = el('div', { class: 'text' }, title, meta.length ? el('p', { class: 'meta' }, ...meta) : null);
   const date = el('div', { class: 'date' }, dateText(i.date));
   const cls = `row ${i.type} s${String((i.rating ?? 0) * 2).replace('.', '-')}${i.deleted ? ' gone' : ''}${i.hidden ? ' concealed' : ''}`;
   if (!state.admin) return el('li', { class: cls }, posterEl(i), text, el('div', { class: 'rate' }, starsEl(i.rating)), date);
   return el('li', { class: cls },
-    el('input', { type: 'checkbox', checked: state.selected.has(i.id), 'aria-label': `Markera ${name}`,
+    el('input', { type: 'checkbox', checked: state.selected.has(i.id), 'aria-label': t('list.select', { title: name }),
       onchange: e => { state.selected[e.target.checked ? 'add' : 'delete'](i.id); renderBulk(); } }),
     posterEl(i),
     text,
     ratingCell(i),
     date,
-    el('button', { type: 'button', class: 'btn', 'aria-label': `Redigera ${name}`, onclick: () => openEditor(state.items.find(x => x.id === i.id)) }, 'Redigera'));
+    el('button', { type: 'button', class: 'btn', 'aria-label': t('action.editItem', { title: name }), onclick: () => openEditor(state.items.find(x => x.id === i.id)) }, t('action.edit')));
 }
 
 // Bara början av listan ritas. Resten fylls på när man närmar sig slutet, så att långa listor går snabbt att byta och söka i.
@@ -226,6 +236,8 @@ function renderFromTop(fresh) {
 function render(fresh = false) {
   document.body.classList.toggle('admin', state.admin);
   applyLook();
+  // Svenska titlar är bara till nytta på en svensk sida, eller när de redan finns.
+  document.body.classList.toggle('no-swedish', !/^sv\b/.test(lang) && !state.items.some(i => i.titleSv));
   $('#adminbar').hidden = !state.admin;
   const years = [...new Set(state.items.filter(alive).map(yearOf))].sort().reverse();
   const dated = years.filter(y => y !== 'none');
@@ -233,15 +245,15 @@ function render(fresh = false) {
   const available = y => y === 'all' || years.includes(y);
   if (!available(state.year)) state.year = available(start) ? start : dated.find(y => !hidden.has(y)) ?? dated[0] ?? 'all';
 
-  const heading = state.year === 'all' ? 'Alla år' : state.year === 'none' ? 'Utan år' : state.year;
+  const heading = state.year === 'all' || state.year === 'none' ? t(`years.${state.year}`) : state.year;
   $('#heading').textContent = state.items.length ? heading : String(new Date().getFullYear());
   document.title = state.items.length ? `${heading}, ${SITE}` : SITE;
   const nav = $('#years'), scroll = nav.scrollLeft;
-  const options = [...dated.map(y => [y, y]), ...(years.includes('none') ? [['none', 'Utan år']] : []), ['all', 'Alla år']];
-  nav.replaceChildren(...(state.items.length ? options : []).map(([v, t]) =>
+  const options = [...dated.map(y => [y, y]), ...(years.includes('none') ? [['none', t('years.none')]] : []), ['all', t('years.all')]];
+  nav.replaceChildren(...(state.items.length ? options : []).map(([v, name]) =>
     el('button', { type: 'button', 'data-key': v, 'aria-current': v === state.year ? 'true' : null,
-      class: hidden.has(v) ? 'hidden-year' : null, title: hidden.has(v) ? 'Dolt för besökare' : null, onclick: () => go({ year: v }) },
-    t, hidden.has(v) && el('span', { class: 'sr' }, ' dolt'))));
+      class: hidden.has(v) ? 'hidden-year' : null, title: hidden.has(v) ? t('years.hidden') : null, onclick: () => go({ year: v }) },
+    name, hidden.has(v) && el('span', { class: 'sr' }, ` ${t('years.hiddenShort')}`))));
   nav.scrollLeft = scroll;
   // Rulla bara årsraden i sidled, aldrig själva sidan.
   const now = nav.querySelector('[aria-current]');
@@ -255,27 +267,27 @@ function render(fresh = false) {
   const shown = v => state.admin || !v || present.has(v);
   if (!shown(state.type)) state.type = '';
   const { inYear, rows } = current();
-  $('#types').replaceChildren(...TYPES.filter(([v]) => shown(v)).map(([v, t]) => el('button',
+  $('#types').replaceChildren(...TYPES.filter(shown).map(v => el('button',
     { type: 'button', class: v, 'data-key': v || 'all', 'aria-pressed': String(state.type === v), onclick: () => go({ type: v }) },
-    t, ' ', el('small', {}, String(v ? inYear.filter(i => i.type === v).length : inYear.length)))));
-  $('#sorts').replaceChildren(...[['rating', 'Betyg', 'högst', 'lägst'], ['date', 'Datum', 'senast', 'tidigast']].map(([v, t, desc, asc]) => {
+    t(`types.${v || 'all'}`), ' ', el('small', {}, String(v ? inYear.filter(i => i.type === v).length : inYear.length)))));
+  $('#sorts').replaceChildren(...['rating', 'date'].map(v => {
     const on = state.sort === v;
     return el('button', { type: 'button', 'data-key': v, class: on && state.asc ? 'asc' : null, 'aria-pressed': String(on),
-      'aria-label': on ? `${t}, ${state.asc ? asc : desc} först. Vänd ordningen` : `Sortera på ${t.toLowerCase()}`,
+      'aria-label': t(`sort.${v}.${on ? state.asc ? 'asc' : 'desc' : 'by'}`),
       onclick: () => go(on ? { asc: !state.asc } : { sort: v, asc: false }) },
-    t, on && svg('0 0 10 10', 'M4 0h2v6.2l2.3-2.3L9.7 5.300 5 10 .3 5.300 1.700 3.900 4 6.200z'));
+    t(`sort.${v}`), on && svg('0 0 10 10', 'M4 0h2v6.2l2.3-2.3L9.7 5.300 5 10 .3 5.300 1.700 3.900 4 6.200z'));
   }));
   $('.controls').hidden = !state.items.length;
 
   drawList(rows);
   $('#list').classList.toggle('fresh', fresh);
-  $('#status-line').textContent = `${rows.length} titlar`;
+  $('#status-line').textContent = t('list.count', { n: rows.length });
 
   const empty = $('#empty');
   empty.hidden = rows.length > 0;
   if (!rows.length) empty.replaceChildren(el('p', {}, state.items.length
-    ? 'Inget matchar det du valt. Byt år eller ta bort ett filter.'
-    : state.admin ? 'Listan är tom. Importera dina exportfiler för att fylla den.' : 'Här är tomt än så länge.'));
+    ? t('list.noMatch')
+    : state.admin ? t('list.emptyAdmin') : t('list.empty')));
 
   const visible = new Set(rows.map(i => i.id));
   for (const id of state.selected) if (!visible.has(id)) state.selected.delete(id);
@@ -285,7 +297,7 @@ function render(fresh = false) {
 function renderBulk(rows = current().rows) {
   const n = state.selected.size, gone = state.status === 'deleted';
   $('#bulk').hidden = !n;
-  $('#bulk-count').textContent = n === 1 ? '1 markerad' : `${n} markerade`;
+  $('#bulk-count').textContent = t('bulk.count', { n });
   $('#bulk-delete').hidden = $('#bulk-confirm').hidden = gone;
   $('#bulk-restore').hidden = !gone;
   const picked = state.items.filter(i => state.selected.has(i.id));
@@ -334,10 +346,9 @@ async function patch(ids, body, redraw = true) {
   if (redraw) render();
   watchPosters();
 }
-const count = n => n === 1 ? '1 post' : `${n} poster`;
 async function remove(ids) {
   await patch(ids, { action: 'delete' });
-  toast(`${count(ids.length)} borttagen`.replace(/er borttagen$/, 'er borttagna'), attempt(() => patch(ids, { action: 'restore' })));
+  toast(t('bulk.deleted', { n: ids.length }), attempt(() => patch(ids, { action: 'restore' })));
 }
 
 function showLogin() { if (editing && !$('#login').open) $('#login').showModal(); }
@@ -351,7 +362,7 @@ $('#login-form').addEventListener('submit', async e => {
     f.reset();
     $('#login').close();
     await load();
-  } catch (x) { err.textContent = x.message; }
+  } catch (x) { err.textContent = explain(x); }
 });
 $('#logout').onclick = attempt(async () => { await api('POST', '/api/logout', {}); location.href = '/'; });
 
@@ -359,12 +370,13 @@ let editItem = null;
 function openEditor(item) {
   editItem = item;
   const f = $('#editor-form').elements;
-  $('#editor-h').textContent = item ? 'Redigera' : 'Lägg till';
-  for (const k of ['title', 'titleSv', 'date', 'creator', 'released', 'detail', 'url']) f[k].value = item?.[k] ?? '';
+  $('#editor-h').textContent = item ? t('action.edit') : t('admin.add');
+  for (const k of ['title', 'titleSv', 'date', 'creator', 'released', 'url']) f[k].value = item?.[k] ?? '';
+  f.detail.value = item ? detailOf(item) ?? '' : '';
   f.type.value = item?.type ?? (state.type || 'film');
   if (!item) f.date.value = localToday();
   f.rating.value = item?.rating ?? '';
-  $('#editor-rating').replaceChildren(ratingPicker('Betyg', item?.rating, v => { f.rating.value = v ?? ''; }));
+  $('#editor-rating').replaceChildren(ratingPicker(t('rating.label'), item?.rating, v => { f.rating.value = v ?? ''; }));
   f.visible.checked = !item?.hidden;
   $('#poster-edit').hidden = !item;
   if (item) $('#editor-poster').replaceChildren(posterEl(item));
@@ -387,7 +399,7 @@ $('#editor-form').addEventListener('submit', async e => {
   try {
     if (editItem) {
       // Skicka bara det som ändrats, så att resten fortsätter följa källan.
-      for (const k of Object.keys(set)) if (set[k] === (editItem[k] ?? null)) delete set[k];
+      for (const k of Object.keys(set)) if (set[k] === ((k === 'detail' ? detailOf(editItem) : editItem[k]) ?? null)) delete set[k];
       const body = { ...(Object.keys(set).length && { set }), ...(visible === !!editItem.hidden && { action: visible ? 'show' : 'hide' }) };
       if (Object.keys(body).length) await patch([editItem.id], body);
     } else {
@@ -398,12 +410,12 @@ $('#editor-form').addEventListener('submit', async e => {
       go({ year: yearOf(made), type: '', status: $('#status').value = '', search: $('#search').value = '' });
     }
     $('#editor').close();
-    toast('Sparat');
-  } catch (x) { err.textContent = x.message; }
+    toast(t('action.saved'));
+  } catch (x) { err.textContent = explain(x); }
 });
 $('#editor-undate').onclick = () => { const d = $('#editor-form').elements.date; d.value = ''; d.focus(); };
 $('#editor-delete').onclick = attempt(async () => { await remove([editItem.id]); $('#editor').close(); });
-$('#editor-reset').onclick = attempt(async () => { await patch([editItem.id], { action: 'reset' }); $('#editor').close(); toast('Originalet är återställt'); });
+$('#editor-reset').onclick = attempt(async () => { await patch([editItem.id], { action: 'reset' }); $('#editor').close(); toast(t('editor.resetDone')); });
 
 $('#status').onchange = e => go({ status: e.target.value, ...(e.target.value === 'undated' && { year: 'all' }) });
 $('#search').oninput = e => {
@@ -417,14 +429,14 @@ $('#bulk-move').onclick = attempt(async () => {
   const y = $('#bulk-year').value, ids = [...state.selected];
   if (!/^\d{4}$/.test(y)) return $('#bulk-year').focus();
   await patch(ids, { set: { date: y } });
-  toast(`${count(ids.length)} flyttad till ${y}`.replace('er flyttad', 'er flyttade'));
+  toast(t('bulk.moved', { n: ids.length, year: y }));
 });
 $('#bulk-undate').onclick = attempt(async () => {
   const before = state.items.filter(i => state.selected.has(i.id) && i.date);
   await patch(before.map(i => i.id), { set: { date: null } });
   state.selected.clear();
   render();
-  toast(`Datum borttaget för ${count(before.length)}`, attempt(async () => {
+  toast(t('bulk.undated', { n: before.length }), attempt(async () => {
     // Osäkra datum läggs tillbaka som osäkra, övriga får sitt gamla värde.
     const groups = new Map();
     for (const i of before) { const k = i.unsure ? '' : i.date; groups.set(k, [...groups.get(k) ?? [], i]); }
@@ -437,13 +449,13 @@ $('#bulk-swedish').onclick = attempt(async e => {
   button.disabled = true;
   try {
     for (let n = 0; n < ids.length; n += 5) {
-      toast(`Söker i Libris, ${ids.length - n} kvar`);
+      toast(t('bulk.libris', { left: ids.length - n }));
       const { items } = await api('POST', '/api/swedish', { ids: ids.slice(n, n + 5) });
       const byId = new Map(items.map(i => [i.id, i]));
       state.items = state.items.map(i => byId.get(i.id) ?? i);
       found += items.length;
     }
-    toast(`Hittade svensk titel till ${found} av ${ids.length} böcker`);
+    toast(t('bulk.librisDone', { found, n: ids.length }));
   } finally { button.disabled = false; render(); }
 });
 for (const b of document.querySelectorAll('[data-bulk]')) b.onclick = attempt(async () => {
@@ -453,8 +465,8 @@ for (const b of document.querySelectorAll('[data-bulk]')) b.onclick = attempt(as
   state.selected.clear();
   render();
   toast({
-    restore: `${count(ids.length)} tillbaka i listan`, confirm: 'Datumen är bekräftade',
-    hide: `${count(ids.length)} ${ids.length === 1 ? 'dold' : 'dolda'} för besökare`, show: `${count(ids.length)} visas för besökare`,
+    restore: t('bulk.restored', { n: ids.length }), confirm: t('bulk.confirmed'),
+    hide: t('bulk.hidden', { n: ids.length }), show: t('bulk.shown', { n: ids.length }),
   }[action], action === 'hide' || action === 'show' ? attempt(() => patch(ids, { action: action === 'hide' ? 'show' : 'hide' })) : null);
 });
 $('#open-about').onclick = () => $('#about').showModal();
@@ -469,7 +481,7 @@ async function watchPosters() {
   try { s = await api('GET', '/api/posters'); } catch { return; }
   const was = line.dataset.busy;
   line.dataset.busy = s.pending ? '1' : '';
-  line.textContent = s.pending ? `Hämtar bilder, ${s.pending} kvar` : s.error ?? '';
+  line.textContent = s.pending ? t('images.pending', { left: s.pending }) : s.error ?? '';
   line.hidden = !line.textContent;
   if (s.pending) posterTimer = setTimeout(watchPosters, 2500);
   if (was && !s.pending) await refreshPosters();
@@ -481,13 +493,13 @@ async function refreshPosters() {
 async function searchPosters() {
   const err = $('#posters .error'), box = $('#candidates');
   err.textContent = '';
-  box.replaceChildren(el('p', {}, 'Söker'));
+  box.replaceChildren(el('p', {}, t('images.searching')));
   try {
     const { results } = await api('POST', '/api/posters/search', { id: editItem.id, q: $('#poster-search').elements.q.value });
     box.replaceChildren(...results.map(r => el('button', { type: 'button', title: r.label, onclick: () => choosePoster(r.ref) },
       el('img', { src: r.thumb, alt: '', loading: 'lazy' }), el('span', {}, r.label))));
-    if (!results.length) box.replaceChildren(el('p', {}, 'Inga träffar. Prova originaltiteln.'));
-  } catch (x) { box.replaceChildren(); err.textContent = x.message; }
+    if (!results.length) box.replaceChildren(el('p', {}, t('images.noResults')));
+  } catch (x) { box.replaceChildren(); err.textContent = explain(x); }
 }
 async function choosePoster(ref) {
   $('#posters .error').textContent = '';
@@ -497,8 +509,8 @@ async function choosePoster(ref) {
     editItem = state.items.find(i => i.id === editItem.id);
     $('#editor-poster').replaceChildren(posterEl(editItem));
     $('#posters').close();
-    toast(ref === null ? 'Bilden är borttagen' : ref === 'auto' && !editItem.poster ? 'Hittade ingen bild' : 'Bilden är bytt');
-  } catch (x) { $('#posters .error').textContent = x.message; }
+    toast(t(ref === null ? 'images.removed' : ref === 'auto' && !editItem.poster ? 'images.notFound' : 'images.changed'));
+  } catch (x) { $('#posters .error').textContent = explain(x); }
 }
 $('#open-posters').onclick = () => {
   $('#poster-search').elements.q.value = editItem.title;
@@ -513,7 +525,7 @@ $('#poster-auto').onclick = () => choosePoster('auto');
 
 // --- Utseende ---
 // Egna val sparas i webbläsaren. Bara det som avviker från sidans inställningar sparas.
-const BRAND = ['siteName', 'tagline', 'palette'];
+const BRAND = ['siteName', 'tagline', 'palette', 'language'];
 let newLogo; // undefined: oförändrad, null: ta bort, annars en ny PNG som data-URL
 const LOOK = { titleColor: true, titleSize: true, swedishTitles: false };
 let look = {};
@@ -570,9 +582,9 @@ function showLogo(src) {
 async function toLogo(file) {
   const img = new Image();
   img.src = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); });
-  try { await img.decode(); } catch { throw new Error('Bilden går inte att läsa. Välj en PNG, SVG, WebP eller JPEG.'); }
+  try { await img.decode(); } catch { throw new Problem('error.logoRead'); }
   const { naturalWidth: w, naturalHeight: h } = img;
-  if (!w || !h) throw new Error('Bilden saknar mått. Spara den som PNG och försök igen.');
+  if (!w || !h) throw new Problem('error.logoNoSize');
   const scale = Math.min(240 / h, 1200 / w, file.type === 'image/svg+xml' ? Infinity : 1);
   const c = el('canvas', { width: Math.max(1, Math.round(w * scale)), height: Math.max(1, Math.round(h * scale)) });
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
@@ -582,13 +594,13 @@ $('#logo-file').onchange = async e => {
   const file = e.target.files[0];
   if (!file) return;
   $('#settings .error').textContent = '';
-  try { showLogo(newLogo = await toLogo(file)); } catch (x) { e.target.value = ''; $('#settings .error').textContent = x.message; }
+  try { showLogo(newLogo = await toLogo(file)); } catch (x) { e.target.value = ''; $('#settings .error').textContent = explain(x); }
 };
 $('#logo-remove').onclick = () => { newLogo = null; $('#logo-file').value = ''; showLogo(null); };
 function yearChoices(selected) {
   const shown = [...document.querySelectorAll('#year-boxes input:checked')].map(b => b.value);
   const s = $('#settings-form').elements.defaultYear;
-  s.replaceChildren(el('option', { value: 'latest' }, 'Senaste året'), ...shown.map(y => el('option', { value: y }, y)), el('option', { value: 'all' }, 'Alla år'));
+  s.replaceChildren(el('option', { value: 'latest' }, t('settings.latest')), ...shown.map(y => el('option', { value: y }, y)), el('option', { value: 'all' }, t('years.all')));
   s.value = [...s.options].some(o => o.value === selected) ? selected : 'latest';
 }
 $('#open-settings').onclick = () => {
@@ -603,7 +615,10 @@ $('#open-settings').onclick = () => {
   $('#logo-file').value = '';
   showLogo(state.settings.logo && `/brand/${state.settings.logo.file}`);
   $('#settings-form').elements.showName.checked = state.settings.showName;
+  $('#settings-form').elements.language.replaceChildren(...languages.map(l => el('option', { value: l.code, lang: l.code }, l.name)));
   for (const k of BRAND) $('#settings-form').elements[k].value = state.settings[k] ?? '';
+  // Språkfilen kan ha tagits bort. Då visas sidan på engelska.
+  $('#settings-form').elements.language.value = lang;
   $('#settings .error').textContent = '';
   $('#settings').showModal();
 };
@@ -631,8 +646,8 @@ $('#settings-form').onsubmit = async e => {
     if (newLogo !== undefined || [...BRAND, 'showName'].some(k => before[k] !== state.settings[k])) return location.reload();
     $('#settings').close();
     render();
-    toast('Inställningarna är sparade');
-  } catch (x) { $('#settings .error').textContent = x.message; }
+    toast(t('settings.saved'));
+  } catch (x) { $('#settings .error').textContent = explain(x); }
 };
 
 // --- Import ---
@@ -652,20 +667,20 @@ async function previewFiles(list) {
   try {
     const { readFiles } = await import('./import.js');
     const found = await readFiles(list);
-    if (!found.length) throw new Error('Hittade inget att importera. Välj exportfilen från Letterboxd, Goodreads eller Trakt.');
+    if (!found.length) throw new Problem('error.importNothing');
     for (const b of found) {
       b.result = await api('POST', '/api/import', { ...b, dry: true, full: true });
       const r = b.result, unsure = b.items.filter(i => i.unsure).length;
-      const parts = [`${r.added} nya`, `${r.updated} uppdaterade`, `${r.unchanged} oförändrade`];
-      if (r.keptDeleted) parts.push(`${r.keptDeleted} förblir borttagna`);
+      const parts = ['added', 'updated', 'unchanged'].map(k => t(`import.${k}`, { n: r[k] }));
+      if (r.keptDeleted) parts.push(t('import.keptDeleted', { n: r.keptDeleted }));
       $('#preview').append(el('section', {}, el('h3', {}, NAMES[b.source]), el('p', {}, parts.join(', ')),
-        unsure ? el('p', {}, `${count(unsure)} saknar säkert datum. Du hittar dem under Visa, Osäkert datum.`) : null,
+        unsure ? el('p', {}, t('import.unsure', { n: unsure })) : null,
         r.removed ? el('label', {}, el('input', { type: 'checkbox', checked: b.full, onchange: e => { b.full = e.target.checked; } }),
-          el('span', {}, `Rensa bort ${count(r.removed)} som inte finns i filen`)) : null));
+          el('span', {}, t('import.remove', { n: r.removed }))) : null));
     }
     batches = found;
     $('#do-import').hidden = false;
-  } catch (x) { $('#importer .error').textContent = x.message; }
+  } catch (x) { $('#importer .error').textContent = explain(x); }
 }
 $('#files').onchange = e => { if (e.target.files.length) previewFiles([...e.target.files]); };
 function dropZone(drop, onfiles) {
@@ -681,8 +696,8 @@ $('#do-import').onclick = async e => {
     for (const { source, items, full } of batches) await api('POST', '/api/import', { source, items, full });
     $('#importer').close();
     await load();
-    toast('Importen är klar');
-  } catch (x) { $('#importer .error').textContent = x.message; } finally { button.disabled = false; }
+    toast(t('import.done'));
+  } catch (x) { $('#importer .error').textContent = explain(x); } finally { button.disabled = false; }
 };
 
 // --- Säkerhetskopia ---
@@ -700,7 +715,7 @@ async function previewCopy([file]) {
   resetRestore();
   try {
     let data;
-    try { data = JSON.parse(await file.text()); } catch { throw new Error('Filen går inte att läsa. Välj json-filen från Hämta kopia.'); }
+    try { data = JSON.parse(await file.text()); } catch { throw new Problem('error.backupRead'); }
     const found = [];
     // Bilderna skickas för sig efteråt.
     for (const [key, p] of Object.entries(data?.posters ?? {})) if (p?.image) {
@@ -710,9 +725,9 @@ async function previewCopy([file]) {
     const r = await api('POST', '/api/restore', { copy: data, dry: true });
     images = found;
     copy = data;
-    $('#restore-preview').textContent = `Kopian har ${count(r.items)} och ersätter ${count(r.replaced)}. Det som finns nu sparas först i data/backup på servern.`;
+    $('#restore-preview').textContent = t('backup.preview', r);
     $('#do-restore').hidden = false;
-  } catch (x) { $('#backup .error').textContent = x.message; }
+  } catch (x) { $('#backup .error').textContent = explain(x); }
 }
 $('#restore-file').onchange = e => { if (e.target.files.length) previewCopy([...e.target.files]); };
 dropZone($('#restore-drop'), previewCopy);
@@ -723,22 +738,22 @@ $('#do-restore').onclick = async e => {
     await api('POST', '/api/restore', { copy });
     let failed = 0;
     for (const [n, image] of images.entries()) {
-      $('#restore-preview').textContent = `Listan är återställd. Lägger in bilder, ${images.length - n} kvar`;
+      $('#restore-preview').textContent = t('backup.addingImages', { left: images.length - n });
       await api('POST', '/api/restore/image', image).catch(() => { failed++; });
     }
     if (failed) {
       load();
       resetRestore();
       button.disabled = false;
-      $('#restore-preview').textContent = 'Listan är återställd.';
-      throw new Error(`${failed} av bilderna gick inte att lägga in. Välj dem igen med Byt bild.`);
+      $('#restore-preview').textContent = t('backup.done');
+      throw new Problem('backup.imagesFailed', { count: failed });
     }
     // Namn, tema och ikoner fylls i av servern.
     location.reload();
-  } catch (x) { $('#backup .error').textContent = x.message; button.disabled = false; }
+  } catch (x) { $('#backup .error').textContent = explain(x); button.disabled = false; }
 };
 
 load(true).catch(e => {
   $('#empty').hidden = false;
-  $('#empty').replaceChildren(el('p', {}, e.message), el('button', { class: 'btn', onclick: () => location.reload() }, 'Försök igen'));
+  $('#empty').replaceChildren(el('p', {}, explain(e)), el('button', { class: 'btn', onclick: () => location.reload() }, t('action.retry')));
 });

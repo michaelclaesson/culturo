@@ -14,10 +14,10 @@ const base = { defaultYear: 'latest', hiddenYears: [] };
 
 test('namn och tema sparas i data och överlever ändringar som inte nämner dem', () => {
   const d = dir(), s = new Store(d);
-  s.configure({ ...base, siteName: ' Min lista ', tagline: 'Hej', palette: 'rosa' });
+  s.configure({ ...base, siteName: ' Min lista ', tagline: 'Hej', palette: 'pink' });
   s.configure(base);
   const { siteName, tagline, palette } = new Store(d).settings;
-  assert.deepEqual({ siteName, tagline, palette }, { siteName: 'Min lista', tagline: 'Hej', palette: 'rosa' });
+  assert.deepEqual({ siteName, tagline, palette }, { siteName: 'Min lista', tagline: 'Hej', palette: 'pink' });
   assert.equal(s.configure({ ...base, siteName: '' }).siteName, null);
   for (const bad of [{ palette: 'påhittat' }, { palette: 'toString' }, { siteName: 'x'.repeat(61) }, { tagline: 5 }])
     assert.throws(() => s.configure({ ...base, ...bad }));
@@ -25,14 +25,14 @@ test('namn och tema sparas i data och överlever ändringar som inte nämner dem
 
 test('sidan fylls i med escapad text och utan kvarglömda platshållare', async t => {
   const d = dir();
-  new Store(d).configure({ ...base, siteName: '<b>"A" & $&</b>', palette: 'rosa' });
+  new Store(d).configure({ ...base, siteName: '<b>"A" & $&</b>', palette: 'pink' });
   const app = createApp({ dataDir: d, password: 'ett-langt-losenord' });
   await new Promise(r => app.listen(0, '127.0.0.1', r));
   t.after(() => { app.close(); app.closeAllConnections(); });
   for (const url of ['/', '/edit', '/index.html']) {
     const html = await (await fetch(`http://127.0.0.1:${app.address().port}${url}`)).text();
     assert.ok(html.includes('<title>&#60;b&#62;&#34;A&#34; &#38; $&#38;&#60;/b&#62;</title>'));
-    assert.ok(html.includes('data-palette="rosa"') && !html.includes('{{') && !html.includes('undefined'));
+    assert.ok(html.includes('data-palette="pink"') && !html.includes('{{') && !html.includes('undefined'));
   }
 });
 
@@ -41,7 +41,7 @@ test('utan inställningar visas verktygets namn och standardtemat', () => {
 });
 
 test('egen logotyp: sparas, visas, byts och tas bort', async t => {
-  const d = dir(), s = new Store(d), png = fs.readFileSync(pub('icons/rosa.png')).toString('base64');
+  const d = dir(), s = new Store(d), png = fs.readFileSync(pub('icons/pink.png')).toString('base64');
   for (const bad of ['PHN2Zz4=', 'x'.repeat(2_000_001), { file: '../secret' }]) assert.throws(() => s.configure({ ...base, logo: bad }));
   const { logo } = s.configure({ ...base, logo: png, showName: false });
   assert.deepEqual([logo.width, logo.height], [180, 180]);
@@ -86,8 +86,24 @@ test('Matomo: av utan inställningar, bara på den publika sidan, och felaktiga 
   };
   const off = await open({}), on = await open({ matomo });
   for (const { csp, html } of [await off('/'), await off('/edit'), await on('/edit')])
-    assert.ok(!csp.includes('stats.example.com') && !/matomo|consent/i.test(html));
+    assert.ok(!csp.includes('stats.example.com') && !/name="matomo"|id="consent"|consent\.js/.test(html));
   const { csp, html } = await on('/');
   for (const k of ['script', 'img', 'connect']) assert.ok(csp.includes(`${k}-src 'self' https://stats.example.com;`));
   assert.ok(html.includes('content="https://stats.example.com/matomo/" data-site="12"') && html.includes('id="consent"') && !html.includes('{{'));
+});
+
+test('CSS och JavaScript har en adress som ändras med innehållet', async t => {
+  const app = createApp({ dataDir: dir(), password: 'ett-langt-losenord' });
+  await new Promise(r => app.listen(0, '127.0.0.1', r));
+  t.after(() => { app.close(); app.closeAllConnections(); });
+  const get = u => fetch(`http://127.0.0.1:${app.address().port}${u}`);
+  const html = await (await get('/')).text(), [, version] = /\/v-([a-f0-9]{12})\/style\.css/.exec(html);
+  assert.ok(!/(src|href)="\/\w+\.(js|css)"/.test(html));
+  for (const f of ['style.css', 'app.js', 'i18n.js', 'import.js']) {
+    const res = await get(`/v-${version}/${f}`);
+    assert.match(res.headers.get('cache-control'), /immutable/);
+    assert.equal(await res.text(), fs.readFileSync(pub(f), 'utf8'));
+  }
+  assert.equal((await get('/v-000000000000/app.js')).headers.get('cache-control'), 'no-store');
+  assert.equal((await get(`/v-${version}/finns-inte.js`)).status, 404);
 });

@@ -2,8 +2,9 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { createHmac, scryptSync, timingSafeEqual, randomBytes } from 'node:crypto';
+import { createHash, createHmac, scryptSync, timingSafeEqual, randomBytes } from 'node:crypto';
 import { Store, InputError } from './lib/store.js';
+import { Languages } from './lib/languages.js';
 import { Posters } from './lib/posters.js';
 import { TOOL, fillPage } from './lib/brand.js';
 import { readMatomo } from './lib/matomo.js';
@@ -20,8 +21,9 @@ const MIME = {
 };
 
 export function createApp({ dataDir, password, posterOptions, matomo = null }) {
-  if (!password || password.length < 12) throw new Error('ADMIN_PASSWORD måste vara satt och minst 12 tecken.');
-  const store = new Store(dataDir);
+  if (!password || password.length < 12) throw new Error('ADMIN_PASSWORD must be set and at least 12 characters long.');
+  const store = new Store(dataDir), languages = new Languages(dataDir);
+  const t = (key, params) => languages.get(store.settings.language).t(key, params);
 
   const posters = new Posters(dataDir, { ...posterOptions, getItems: () => store.all() });
   if (posterOptions) posters.start();
@@ -51,6 +53,14 @@ export function createApp({ dataDir, password, posterOptions, matomo = null }) {
     }
   };
   scan();
+
+  // CSS och JavaScript får en adress som ändras med innehållet. En proxy som Cloudflare kan annars
+  // låta webbläsaren spara en gammal version i timmar. Filernas inbördes importer följer med i samma mapp.
+  const version = () => {
+    const hash = createHash('sha256');
+    for (const [name, file] of [...files].sort(([a], [b]) => a < b ? -1 : 1)) if (/\.(js|css)$/.test(name)) hash.update(name).update(fs.readFileSync(file));
+    return hash.digest('hex').slice(0, 12);
+  };
 
   const authed = req => {
     const m = /(?:^|;\s*)anno=(\d+)\.([\w-]+)/.exec(req.headers.cookie ?? '');
@@ -83,18 +93,18 @@ export function createApp({ dataDir, password, posterOptions, matomo = null }) {
   }
 
   async function body(req) {
-    if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) throw new InputError('Förväntade JSON');
+    if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) throw new InputError('error.json');
     const chunks = [];
     let size = 0;
     for await (const c of req) {
-      if ((size += c.length) > MAX_BODY) throw new InputError('Filen är för stor');
+      if ((size += c.length) > MAX_BODY) throw new InputError('error.tooLarge');
       chunks.push(c);
     }
     try {
       const v = JSON.parse(Buffer.concat(chunks).toString('utf8'));
       if (v && typeof v === 'object') return v;
     } catch { /* faller igenom */ }
-    throw new InputError('Ogiltig JSON');
+    throw new InputError('error.json');
   }
 
   async function handle(req, res) {
@@ -111,12 +121,12 @@ export function createApp({ dataDir, password, posterOptions, matomo = null }) {
 
     if (route === 'POST /api/login') {
       const given = (await body(req)).password;
-      if (tooMany()) return send(req, res, 429, { error: 'För många försök. Vänta en minut.' });
+      if (tooMany()) return send(req, res, 429, { error: t('error.attempts') });
       const ok = typeof given === 'string' && given.length < 1000
         && timingSafeEqual(scryptSync(given, salt, 32), key);
       if (!ok) {
         failures.push(Date.now());
-        return send(req, res, 401, { error: 'Fel lösenord' });
+        return send(req, res, 401, { error: t('error.password') });
       }
       const exp = Date.now() + SESSION_DAYS * 864e5;
       return send(req, res, 200, { ok: true }, { 'Set-Cookie': cookie(req, `${exp}.${sign(exp)}`, SESSION_DAYS * 86400) });
@@ -124,17 +134,20 @@ export function createApp({ dataDir, password, posterOptions, matomo = null }) {
     if (route === 'POST /api/logout') return send(req, res, 200, { ok: true }, { 'Set-Cookie': cookie(req, '', 0) });
 
     if (pathname.startsWith('/api/')) {
-      if (!admin) return send(req, res, 401, { error: 'Du är inte inloggad' });
+      if (!admin) return send(req, res, 401, { error: t('error.login') });
       if (route === 'POST /api/items') {
         const made = store.create(await body(req));
         syncPosters();
         return send(req, res, 201, withPoster(made), noStore);
       }
       if (route === 'PUT /api/settings') return send(req, res, 200, store.configure(await body(req)), noStore);
-      if (route === 'GET /api/posters') return send(req, res, 200, posters.status(), noStore);
+      if (route === 'GET /api/posters') {
+        const { pending, error } = posters.status();
+        return send(req, res, 200, { pending, error: error && t(error) }, noStore);
+      }
       if (route === 'POST /api/posters/search' || route === 'PUT /api/posters') {
         const b = await body(req);
-        if (typeof b.id !== 'string' || !Object.hasOwn(store.items, b.id)) throw new InputError('Posten finns inte längre');
+        if (typeof b.id !== 'string' || !Object.hasOwn(store.items, b.id)) throw new InputError('error.gone');
         const item = store.view(b.id);
         try {
           if (route.startsWith('PUT')) {
@@ -142,12 +155,12 @@ export function createApp({ dataDir, password, posterOptions, matomo = null }) {
             return send(req, res, 200, { ok: true }, noStore);
           }
           const q = typeof b.q === 'string' ? b.q.trim().slice(0, 300) : '';
-          if (!q) throw new InputError('Skriv något att söka på');
+          if (!q) throw new InputError('error.query');
           return send(req, res, 200, { results: await posters.candidates(item, q) }, noStore);
         } catch (e) {
           if (e instanceof InputError) throw e;
           console.error(e.message);
-          return send(req, res, 502, { error: /TMDB/.test(e.message) ? e.message : 'Bildtjänsten svarar inte. Försök igen om en stund.' });
+          return send(req, res, 502, { error: t(e.key ?? 'error.imageService') });
         }
       }
       if (route === 'PATCH /api/items') {
@@ -158,7 +171,7 @@ export function createApp({ dataDir, password, posterOptions, matomo = null }) {
       }
       if (route === 'POST /api/swedish') {
         const { ids } = await body(req);
-        if (!Array.isArray(ids) || !ids.length || ids.length > 5) throw new InputError('Välj en till fem böcker');
+        if (!Array.isArray(ids) || !ids.length || ids.length > 5) throw new InputError('error.fiveBooks');
         const missing = id => typeof id === 'string' && Object.hasOwn(store.items, id) && store.view(id).type === 'book' && !store.view(id).titleSv;
         const found = await Promise.all(ids.filter(missing).map(async id => [id, await swedishTitle(store.view(id))]));
         // Du kan ha skrivit in en egen titel medan sökningen pågick.
@@ -191,10 +204,10 @@ export function createApp({ dataDir, password, posterOptions, matomo = null }) {
         return send(req, res, 200, JSON.stringify({ ...store.backup(), posters: posters.backup({ images: searchParams.has('images') }) }, null, 1), {
           ...noStore, 'Content-Disposition': `attachment; filename="culturo-${new Date().toISOString().slice(0, 10)}.json"`,
         });
-      return send(req, res, 404, { error: 'Finns inte' });
+      return send(req, res, 404, { error: t('error.missing') });
     }
 
-    if (req.method !== 'GET' && req.method !== 'HEAD') return send(req, res, 405, { error: 'Metoden stöds inte' });
+    if (req.method !== 'GET' && req.method !== 'HEAD') return send(req, res, 405, { error: t('error.method') });
     const poster = /^\/posters\/([a-f0-9]{24}\.(jpg|png|webp))$/.exec(pathname);
     if (poster) {
       const full = path.join(posters.dir, poster[1]);
@@ -208,19 +221,23 @@ export function createApp({ dataDir, password, posterOptions, matomo = null }) {
         'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=31536000',
       });
     }
-    const wanted = pathname === '/' || pathname === '/edit' ? '/index.html' : pathname;
+    const asset = /^\/v-([a-f0-9]{12})(\/[\w-]+\.(?:js|css))$/.exec(pathname);
+    const wanted = pathname === '/' || pathname === '/edit' ? '/index.html' : asset ? asset[2] : pathname;
     if (!files.has(wanted)) scan(); // Filen kan ha tillkommit sedan servern startade.
     const file = files.get(wanted);
-    if (!file) return send(req, res, 404, 'Sidan finns inte', { 'Content-Type': MIME['.txt'] });
+    if (!file) return send(req, res, 404, t('notFound'), { 'Content-Type': MIME['.txt'] });
     const ext = path.extname(file);
     const page = wanted === '/index.html';
     // Bara besök på den publika listan räknas, aldrig det egna redigerandet.
     const stats = page && pathname !== '/edit' ? matomo : null;
-    send(req, res, 200, page ? fillPage(fs.readFileSync(file, 'utf8'), { ...store.settings, logo: logoFile() && store.settings.logo }, stats) : fs.readFileSync(file), {
+    send(req, res, 200, page ? fillPage(fs.readFileSync(file, 'utf8'), { ...store.settings, logo: logoFile() && store.settings.logo },
+      { matomo: stats, assets: `/v-${version()}`, language: languages.get(store.settings.language), languages: pathname === '/edit' ? languages.list() : [] }) : fs.readFileSync(file), {
       'Content-Type': MIME[ext] ?? 'application/octet-stream',
       ...(stats && { 'Content-Security-Policy': CSP.replace(/(script|img|connect)-src 'self'/g, `$& ${stats.origin}`) }),
       // Bildväljaren visar förslag direkt från källorna, och en vald logotyp läses in som data:. Besökare laddar aldrig något utifrån.
       ...(pathname === '/edit' && { 'Content-Security-Policy': CSP.replace("img-src 'self'", "img-src 'self' data: https://image.tmdb.org https://covers.openlibrary.org https://archive.org https://*.archive.org") }),
+      // En sida som var öppen under en uppdatering kan fråga efter en gammal version. Det svaret får inte sparas.
+      ...(asset && { 'Cache-Control': asset[1] === version() ? 'public, max-age=31536000, immutable' : 'no-store' }),
       ...(ext === '.woff2' && { 'Cache-Control': 'public, max-age=31536000' }),
     });
   }
@@ -229,7 +246,7 @@ export function createApp({ dataDir, password, posterOptions, matomo = null }) {
     const known = err instanceof InputError;
     if (!known) console.error(err);
     if (res.headersSent) return res.destroy();
-    send(req, res, known ? 400 : 500, { error: known ? err.message : 'Något gick fel på servern' }, { Connection: 'close' });
+    send(req, res, known ? 400 : 500, { error: known ? t(err.key, err.params) : t('error.server') }, { Connection: 'close' });
   }));
 }
 
@@ -241,5 +258,5 @@ if (import.meta.main ?? process.argv[1] === import.meta.filename) {
     posterOptions: { token: process.env.TMDB_TOKEN?.trim() },
     matomo: readMatomo(process.env),
   });
-  app.listen(port, process.env.HOST || '127.0.0.1', () => console.log(`${TOOL} körs på http://localhost:${port}`));
+  app.listen(port, process.env.HOST || '127.0.0.1', () => console.log(`${TOOL} is running at http://localhost:${port}`));
 }

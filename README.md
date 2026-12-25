@@ -5,7 +5,7 @@ A small self-hosted site for the films, series and books you have finished, year
 - `/` is the public list.
 - `/edit` is where you log in and edit.
 
-Everyone runs their own instance with their own data. There are no accounts, no database and no npm dependencies. The interface is in Swedish.
+Everyone runs their own instance with their own data. There are no accounts, no database and no npm dependencies. The interface is in English or Swedish, and you can [add other languages](#languages).
 
 ## Get started
 
@@ -29,7 +29,7 @@ You need [Node 22 or later](https://nodejs.org/), or Docker (see [Run with Docke
 
        npm start
 
-5. Open http://localhost:3000/edit, log in and choose **Importera data** (import data).
+5. Open http://localhost:3000/edit, log in and choose **Import data**.
 
 ## Import your lists
 
@@ -41,9 +41,9 @@ Files are read in your browser. You can import the same source as often as you l
 | Goodreads | My Books → Import and export → Export library | The csv | The "read" shelf. Without a read date, the date added is used and flagged as uncertain. |
 | Trakt | Data export in your Trakt settings | The zip or json files | Series only, one entry per series and year. A season counts towards the year you finished it. |
 
-You can also add entries by hand with **Lägg till**.
+You can also add entries by hand with **Add**.
 
-Entries flagged as uncertain are found under **Visa → Osäkert datum**. The date decides which year an entry belongs to. Entries without a date are only visible to you.
+Entries flagged as uncertain are found under **Show → Uncertain date**. The date decides which year an entry belongs to. Entries without a date are only visible to you.
 
 ### Roadmap
 
@@ -56,20 +56,21 @@ Planned, but not supported yet:
 
 ## Make it yours
 
-Log in at `/edit` and open **Sidans inställningar** (site settings). The settings are split into three tabs: **Namn och utseende** (name and look), **Titlar** (titles) and **År** (years).
+Log in at `/edit` and open **Site settings**.
 
-| Setting | In the interface | Default |
+| Setting | Tab | Default |
 |---|---|---|
-| Site name | Sidans namn | Culturo |
-| Show the name next to the logo | Visa namnet bredvid logotypen | On |
-| Your own logo | Egen logotyp | The book icon |
-| Tagline | Underrubrik | None |
-| Theme | Tema: Neutralt or Rosa | Neutralt |
-| Colour titles by type | Färga titlarna efter typ | On |
-| Larger titles for higher ratings | Större titlar ju högre betyg | On |
-| Swedish titles when available | Svenska titlar när de finns | Off |
-| Year shown first | Visa först | Latest |
-| Years visitors can see | År som går att välja | All |
+| Site name | Name and look | Culturo |
+| Tagline | Name and look | None |
+| Theme: Neutral or Pink | Name and look | Neutral |
+| Language | Name and look | English |
+| Your own logo | Name and look | The book icon |
+| Show the name next to the logo | Name and look | On |
+| Colour titles by type | Titles | On |
+| Larger titles for higher ratings | Titles | On |
+| Swedish titles when available | Titles | Off |
+| Show first (the year shown first) | Years | Latest year |
+| Years to choose from | Years | All |
 
 These settings are saved in `data/`, which is outside git, so updating the code never overwrites them.
 
@@ -77,11 +78,24 @@ Visitors can pick light or dark mode and change how titles look with the cog on 
 
 ### Use your own logo
 
-Under **Sidans inställningar → Egen logotyp**, choose a PNG, SVG, WebP or JPEG. Pick one that is visible in both light and dark mode, preferably with a transparent background. It is saved as a PNG in `data/brand`.
+Under **Site settings → Your own logo**, choose a PNG, SVG, WebP or JPEG. Pick one that is visible in both light and dark mode, preferably with a transparent background. It is saved as a PNG in `data/brand`.
 
-If the name is already part of your logo, turn off **Visa namnet bredvid logotypen**. The name is still used in the browser tab, link previews and by screen readers.
+If the name is already part of your logo, turn off **Show the name next to the logo**. The name is still used in the browser tab, link previews and by screen readers.
 
 A roughly square logo also becomes the browser tab icon. With a wide logo, the tab keeps the theme's icon. The home screen icon on phones always comes from the theme.
+
+### Languages
+
+Choose the language under **Site settings → Language**. English and Swedish are included.
+
+To add a language, copy `lang/en.json` to `data/lang/`, name it after the language code, such as `de.json` or `pt-BR.json`, and translate the texts. Set `language` at the top to the name shown in the menu. Reload `/edit` and the language can be chosen, without a restart.
+
+- Keep words in braces, such as `{title}`. They are replaced with a value.
+- Texts you leave out are shown in English.
+- Some texts have one form for each number, ending in `.one` and `.other`. Languages with more forms can add them, such as `.few` and `.many`.
+- To change single texts in an included language, create a file with the same name, such as `data/lang/en.json`, with only those texts.
+
+Files in `data/lang` are kept when you update. If you want to share a translation, add it to `lang/` instead and run `npm test`, which checks that nothing is missing.
 
 ### Add your own theme
 
@@ -93,7 +107,7 @@ This means changing the code. In the examples below the theme is called `forest`
    forest: { light: '#CFE3D4', dark: '#17191D' },
    ```
 
-2. In `public/style.css`, copy the `:root[data-palette=rosa]` block, rename it to `:root[data-palette=forest]` and change the colours. The two values in `light-dark()` are light and dark mode. `--shell` must be the same colours as in step 1.
+2. In `public/style.css`, copy the `:root[data-palette=pink]` block, rename it to `:root[data-palette=forest]` and change the colours. The two values in `light-dark()` are light and dark mode. `--shell` must be the same colours as in step 1.
 3. Add the icons `public/icons/forest.svg` and `public/icons/forest.png` (180 × 180 pixels).
 4. In `public/index.html`, add `<option value="forest">Forest</option>` next to the other themes.
 5. Run `npm test`. It checks that no part is missing.
@@ -135,6 +149,7 @@ Everything is in `data/`:
 | `data/anno.json` | Your lists, edits and site settings |
 | `data/backup` | Copies saved before each import or restore, and before the first change of the day. The latest 30 are kept. |
 | `data/brand` | Your logo, if you have added one |
+| `data/lang` | Your own translations, if you have added any |
 | `data/posters`, `data/posters.json` | Downloaded images and their index |
 
 ### Back up
@@ -151,7 +166,7 @@ If Culturo runs on the computer you are using, run this in its folder and then c
 
 The file contains your password and TMDB token in plain text, so keep it private.
 
-**From the site:** open **Säkerhetskopia** (backup) on `/edit` and choose **Hämta kopia**. The file also contains your logo and which images you have chosen. Images you added with your own links are included if you leave **Ta med bilder från egna länkar** ticked. The rest are downloaded again when you restore.
+**From the site:** open **Backup** on `/edit` and choose **Download backup**. The file also contains your logo and which images you have chosen. Images you added with your own links are included if you leave **Include images from your own links** ticked. The rest are downloaded again when you restore.
 
 ### Restore or move to another machine
 
@@ -162,7 +177,7 @@ The file contains your password and TMDB token in plain text, so keep it private
 
 3. Start Culturo as usual, with `npm start` or `docker compose up -d --build`.
 
-To restore a file from **Hämta kopia**, open **Säkerhetskopia** on `/edit` and choose the file. It replaces the lists and settings. What you had before is saved in `data/backup`, and those files can be restored the same way.
+To restore such a file, open **Backup** on `/edit` and choose the file. It replaces the lists and settings. What you had before is saved in `data/backup`, and those files can be restored the same way.
 
 Neither `data/` nor `.env` is tracked by git. Keep it that way.
 
@@ -170,15 +185,15 @@ Neither `data/` nor `.env` is tracked by git. Keep it that way.
 
 - Film and series posters come from TMDB. They are fetched again after 150 days, because TMDB allows images to be stored for at most six months.
 - Book covers come from Open Library.
-- You can choose another image for any entry under **Redigera → Byt bild**.
-- To look up Swedish book titles, select books on `/edit` and choose **Hämta svensk titel**. Titles come from Libris and are only filled in when the original title matches exactly. Titles you have already filled in are never overwritten.
+- You can choose another image for any entry under **Edit → Change image**.
+- To look up Swedish book titles, select books on `/edit` and choose **Get Swedish title**. Titles come from Libris and are only filled in when the original title matches exactly. Titles you have already filled in are never overwritten. The settings for Swedish titles are only shown when the site is in Swedish or the list already has Swedish titles.
 
 ## Development
 
     npm run dev   # restarts when files change
     npm test
 
-The server is `server.js` and `lib/`, and the page is `public/`. There is no build step.
+The server is `server.js` and `lib/`, the page is `public/` and the texts are in `lang/`. There is no build step.
 
 ## Credits
 
