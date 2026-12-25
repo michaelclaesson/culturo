@@ -97,7 +97,7 @@ export function createApp({ dataDir, password, posterOptions }) {
   }
 
   async function handle(req, res) {
-    const { pathname } = new URL(req.url, 'http://x');
+    const { pathname, searchParams } = new URL(req.url, 'http://x');
     const route = `${req.method} ${pathname}`;
     const admin = authed(req);
     const noStore = { 'Cache-Control': 'private, no-store' };
@@ -170,8 +170,24 @@ export function createApp({ dataDir, password, posterOptions }) {
         if (!dry) syncPosters();
         return send(req, res, 200, count, noStore);
       }
+      if (route === 'POST /api/restore') {
+        const { copy, dry } = await body(req);
+        posters.check(copy?.posters);
+        const count = store.restore(copy, { dry: dry === true });
+        if (dry !== true) {
+          posters.restore(copy.posters);
+          syncPosters();
+        }
+        return send(req, res, 200, count, noStore);
+      }
+      // En bild i taget, så att många bilder ryms trots gränsen för hur mycket som får skickas.
+      if (route === 'POST /api/restore/image') {
+        const b = await body(req);
+        posters.restoreImage(b.key, b);
+        return send(req, res, 200, { ok: true }, noStore);
+      }
       if (route === 'GET /api/backup')
-        return send(req, res, 200, JSON.stringify({ version: 1, settings: store.settings, items: store.items }, null, 1), {
+        return send(req, res, 200, JSON.stringify({ ...store.backup(), posters: posters.backup({ images: searchParams.has('bilder') }) }, null, 1), {
           ...noStore, 'Content-Disposition': `attachment; filename="culturo-${new Date().toISOString().slice(0, 10)}.json"`,
         });
       return send(req, res, 404, { error: 'Finns inte' });

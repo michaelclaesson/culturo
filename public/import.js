@@ -165,6 +165,7 @@ export function detect(files) {
     if (/\.json$/i.test(name)) {
       let data;
       try { data = JSON.parse(text); } catch { throw new Error(`${name} är inte giltig JSON`); }
+      if (data?.settings && data.items) throw new Error('Det här är en säkerhetskopia. Återställ den under Säkerhetskopia i stället.');
       tr.push(...arrays(data));
       sawTrakt = true;
       continue;

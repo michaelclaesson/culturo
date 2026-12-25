@@ -104,3 +104,33 @@ test('böcker som läses in medan filmer hämtas behöver inte vänta', async ()
   assert.ok(p.fileFor(film));
   assert.equal(p.status().pending, 0);
 });
+
+test('återställda bildval hämtas om, och valet att inte ha någon bild ligger kvar', async () => {
+  const other = { type: 'film', title: 'Alien', released: 1979 };
+  const a = setup([film, other], tmdb);
+  await a.p.choose(film, 'tmdb:/egen.jpg');
+  await a.p.choose(other, null);
+  const b = setup([film, other], tmdb), copy = a.p.backup();
+  b.p.check(copy);
+  b.p.restore(copy);
+  await b.p.sync();
+  assert.deepEqual(b.calls, ['https://image.tmdb.org/t/p/w185/egen.jpg']);
+  assert.ok(b.p.fileFor(film) && !b.p.fileFor(other));
+  assert.deepEqual(b.p.backup(), copy);
+});
+
+test('bilder från egna länkar följer med i kopian, även när länken har slutat fungera', async () => {
+  const a = setup([film], tmdb), ref = 'url:https://example.com/a.jpg', key = 'film|heat|1995|';
+  a.p.put(key, { ref, file: a.p.store(ref, jpg), manual: true, at: Date.now() });
+  assert.ok(!('image' in a.p.backup()[key]));
+  const { image, ...entry } = a.p.backup({ images: true })[key];
+  const b = setup([film], () => new Response('', { status: 404 }));
+  b.p.restore({ [key]: entry });
+  await b.p.sync();
+  assert.equal(b.p.fileFor(film), null, 'länken är död');
+  b.p.restoreImage(key, { ref, data: image });
+  await b.p.sync();
+  assert.deepEqual(fs.readFileSync(path.join(b.p.dir, b.p.fileFor(film))), jpg);
+  assert.deepEqual(b.p.backup({ images: true }), a.p.backup({ images: true }));
+  for (const bad of [['finns inte', { ref, data: image }], [key, { ref: 'tmdb:/a.jpg', data: image }], [key, { ref, data: 'PHN2Zz4=' }]]) assert.throws(() => b.p.restoreImage(...bad));
+});

@@ -52,7 +52,7 @@
     </select>
   </label>
   <span class="spacer"></span>
-  <a class="btn quiet" href="/api/backup" download>Hämta kopia</a>
+  <button type="button" id="open-backup" class="btn quiet">Säkerhetskopia</button>
   <button type="button" id="logout" class="btn quiet">Logga ut</button>
 </section>
 
@@ -144,6 +144,19 @@
   <p class="error" role="alert"></p>
   <div id="preview"></div>
   <div class="actions"><button type="button" class="btn quiet" data-close>Stäng</button><button type="button" class="btn solid" id="do-import" hidden>Importera</button></div>
+</dialog>
+<dialog id="backup" aria-labelledby="backup-h">
+  <h2 id="backup-h">Säkerhetskopia</h2>
+  <p>Kopian innehåller listan, dina ändringar, inställningarna, logotypen och vilka bilder du valt. Spara den på en annan enhet än den som sidan körs på.</p>
+  <label class="check"><input type="checkbox" id="backup-images" checked><span>Ta med bilder från egna länkar</span></label>
+  <p>Övriga bilder hämtas om automatiskt vid återställning.</p>
+  <p><a class="btn" id="get-backup" href="/api/backup?bilder" download>Hämta kopia</a></p>
+  <h3>Återställ</h3>
+  <p>Ersätter listan och inställningarna med det som finns i kopian.</p>
+  <label class="drop" id="restore-drop"><input type="file" id="restore-file" accept=".json"><span>Välj en kopia eller släpp den här</span></label>
+  <p class="error" role="alert"></p>
+  <p id="restore-preview" role="status"></p>
+  <div class="actions"><button type="button" class="btn quiet" data-close>Stäng</button><button type="button" class="btn solid" id="do-restore" hidden>Ersätt och återställ</button></div>
 </dialog>
 <dialog id="settings" aria-labelledby="settings-h">
   <form id="settings-form">

@@ -119,11 +119,36 @@ Everything is in `data/`:
 | Path | Contents |
 |---|---|
 | `data/anno.json` | Your lists, edits and site settings |
-| `data/backup` | Copies saved before each import and before the first change of the day. The latest 30 are kept. |
+| `data/backup` | Copies saved before each import or restore, and before the first change of the day. The latest 30 are kept. |
 | `data/brand` | Your logo, if you have added one |
 | `data/posters`, `data/posters.json` | Downloaded images and their index |
 
-**To move to another machine**, stop the site and copy the whole `data/` folder. **Hämta kopia** on `/redigera` downloads the lists and settings, but not the images or the logo.
+### Back up
+
+`data/backup` protects against mistakes, but not against a broken disk. Keep a copy on another machine too.
+
+**Everything:** run this on your own computer, with your server's address and the path to the Culturo folder there:
+
+    ssh user@server 'tar -cz -C ~/culturo data .env' > ~/culturo-$(date +%F).tar.gz
+
+If Culturo runs on the computer you are using, run this in its folder and then copy the file to another machine or drive:
+
+    tar -czf ~/culturo-$(date +%F).tar.gz data .env
+
+The file contains your password and TMDB token in plain text, so keep it private.
+
+**From the site:** open **Säkerhetskopia** (backup) on `/redigera` and choose **Hämta kopia**. The file also contains your logo and which images you have chosen. Images you added with your own links are included if you leave **Ta med bilder från egna länkar** ticked. The rest are downloaded again when you restore.
+
+### Restore or move to another machine
+
+1. Clone this repository on the new machine. If Culturo is already running there, stop it first.
+2. Copy the backup file to your home folder there, then unpack it from the Culturo folder. Use the date in your file name. This overwrites existing files with the same names:
+
+       tar -xzf ~/culturo-2026-12-25.tar.gz
+
+3. Start Culturo as usual, with `npm start` or `docker compose up -d --build`.
+
+To restore a file from **Hämta kopia**, open **Säkerhetskopia** on `/redigera` and choose the file. It replaces the lists and settings. What you had before is saved in `data/backup`, and those files can be restored the same way.
 
 Neither `data/` nor `.env` is tracked by git. Keep it that way.
 

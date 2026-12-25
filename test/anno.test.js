@@ -88,7 +88,7 @@ test('servern: skrivning kräver inloggning och publika svar saknar interna fäl
   const base = `http://127.0.0.1:${app.address().port}`;
   const call = (method, url, body, cookie = '') => fetch(base + url, { method, headers: { 'Content-Type': 'application/json', cookie }, body: body && JSON.stringify(body) });
   const film = { type: 'film', title: 'Heat', date: '2024-01-01', rating: 4.5 };
-  for (const [m, u] of [['POST', '/api/items'], ['PATCH', '/api/items'], ['POST', '/api/import'], ['GET', '/api/backup']])
+  for (const [m, u] of [['POST', '/api/items'], ['PATCH', '/api/items'], ['POST', '/api/import'], ['GET', '/api/backup'], ['POST', '/api/restore']])
     assert.equal((await call(m, u, m === 'GET' ? undefined : film)).status, 401);
   assert.equal((await call('POST', '/api/login', { password: 'fel' })).status, 401);
   assert.equal((await call('POST', '/api/items', film, 'anno=99999999999999.falsk')).status, 401);
@@ -180,4 +180,46 @@ test('Letterboxd: egna val följer med när en film förs in i dagboken', () => 
   s = start({ set: { rating: 4.5 } });
   s.import('letterboxd', [{ ...a, released: 1986 }], { full: true });
   assert.equal(s.all().length, 2, 'annan film med samma namn');
+});
+
+test('säkerhetskopia: allt följer med till en ny installation, och trasiga kopior ändrar inget', async t => {
+  const png = fs.readFileSync(new URL('../public/icons/rosa.png', import.meta.url)).toString('base64');
+  const start = async () => {
+    const d = dir(), app = createApp({ dataDir: d, password: 'ett-langt-losenord' });
+    await new Promise(r => app.listen(0, '127.0.0.1', r));
+    t.after(() => { app.close(); app.closeAllConnections(); });
+    const base = `http://127.0.0.1:${app.address().port}`;
+    let cookie = '';
+    const call = async (method, url, body) => {
+      const res = await fetch(base + url, { method, headers: { 'Content-Type': 'application/json', cookie }, body: body && JSON.stringify(body) });
+      cookie ||= res.headers.get('set-cookie')?.split(';')[0] ?? '';
+      return { status: res.status, data: await res.json() };
+    };
+    await call('POST', '/api/login', { password: 'ett-langt-losenord' });
+    return { d, call };
+  };
+  const a = await start(), b = await start();
+  await a.call('POST', '/api/import', { source: 'letterboxd', items: [
+    { key: 'a', type: 'film', title: 'A', date: '2024-01-01', unsure: true }, { key: 'b', type: 'film', title: 'B', date: '2024-01-02' }, { key: 'c', type: 'film', title: 'C' }] });
+  await a.call('PATCH', '/api/items', { ids: ['letterboxd:a'], set: { rating: 4.5, date: null, titleSv: 'Å' }, action: 'hide' });
+  await a.call('PATCH', '/api/items', { ids: ['letterboxd:b'], action: 'delete' });
+  await a.call('PUT', '/api/settings', { defaultYear: 'alla', hiddenYears: ['2020'], siteName: 'Min lista', palette: 'rosa', logo: png });
+  const { data: copy } = await a.call('GET', '/api/backup');
+  await b.call('POST', '/api/items', { type: 'film', title: 'Gammal', date: '2020' });
+  const before = (await b.call('GET', '/api/items')).data;
+
+  const [id, item] = Object.entries(copy.items)[0];
+  for (const bad of [null, [], { ...copy, version: 2 }, { ...copy, items: { 'påhitt:1': item } }, { ...copy, posters: { x: { ref: 'file:/etc/passwd' } } },
+    { ...copy, items: { ...copy.items, [id]: { ...item, src: { ...item.src, url: 'javascript:alert(1)' } } } }, { ...copy, settings: { ...copy.settings, palette: 'x' } }, { ...copy, logo: 'PHN2Zz4=' }])
+    assert.equal((await b.call('POST', '/api/restore', { copy: bad })).status, 400);
+  assert.deepEqual((await b.call('POST', '/api/restore', { copy, dry: true })).data, { items: 3, replaced: 1 });
+  assert.deepEqual((await b.call('GET', '/api/items')).data, before, 'inget ändrat än');
+
+  assert.equal((await b.call('POST', '/api/restore', { copy })).status, 200);
+  assert.deepEqual((await b.call('GET', '/api/backup')).data, copy);
+  assert.deepEqual((await b.call('GET', '/api/items')).data, (await a.call('GET', '/api/items')).data);
+  // Det som fanns före går att återställa från data/backup.
+  const saved = fs.readdirSync(path.join(b.d, 'backup')).sort().at(-1);
+  assert.equal((await b.call('POST', '/api/restore', { copy: JSON.parse(fs.readFileSync(path.join(b.d, 'backup', saved), 'utf8')) })).status, 200);
+  assert.deepEqual((await b.call('GET', '/api/items')).data.items, before.items);
 });

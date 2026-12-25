@@ -669,10 +669,12 @@ async function previewFiles(list) {
   } catch (x) { $('#importer .error').textContent = x.message; }
 }
 $('#files').onchange = e => { if (e.target.files.length) previewFiles([...e.target.files]); };
-const drop = $('#drop');
-for (const t of ['dragenter', 'dragover']) drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); });
-for (const t of ['dragleave', 'drop']) drop.addEventListener(t, () => drop.classList.remove('over'));
-drop.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) previewFiles([...e.dataTransfer.files]); });
+function dropZone(drop, onfiles) {
+  for (const t of ['dragenter', 'dragover']) drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); });
+  for (const t of ['dragleave', 'drop']) drop.addEventListener(t, () => drop.classList.remove('over'));
+  drop.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) onfiles([...e.dataTransfer.files]); });
+}
+dropZone($('#drop'), previewFiles);
 $('#do-import').onclick = async e => {
   const button = e.currentTarget;
   button.disabled = true;
@@ -682,6 +684,59 @@ $('#do-import').onclick = async e => {
     await load();
     toast('Importen är klar');
   } catch (x) { $('#importer .error').textContent = x.message; } finally { button.disabled = false; }
+};
+
+// --- Säkerhetskopia ---
+let copy = null, images = [];
+function resetRestore() {
+  copy = null;
+  images = [];
+  $('#restore-file').value = '';
+  $('#restore-preview').textContent = $('#backup .error').textContent = '';
+  $('#do-restore').hidden = true;
+}
+$('#backup-images').onchange = e => { $('#get-backup').href = e.target.checked ? '/api/backup?bilder' : '/api/backup'; };
+$('#open-backup').onclick = () => { resetRestore(); $('#backup').showModal(); };
+async function previewCopy([file]) {
+  resetRestore();
+  try {
+    let data;
+    try { data = JSON.parse(await file.text()); } catch { throw new Error('Filen går inte att läsa. Välj json-filen från Hämta kopia.'); }
+    const found = [];
+    // Bilderna skickas för sig efteråt.
+    for (const [key, p] of Object.entries(data?.posters ?? {})) if (p?.image) {
+      found.push({ key, ref: p.ref, data: p.image });
+      delete p.image;
+    }
+    const r = await api('POST', '/api/restore', { copy: data, dry: true });
+    images = found;
+    copy = data;
+    $('#restore-preview').textContent = `Kopian har ${count(r.items)} och ersätter ${count(r.replaced)}. Det som finns nu sparas först i data/backup på servern.`;
+    $('#do-restore').hidden = false;
+  } catch (x) { $('#backup .error').textContent = x.message; }
+}
+$('#restore-file').onchange = e => { if (e.target.files.length) previewCopy([...e.target.files]); };
+dropZone($('#restore-drop'), previewCopy);
+$('#do-restore').onclick = async e => {
+  const button = e.currentTarget;
+  button.disabled = true;
+  try {
+    await api('POST', '/api/restore', { copy });
+    let failed = 0;
+    for (const [n, image] of images.entries()) {
+      $('#restore-preview').textContent = `Listan är återställd. Lägger in bilder, ${images.length - n} kvar`;
+      await api('POST', '/api/restore/image', image).catch(() => { failed++; });
+    }
+    if (failed) {
+      load();
+      resetRestore();
+      button.disabled = false;
+      $('#restore-preview').textContent = 'Listan är återställd.';
+      throw new Error(`${failed} av bilderna gick inte att lägga in. Välj dem igen med Byt bild.`);
+    }
+    // Namn, tema och ikoner fylls i av servern.
+    location.reload();
+  } catch (x) { $('#backup .error').textContent = x.message; button.disabled = false; }
 };
 
 load(true).catch(e => {

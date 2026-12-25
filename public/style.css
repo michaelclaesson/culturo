@@ -164,7 +164,7 @@ dialog { width: min(36rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5r
 dialog::backdrop { background: rgb(23 25 29 / .6); }
 dialog h2 { margin: 0 0 1.1rem; font-size: 1.75rem; line-height: 1.1; letter-spacing: -.03em; }
 dialog form > label, .tab-panel > label, dialog .pair label, dialog .field { display: grid; gap: .3rem; margin-bottom: .9rem; font-weight: 600; align-content: end; }
-dialog form > .check, .tab-panel > .check { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; margin: 0; }
+dialog > .check, dialog form > .check, .tab-panel > .check { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; margin: 0; }
 dialog label input:not([type=checkbox]), dialog label select { width: 100%; font-weight: 400; }
 dialog label small { font-weight: 400; color: var(--soft); font-size: .9rem; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
