@@ -2,17 +2,25 @@
 @font-face { font-family: Familjen; src: url(/fonts/familjen-latin-ext.woff2) format("woff2"); font-weight: 400 700; font-display: swap;
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+2C60-2C7F, U+A720-A7FF; }
 
-/* Färgerna kommer från en rosa handkontroll: skal, avtryckare, styrkors, knappar och vit baksida. */
+/* Standardtemat: grått skal, tegel, grönt och ockra. Skalets färg ska stämma med lib/brand.js. */
 :root {
   color-scheme: light dark;
-  --trigger: #35B8D0; --on-trigger: #17191D;
-  --shell: light-dark(#F6AFC7, #17191D); --shell-ink: light-dark(#17191D, #F6AFC7);
+  --trigger: light-dark(#2F4B6E, #A9C4E4); --on-trigger: light-dark(#FFFFFF, #17191D);
+  --shell: light-dark(#DDE2E8, #17191D); --shell-ink: light-dark(#17191D, #DDE2E8);
   --ground: light-dark(#FFFFFF, #23262C); --raised: light-dark(#FFFFFF, #2E323A);
   --ink: light-dark(#17191D, #FFFFFF); --soft: light-dark(#5D626B, #B4BAC4); --line: light-dark(#E3E5E9, #434852);
-  --film: light-dark(#C6257B, #FF8FC0); --series: light-dark(#007A91, #4FD0E6); --book: light-dark(#17191D, #FFFFFF);
-  --star: light-dark(#DB3F93, #FF7DB6); --danger: light-dark(#B3202C, #FF9A9A);
-  --logo-accent: light-dark(#C6257B, #FF7DB6);
+  --film: light-dark(#A8432A, #F2A48C); --series: light-dark(#1F6B5C, #7FD0BD); --book: light-dark(#17191D, #FFFFFF);
+  --star: light-dark(#A86A12, #F0B94D); --danger: light-dark(#B3202C, #FF9A9A);
+  --logo-accent: light-dark(#A8432A, #F2A48C);
   --side: clamp(0px, 3vw, 3rem); --pad: clamp(1rem, 3vw, 2.5rem); --gutter: calc(var(--side) + var(--pad));
+}
+/* Rosa: färgerna kommer från en rosa handkontroll med skal, avtryckare, styrkors, knappar och vit baksida. */
+:root[data-palette=rosa] {
+  --trigger: #35B8D0; --on-trigger: #17191D;
+  --shell: light-dark(#F6AFC7, #17191D); --shell-ink: light-dark(#17191D, #F6AFC7);
+  --film: light-dark(#C6257B, #FF8FC0); --series: light-dark(#007A91, #4FD0E6);
+  --star: light-dark(#DB3F93, #FF7DB6);
+  --logo-accent: light-dark(#C6257B, #FF7DB6);
 }
 :root[data-theme=light] { color-scheme: light; }
 :root[data-theme=dark] { color-scheme: dark; }

@@ -1,4 +1,4 @@
-name: kulturbokslutet
+name: culturo
 services:
   web:
     build: .

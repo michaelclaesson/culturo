@@ -1,6 +1,7 @@
 const $ = s => document.querySelector(s);
 const TYPES = [['', 'Allt'], ['film', 'Film'], ['series', 'Serier'], ['book', 'Böcker']];
 const URL_TYPES = { film: 'film', serier: 'series', bocker: 'book' };
+const SITE = document.title; // Servern har fyllt i sidans namn.
 const editing = location.pathname === '/redigera';
 const collator = new Intl.Collator('sv', { numeric: true, sensitivity: 'base' });
 const grade = n => String(n).replace('.', ',');
@@ -202,7 +203,7 @@ function render(fresh = false) {
 
   const heading = state.year === 'alla' ? 'Alla år' : state.year === 'utan' ? 'Utan år' : state.year;
   $('#heading').textContent = state.items.length ? heading : String(new Date().getFullYear());
-  document.title = state.items.length ? `${heading}, Kulturbokslutet` : 'Kulturbokslutet';
+  document.title = state.items.length ? `${heading}, ${SITE}` : SITE;
   const nav = $('#years'), scroll = nav.scrollLeft;
   const options = [...dated.map(y => [y, y]), ...(years.includes('utan') ? [['utan', 'Utan år']] : []), ['alla', 'Alla år']];
   nav.replaceChildren(...(state.items.length ? options : []).map(([v, t]) =>
@@ -476,6 +477,7 @@ $('#poster-auto').onclick = () => choosePoster('auto');
 
 // --- Utseende ---
 // Egna val sparas i webbläsaren. Bara det som avviker från sidans inställningar sparas.
+const BRAND = ['siteName', 'tagline', 'palette'];
 const LOOK = { titleColor: true, titleSize: true, swedishTitles: false };
 let look = {};
 try { look = JSON.parse(localStorage.getItem('utseende')) ?? {}; } catch { /* sparade val går inte att läsa */ }
@@ -518,6 +520,7 @@ $('#open-settings').onclick = () => {
     el('input', { type: 'checkbox', value: y, checked: !state.settings.hiddenYears.includes(y) }), y, el('small', {}, String(counts[y])))));
   yearChoices(state.settings.defaultYear);
   for (const k of Object.keys(LOOK)) $('#settings-form').elements[k].checked = state.settings[k] ?? LOOK[k];
+  for (const k of BRAND) $('#settings-form').elements[k].value = state.settings[k] ?? '';
   $('#settings .error').textContent = '';
   $('#settings').showModal();
 };
@@ -528,16 +531,20 @@ for (const b of document.querySelectorAll('[data-all]')) b.onclick = () => {
 };
 $('#settings-form').onsubmit = async e => {
   e.preventDefault();
+  const before = state.settings;
   try {
     state.settings = await api('PUT', '/api/settings', {
       defaultYear: e.target.elements.defaultYear.value,
       hiddenYears: [...document.querySelectorAll('#year-boxes input:not(:checked)')].map(c => c.value),
       titleColor: e.target.elements.titleColor.checked, titleSize: e.target.elements.titleSize.checked,
       swedishTitles: e.target.elements.swedishTitles.checked,
+      ...Object.fromEntries(BRAND.map(k => [k, e.target.elements[k].value])),
     });
     // Visa det du nyss sparade, även om du valt något annat med kugghjulet.
     for (const k of Object.keys(LOOK)) delete look[k];
     saveLook();
+    // Namn, tema och ikoner fylls i av servern.
+    if (BRAND.some(k => before[k] !== state.settings[k])) return location.reload();
     $('#settings').close();
     render();
     toast('Inställningarna är sparade');

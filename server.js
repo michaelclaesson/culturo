@@ -5,6 +5,7 @@ import { gzipSync } from 'node:zlib';
 import { createHmac, scryptSync, timingSafeEqual, randomBytes } from 'node:crypto';
 import { Store, InputError } from './lib/store.js';
 import { Posters } from './lib/posters.js';
+import { TOOL, fillPage } from './lib/brand.js';
 import { swedishTitle } from './lib/libris.js';
 
 const ROOT = path.join(import.meta.dirname, 'public');
@@ -165,7 +166,7 @@ export function createApp({ dataDir, password, posterOptions }) {
       }
       if (route === 'GET /api/backup')
         return send(req, res, 200, JSON.stringify({ version: 1, settings: store.settings, items: store.items }, null, 1), {
-          ...noStore, 'Content-Disposition': `attachment; filename="kulturbokslutet-${new Date().toISOString().slice(0, 10)}.json"`,
+          ...noStore, 'Content-Disposition': `attachment; filename="culturo-${new Date().toISOString().slice(0, 10)}.json"`,
         });
       return send(req, res, 404, { error: 'Finns inte' });
     }
@@ -183,7 +184,8 @@ export function createApp({ dataDir, password, posterOptions }) {
     const file = files.get(wanted);
     if (!file) return send(req, res, 404, 'Sidan finns inte', { 'Content-Type': MIME['.txt'] });
     const ext = path.extname(file);
-    send(req, res, 200, fs.readFileSync(file), {
+    const page = wanted === '/index.html';
+    send(req, res, 200, page ? fillPage(fs.readFileSync(file, 'utf8'), store.settings) : fs.readFileSync(file), {
       'Content-Type': MIME[ext] ?? 'application/octet-stream',
       // Bildväljaren visar förslag direkt från källorna. Besökare laddar aldrig något utifrån.
       ...(pathname === '/redigera' && { 'Content-Security-Policy': CSP.replace("img-src 'self'", "img-src 'self' https://image.tmdb.org https://covers.openlibrary.org https://archive.org https://*.archive.org") }),
@@ -206,5 +208,5 @@ if (import.meta.main ?? process.argv[1] === import.meta.filename) {
     password: process.env.ADMIN_PASSWORD,
     posterOptions: { token: process.env.TMDB_TOKEN?.trim() },
   });
-  app.listen(port, process.env.HOST || '127.0.0.1', () => console.log(`Kulturbokslutet körs på http://localhost:${port}`));
+  app.listen(port, process.env.HOST || '127.0.0.1', () => console.log(`${TOOL} körs på http://localhost:${port}`));
 }

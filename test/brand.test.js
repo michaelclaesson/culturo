@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Store } from '../lib/store.js';
+import { createApp } from '../server.js';
+import { PALETTES, TOOL, fillPage } from '../lib/brand.js';
+
+const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'anno-'));
+const pub = f => path.join(import.meta.dirname, '../public', f);
+const base = { defaultYear: 'latest', hiddenYears: [] };
+
+test('namn och tema sparas i data och överlever ändringar som inte nämner dem', () => {
+  const d = dir(), s = new Store(d);
+  s.configure({ ...base, siteName: ' Min lista ', tagline: 'Hej', palette: 'rosa' });
+  s.configure(base);
+  const { siteName, tagline, palette } = new Store(d).settings;
+  assert.deepEqual({ siteName, tagline, palette }, { siteName: 'Min lista', tagline: 'Hej', palette: 'rosa' });
+  assert.equal(s.configure({ ...base, siteName: '' }).siteName, null);
+  for (const bad of [{ palette: 'påhittat' }, { palette: 'toString' }, { siteName: 'x'.repeat(61) }, { tagline: 5 }])
+    assert.throws(() => s.configure({ ...base, ...bad }));
+});
+
+test('sidan fylls i med escapad text och utan kvarglömda platshållare', async t => {
+  const d = dir();
+  new Store(d).configure({ ...base, siteName: '<b>"A" & $&</b>', palette: 'rosa' });
+  const app = createApp({ dataDir: d, password: 'ett-langt-losenord' });
+  await new Promise(r => app.listen(0, '127.0.0.1', r));
+  t.after(() => { app.close(); app.closeAllConnections(); });
+  for (const url of ['/', '/redigera', '/index.html']) {
+    const html = await (await fetch(`http://127.0.0.1:${app.address().port}${url}`)).text();
+    assert.ok(html.includes('<title>&#60;b&#62;&#34;A&#34; &#38; $&#38;&#60;/b&#62;</title>'));
+    assert.ok(html.includes('data-palette="rosa"') && !html.includes('{{') && !html.includes('undefined'));
+  }
+});
+
+test('utan inställningar visas verktygets namn och standardtemat', () => {
+  assert.equal(fillPage('{{name}} {{palette}}', { palette: 'borttaget' }), `${TOOL} neutral`);
+});
+
+test('varje tema har färger, ikoner och ett val i inställningarna', () => {
+  const css = fs.readFileSync(pub('style.css'), 'utf8'), html = fs.readFileSync(pub('index.html'), 'utf8');
+  for (const [key, { light, dark }] of Object.entries(PALETTES)) {
+    assert.ok(css.includes(`--shell: light-dark(${light}, ${dark})`), key);
+    assert.ok(html.includes(`<option value="${key}">`), key);
+    for (const ext of ['svg', 'png']) assert.ok(fs.existsSync(pub(`icons/${key}.${ext}`)), key);
+  }
+});

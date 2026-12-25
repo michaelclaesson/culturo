@@ -1,40 +1,136 @@
-# Kulturbokslutet
+# Culturo
 
-Fin- och fulkultur, år för år: filmer, serier och böcker med betyg. Publik lista på `/`, redigering med lösenord på `/redigera`.
+A small self-hosted site for the films, series and books you have finished, year by year, with ratings. Import from Letterboxd, Goodreads and Trakt, edit what you like, and share the list.
 
-## Köra lokalt
+- `/` is the public list.
+- `/redigera` is where you log in and edit.
 
-Kräver Node 22 eller senare. Inga paket behöver installeras.
+Everyone runs their own instance with their own data. There are no accounts, no database and no npm dependencies. The interface is in Swedish.
 
-    cp .env.example .env   # sätt ADMIN_PASSWORD, minst 12 tecken
-    npm run dev            # http://localhost:3000
+## Get started
+
+You need [Node 22 or later](https://nodejs.org/), or Docker (see [Run with Docker](#run-with-docker)).
+
+1. Clone this repository and open its folder.
+2. Create your settings file:
+
+       cp .env.example .env
+
+3. Open `.env` and fill it in:
+
+   | Variable | Required | What it does |
+   |---|---|---|
+   | `ADMIN_PASSWORD` | Yes | The password for `/redigera`, at least 12 characters. Changing it logs everyone out. |
+   | `TMDB_TOKEN` | No | Fetches posters for films and series. Create a free account at [themoviedb.org](https://www.themoviedb.org/) and copy the API Read Access Token from the API section of your account settings. |
+   | `PORT` | No | The port when running with Node, 3000 by default. |
+
+4. Start it:
+
+       npm start
+
+5. Open http://localhost:3000/redigera, log in and choose **Läs in filer** (import files).
+
+## Import your lists
+
+Files are read in your browser. You can import the same source as often as you like: your own edits and deletions are kept.
+
+| Source | Where to export | File | What is imported |
+|---|---|---|---|
+| Letterboxd | Settings → Data → Export your data | The whole zip | Diary entries get the date you watched the film. Other films get the date you marked or rated them, flagged as uncertain. |
+| Goodreads | My Books → Import and export → Export library | The csv | The "read" shelf. Without a read date, the date added is used and flagged as uncertain. |
+| Trakt | Data export in your Trakt settings | The zip or json files | Series only, one entry per series and year. A season counts towards the year you finished it. |
+
+You can also add entries by hand with **Lägg till**.
+
+Entries flagged as uncertain are found under **Visa → Osäkert datum**. The date decides which year an entry belongs to. Entries without a date are only visible to you.
+
+## Make it yours
+
+Log in at `/redigera` and open **Sidans inställningar** (site settings):
+
+| Setting | In the interface | Default |
+|---|---|---|
+| Site name | Sidans namn | Culturo |
+| Tagline | Underrubrik | None |
+| Theme | Tema: Neutralt or Rosa | Neutralt |
+| Colour titles by type | Färga titlarna efter typ | On |
+| Larger titles for higher ratings | Större titlar ju högre betyg | On |
+| Swedish titles when available | Svenska titlar när de finns | Off |
+| Year shown first | Visa först | Latest |
+| Years visitors can see | År som går att välja | All |
+
+These settings are saved in `data/`, which is outside git, so updating the code never overwrites them.
+
+Visitors can pick light or dark mode and change how titles look with the cog on the page. Their choices are saved in their own browser.
+
+### Add your own theme
+
+This means changing the code. In the examples below the theme is called `forest`.
+
+1. In `lib/brand.js`, add a line to `PALETTES` with the page's top colour in light and dark mode:
+
+   ```js
+   forest: { light: '#CFE3D4', dark: '#17191D' },
+   ```
+
+2. In `public/style.css`, copy the `:root[data-palette=rosa]` block, rename it to `:root[data-palette=forest]` and change the colours. The two values in `light-dark()` are light and dark mode. `--shell` must be the same colours as in step 1.
+3. Add the icons `public/icons/forest.svg` and `public/icons/forest.png` (180 × 180 pixels).
+4. In `public/index.html`, add `<option value="forest">Forest</option>` next to the other themes.
+5. Run `npm test`. It checks that no part is missing.
+
+### Change the logo
+
+The logo cannot be changed in the settings yet. To replace it, edit the `<svg>` inside `<div class="brand">` in `public/index.html`, and the icons in `public/icons`.
+
+## Run with Docker
+
+Fill in `.env` as above, then:
+
+    docker compose up -d --build
+
+The site runs on http://127.0.0.1:18090. Change the port in `compose.yaml`. Data is stored in `./data`, and the container runs as user 1000, which must be allowed to write there.
+
+### Behind nginx
+
+Use HTTPS, and add these to the `location` that proxies to the site:
+
+    proxy_set_header X-Forwarded-Proto https;   # marks the login cookie as secure
+    client_max_body_size 16m;                   # leaves room for large imports
+
+## Your data
+
+Everything is in `data/`:
+
+| Path | Contents |
+|---|---|
+| `data/anno.json` | Your lists, edits and site settings |
+| `data/backup` | Copies saved before each import and before the first change of the day. The latest 30 are kept. |
+| `data/posters`, `data/posters.json` | Downloaded images and their index |
+
+**To move to another machine**, stop the site and copy the whole `data/` folder. **Hämta kopia** on `/redigera` downloads the lists and settings, but not the images.
+
+Neither `data/` nor `.env` is tracked by git. Keep it that way.
+
+## Images and Swedish titles
+
+- Film and series posters come from TMDB. They are fetched again after 150 days, because TMDB allows images to be stored for at most six months.
+- Book covers come from Open Library.
+- You can choose another image for any entry under **Redigera → Byt bild**.
+- To look up Swedish book titles, select books on `/redigera` and choose **Hämta svensk titel**. Titles come from Libris and are only filled in when the original title matches exactly. Titles you have already filled in are never overwritten.
+
+## Development
+
+    npm run dev   # restarts when files change
     npm test
 
-## Utseende
+The server is `server.js` and `lib/`, and the page is `public/`. There is no build step.
 
-Kugghjulet på sidan låter alla välja ljust eller mörkt och stänga av titlarnas färg och storlek och visa svenska titlar först när de finns. Valen sparas i webbläsaren. Under "Sidans inställningar" på `/redigera` väljer du hur titlarna ser ut från början.
+## Credits
 
-## Data
+This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB. Keep that notice on the site if you use a TMDB token.
 
-Allt ligger i `data/anno.json`. En kopia sparas i `data/backup` före varje import och före dagens första ändring (de 30 senaste behålls).
-`data/` och `.env` ligger inte i git.
+The typeface is Familjen Grotesk, under the [SIL Open Font License](public/fonts/OFL.txt). Icons are from [Lucide](https://lucide.dev/), under the ISC license.
 
-Posters ligger i `data/posters`, med förteckningen i `data/posters.json`. **Hela `data/` kan kopieras till en annan maskin** (stoppa appen först), då följer listor, ändringar, årsval och bilder med utan att något hämtas igen.
+## License
 
-Bilder till film och serier kommer från TMDB (`TMDB_TOKEN` i `.env`) och hämtas om efter 150 dagar, eftersom TMDB tillåter lagring i högst sex månader. Bokomslag kommer från Open Library. Egna val av bild ligger kvar.
-
-Exportfilerna läses i webbläsaren och kan läsas in hur många gånger som helst. Egna ändringar och borttagningar ligger kvar.
-
-- **Letterboxd**: zip-filen. Dagboksposter får datumet då filmen sågs. Övriga filmer får datumet då de markerades eller betygsattes och visas som "Osäkert datum". Förs filmen in i dagboken senare följer dina egna ändringar med till dagboksposten.
-- **Goodreads**: csv-filen, bara hyllan "read". Saknas läsdatum används datumet då boken lades till, också som "Osäkert datum".
-- **Trakt**: zip- eller json-filer. En rad per serie och år. En säsong räknas till året då den sågs klart. Filmer hoppas över.
-
-**Svenska boktitlar**: markera böckerna på `/redigera` och välj "Hämta svensk titel". Titeln hämtas från Libris när originaltiteln stämmer exakt. Övriga skrivs in under Redigera. Titlar som redan är ifyllda skrivs aldrig över.
-
-## Container
-
-    docker compose up -d --build   # 127.0.0.1:18090
-
-Containern använder `./data` och kör som användare 1000, som måste få skriva där.
-
-Bakom nginx behövs `proxy_set_header X-Forwarded-Proto https;` (för säker kaka) och `client_max_body_size 16m;` (för import).
+[MIT](LICENSE). The typeface and the icons have their own licenses, see above.

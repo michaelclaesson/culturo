@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="sv">
+<html lang="sv" data-palette="{{palette}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Kulturbokslutet</title>
-<meta name="description" content="Fin- och fulkultur, år för år. Filmer, serier och böcker med betyg.">
-<meta name="theme-color" content="#F6AFC7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#17191D" media="(prefers-color-scheme: dark)">
+<title>{{name}}</title>
+<meta name="description" content="{{description}}">
+<meta name="theme-color" content="{{shellLight}}" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="{{shellDark}}" media="(prefers-color-scheme: dark)">
 <script src="/theme.js"></script>
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/icons/{{palette}}.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/{{palette}}.png">
 <link rel="preload" href="/fonts/familjen-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script type="module" src="/app.js"></script>
@@ -17,8 +17,8 @@
 <body>
 <header class="top">
   <div class="brand">
-    <a href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 8.5C12 5 7 4.5 2.5 6V24C7 22.5 12 23 16 26.5C20 23 25 22.5 29.5 24V6C25 4.5 20 5 16 8.5Z M16 8.5V26.5 M6.5 12.5H11.5 M6.5 17H11.5"/><path class="play" d="M19.5 10.8L26.5 15.5L19.5 20.2Z"/></svg>Kulturbokslutet</a>
-    <span class="tagline">Fin- och fulkultur, år för år</span>
+    <a href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 8.5C12 5 7 4.5 2.5 6V24C7 22.5 12 23 16 26.5C20 23 25 22.5 29.5 24V6C25 4.5 20 5 16 8.5Z M16 8.5V26.5 M6.5 12.5H11.5 M6.5 17H11.5"/><path class="play" d="M19.5 10.8L26.5 15.5L19.5 20.2Z"/></svg>{{name}}</a>
+    <span class="tagline">{{tagline}}</span>
     <button type="button" id="open-look" class="gear" popovertarget="look" aria-label="Utseende" title="Utseende"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
   </div>
   <div id="look" class="look" popover role="group" aria-label="Utseende">
@@ -148,7 +148,10 @@
 <dialog id="settings" aria-labelledby="settings-h">
   <form id="settings-form">
     <h2 id="settings-h">Sidans inställningar</h2>
-    <p class="hint">Så ser sidan ut från början. Besökare kan ändra titlarna för egen del med kugghjulet.</p>
+    <label>Sidans namn <input name="siteName" maxlength="60" placeholder="{{tool}}"></label>
+    <label>Underrubrik <input name="tagline" maxlength="120"></label>
+    <label>Tema <select name="palette"><option value="neutral">Neutralt</option><option value="rosa">Rosa</option></select></label>
+    <p class="hint">Så ser titlarna ut från början. Besökare kan ändra det för egen del med kugghjulet.</p>
     <label class="check"><input type="checkbox" name="titleColor"> <span>Färga titlarna efter typ</span></label>
     <label class="check"><input type="checkbox" name="titleSize"> <span>Större titlar ju högre betyg</span></label>
     <label class="check"><input type="checkbox" name="swedishTitles"> <span>Svenska titlar när de finns</span></label>
@@ -174,7 +177,7 @@
 </dialog>
 <dialog id="about" class="about" aria-labelledby="about-h">
   <h2 id="about-h">Om sidan och källor</h2>
-  <p>Kulturbokslutet samlar filmer, serier och böcker med betyg, år för år.</p>
+  <p>{{name}} samlar filmer, serier och böcker med betyg, år för år.</p>
   <h3>Film och serier</h3>
   <a href="https://www.themoviedb.org/" target="_blank" rel="noopener"><img src="/tmdb.svg" alt="TMDB" height="14"></a>
   <p>Bilderna kommer från TMDB. Webbplatsen använder TMDB och TMDB:s API:er men är inte godkänd, certifierad eller på annat sätt sanktionerad av TMDB.</p>
