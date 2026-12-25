@@ -1,6 +1,6 @@
 # Culturo
 
-A small self-hosted site for the films, series and books you have finished, year by year, with ratings. Import from Letterboxd, Goodreads and Trakt, edit what you like, and share the list.
+A small self-hosted site for the films, series, books and games you have finished, year by year, with ratings. Import from Letterboxd, Goodreads, Trakt and HowLongToBeat, edit what you like, and share the list.
 
 - `/` is the public list.
 - `/edit` is where you edit. Choose **Manage** on the list to log in. Without logging in, `/edit` answers 403.
@@ -23,6 +23,7 @@ You need [Node 22 or later](https://nodejs.org/), or Docker (see [Run with Docke
    | `ADMIN_PASSWORD` | Yes | The password for `/edit`, at least 12 characters. Changing it logs everyone out. |
    | `TMDB_TOKEN` | No | Search for films and series when you add them, and get posters and links to TMDB and IMDb. Create a free account at [themoviedb.org](https://www.themoviedb.org/) and copy the API Read Access Token from the API section of your account settings. |
    | `GOOGLE_BOOKS_KEY` | No | Adds matches from Google Books when you search for books, see [Google Books](#google-books). |
+   | `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` | No | Search for games when you add them, and get covers, release years and developers from IGDB, see [Games and IGDB](#games-and-igdb). |
    | `MATOMO_URL`, `MATOMO_SITE_ID` | No | Turns on visitor statistics, see [Visitor statistics](#visitor-statistics). |
    | `PORT` | No | The port when running with Node, 3000 by default. |
 
@@ -41,17 +42,26 @@ Files are read in your browser. You can import the same source as often as you l
 | Letterboxd | Settings → Data → Export your data | The whole zip | Diary entries get the date you watched the film. Other films get the date you marked or rated them, flagged as uncertain. |
 | Goodreads | My Books → Import and export → Export library | The csv | The "read" shelf. Without a read date, the date added is used and flagged as uncertain. |
 | Trakt | Data export in your Trakt settings | The zip or json files | Series only, one entry per series and year. A season counts towards the year you finished it. |
+| HowLongToBeat | Export your games | The csv | Games marked as completed, with platform, rating and your own playing time. Backlog, games in progress and retired games are skipped. Without a completion date, the entry has no date. |
 
 
 Entries flagged as uncertain are found under **Show → Uncertain date**. The date decides which year an entry belongs to. Entries without a date are only visible to you.
 
+Some details about HowLongToBeat:
+
+- Ratings are converted from 0–100 to 0–5, in quarter steps. 0 means no rating.
+- If a game has several playing times, such as main story and completionist, the longest is used. They are never added together. The time under Progress is not used, since it is a running count and not the time it took to finish.
+- The file has no id for each game, so an entry is recognised by its title and platform. If you change either on HowLongToBeat, the game is imported as a new entry. The same game twice on the same platform is numbered in the order you added them.
+- Review notes are not imported, since Culturo has no comments yet.
+
 ### Add by hand
 
-You don't need any of these services. Choose **Add**, pick film, series or book, and search. Choose a match to get the title, year, director, creator or author, image and links filled in. Then set the date, rating and season, and save.
+You don't need any of these services. Choose **Add**, pick film, series, book or game, and search. Choose a match to get the title, year, director, creator, author or developer, image and links filled in. Then set the date, rating and season, and save.
 
 - The search starts by itself when you stop typing.
 - Films and series are searched for on TMDB and need a `TMDB_TOKEN`. If many share a title, add the year, such as `Coma 2019`.
 - Books are searched for in Open Library and Libris, by title, author or ISBN. No key is needed. The Swedish title is filled in when Libris links it to the original.
+- Games are searched for on IGDB and need [keys from Twitch](#games-and-igdb). You can add a platform and your playing time yourself.
 - Details that are uncertain are left empty, such as the year when a source only knows a later translation.
 - You are told if the work is already in the list, but can add it again.
 - **Fill in yourself** always works, also when nothing is found or a source is down.
@@ -63,6 +73,19 @@ An entry you add from a match on TMDB keeps the image and links of that match. I
 Google Books is optional and off by default. To turn it on, enable the Books API in the [Google Cloud console](https://console.cloud.google.com/apis/library/books.googleapis.com), create an API key restricted to that API, add it to `.env` as `GOOGLE_BOOKS_KEY` and restart. The key stays on the server. Your daily quota is shown in the console.
 
 Google's [branding rules](https://developers.google.com/books/branding) and [terms](https://developers.google.com/terms) decide how the matches are shown. They are listed on their own with Google's logo and a link to each book, in Google's order, and are not merged with the other sources. Covers from Google are only shown in the search and never saved. The cover for your list comes from Open Library, if it has one. The year of a Google match is that of the edition, so it is shown but not filled in.
+
+#### Games and IGDB
+
+Games work without any keys: you can import them and fill them in yourself. With keys from Twitch, which owns [IGDB](https://www.igdb.com/), you can also search for games, and covers, release years, developers and links are looked up in the background.
+
+1. Create a Twitch account and turn on two-factor authentication. Twitch requires it.
+2. Register an application in the [Twitch developer console](https://dev.twitch.tv/console/apps). Use `https://localhost` as the OAuth redirect URL. It is required but never used. Set the client type to **Confidential**.
+3. Choose **New Secret**, and add the client ID and the secret to `.env` as `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET`.
+4. Restart.
+
+The keys stay on the server. IGDB is [free for non-commercial use](https://api-docs.igdb.com/#account-creation). It asks commercial partners for visible credit, and Culturo always gives it under **About the site and sources**.
+
+An imported game only gets a cover when the name matches exactly and the platform does not contradict it. If several games share the name, such as an original and its remake, it gets none unless one fits the platform better or is clearly better known. Choose one yourself under **Edit → Change image**.
 
 ### Links to TMDB and IMDb
 
@@ -76,10 +99,10 @@ Planned, but not supported yet:
 - **StoryGraph**: books you have read.
 - **Films from Trakt**: only series are imported today.
 - **Duplicate check between sources**: needed for the above, so that a film in both Letterboxd and IMDb is only listed once.
-- **Year in review**: a summary at the top of each year, with the number of films, series and books compared to the year before, minutes watched, pages read, average rating and how the ratings are spread, favourites, the busiest month, and the names that come back most often. Running times and page counts are not saved today, so they will have to be fetched or imported first.
+- **Year in review**: a summary at the top of each year, with the number of films, series, books and games compared to the year before, minutes watched, pages read, hours played, average rating and how the ratings are spread, favourites, the busiest month, and the names that come back most often. Your own playing times are saved when you import games. Running times and page counts are not saved today, so they will have to be fetched or imported first.
 - **Link previews**: an image with the year and some of its posters when you share a link to your list.
-- **Comments**: a short note of your own on an entry. You choose whether visitors can see it.
-- **Games**: a fourth type, for games you feel done with. First adding by hand, with search, covers and approximate playing times from IGDB, then import from HowLongToBeat, with your own playing times, and after that Grouvee. Backloggd may follow, if it offers an export.
+- **Comments**: a short note of your own on an entry. You choose whether visitors can see it. Review notes from HowLongToBeat could then be imported too.
+- **More sources for games**: import from Grouvee. Backloggd may follow, if it offers an export. Approximate playing times from IGDB, for games without a time of your own.
 
 ## Make it yours
 
@@ -215,6 +238,7 @@ Neither `data/` nor `.env` is tracked by git. Keep it that way.
 
 - Film and series posters come from TMDB. They are fetched again after 150 days, because TMDB allows images to be stored for at most six months.
 - Book covers come from Open Library, also for books found in Libris or Google Books.
+- Game covers come from IGDB. They are saved on your server, so visitors never load anything from IGDB.
 - You can choose another image for any entry under **Edit → Change image**.
 - To look up Swedish book titles, select books on `/edit` and choose **Get Swedish title**. Titles come from Libris and are only filled in when the original title matches exactly. Titles you have already filled in are never overwritten. The settings for Swedish titles are only shown when the site is in Swedish or the list already has Swedish titles.
 
@@ -228,6 +252,8 @@ The server is `server.js` and `lib/`, the page is `public/` and the texts are in
 ## Credits
 
 This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB. Keep that notice on the site if you use a TMDB token.
+
+Covers and details about games come from [IGDB.com](https://www.igdb.com/).
 
 The typeface is Familjen Grotesk, under the [SIL Open Font License](public/fonts/OFL.txt). Icons are from [Lucide](https://lucide.dev/), under the ISC license.
 

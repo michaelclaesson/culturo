@@ -9,7 +9,7 @@
   --shell: light-dark(#DDE2E8, #17191D); --shell-ink: light-dark(#17191D, #DDE2E8);
   --ground: light-dark(#FFFFFF, #23262C); --raised: light-dark(#FFFFFF, #2E323A);
   --ink: light-dark(#17191D, #FFFFFF); --soft: light-dark(#5D626B, #B4BAC4); --line: light-dark(#E3E5E9, #434852);
-  --film: light-dark(#A8432A, #F2A48C); --series: light-dark(#1F6B5C, #7FD0BD); --book: light-dark(#17191D, #FFFFFF);
+  --film: light-dark(#A8432A, #F2A48C); --series: light-dark(#1F6B5C, #7FD0BD); --book: light-dark(#17191D, #FFFFFF); --game: light-dark(#5B3FB8, #A99BFF);
   --star: light-dark(#A86A12, #F0B94D); --danger: light-dark(#B3202C, #FF9A9A);
   --logo-accent: light-dark(#A8432A, #F2A48C);
   --side: clamp(0px, 3vw, 3rem); --pad: clamp(1rem, 3vw, 2.5rem); --gutter: calc(var(--side) + var(--pad));
@@ -18,7 +18,7 @@
 :root[data-palette=pink] {
   --trigger: #35B8D0; --on-trigger: #17191D;
   --shell: light-dark(#F6AFC7, #17191D); --shell-ink: light-dark(#17191D, #F6AFC7);
-  --film: light-dark(#C6257B, #FF8FC0); --series: light-dark(#007A91, #4FD0E6);
+  --film: light-dark(#C6257B, #FF8FC0); --series: light-dark(#007A91, #4FD0E6); --game: light-dark(#5B3FB8, #A99BFF);
   --star: light-dark(#DB3F93, #FF7DB6);
   --logo-accent: light-dark(#C6257B, #FF7DB6);
 }
@@ -90,7 +90,7 @@ h1 { min-height: .82em; color: var(--shell-ink); margin: 0 0 0 -.04em; font-size
 #search { width: 14rem; min-width: 0; min-height: 2.5rem; padding: 0 .9rem; border: 1px solid var(--line); border-radius: 99px; background: var(--raised); }
 #search::placeholder { color: var(--soft); opacity: 1; }
 
-.film { --c: var(--film); } .series { --c: var(--series); } .book { --c: var(--book); }
+.film { --c: var(--film); } .series { --c: var(--series); } .book { --c: var(--book); } .game { --c: var(--game); }
 
 /* Listan: betyget styr hur stor titeln blir */
 main { padding: .75rem var(--gutter) 0; }
@@ -262,6 +262,14 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 
 /* Här får ikonerna inte plats bredvid orden i filtret. */
 @media (max-width: 30rem) { .types .type-icon { display: none; } }
+/* Fem knappar med antal ryms inte på en rad på en telefon. Antalet står då under ordet, och bara ordet stryks under. */
+@media (max-width: 40rem) {
+  .types { gap: clamp(.9rem, 4vw, 1.75rem); }
+  .types button { display: grid; grid-template-columns: auto 1fr; justify-items: start; align-items: center; align-content: center; min-width: 2.75rem; }
+  .types small { grid-area: 2 / 1 / auto / -1; }
+  .types button[aria-pressed=true] { text-decoration: none; }
+  .types button[aria-pressed=true] > span { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: .3em; }
+}
 @media (max-width: 46rem) {
   .controls { position: static; }
   .admin-tools { order: 1; flex: 0 0 100%; margin-top: .75rem; }

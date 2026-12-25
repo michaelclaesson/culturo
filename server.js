@@ -7,6 +7,7 @@ import { Store, InputError } from './lib/store.js';
 import { Languages } from './lib/languages.js';
 import { Posters } from './lib/posters.js';
 import { Links } from './lib/links.js';
+import { Games, Igdb } from './lib/igdb.js';
 import { TOOL, fillPage } from './lib/brand.js';
 import { readMatomo } from './lib/matomo.js';
 import { Search } from './lib/search.js';
@@ -22,7 +23,7 @@ const MIME = {
   '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
 };
 
-export function createApp({ dataDir, password, posterOptions, googleKey = null, matomo = null }) {
+export function createApp({ dataDir, password, posterOptions, googleKey = null, twitch = null, matomo = null }) {
   if (!password || password.length < 12) throw new Error('ADMIN_PASSWORD must be set and at least 12 characters long.');
   const store = new Store(dataDir), languages = new Languages(dataDir);
   // En besökare kan ha valt ett annat språk än sidans under kugghjulet.
@@ -31,12 +32,17 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
     return languages.get(languages.has(own) ? own : store.settings.language);
   };
 
-  const posters = new Posters(dataDir, { ...posterOptions, getItems: () => store.all() });
+  const igdb = new Igdb({ ...twitch, ...(posterOptions?.fetch && { fetch: posterOptions.fetch }) });
+  const games = new Games(dataDir, { igdb, getItems: () => store.all() });
+  const posters = new Posters(dataDir, { ...posterOptions, games, getItems: () => store.all() });
   const links = new Links(dataDir, { posters, getItems: () => store.all() });
-  const search = new Search({ posters, googleKey, fetch: posterOptions?.fetch });
-  if (posterOptions) { posters.start(); links.start(); }
-  const syncWorks = () => { if (posterOptions) { posters.sync(); links.sync(); } };
-  const withExtras = i => ({ ...i, poster: posters.fileFor(i), links: links.for(i) });
+  const search = new Search({ posters, igdb, googleKey, fetch: posterOptions?.fetch });
+  if (posterOptions) { posters.start(); links.start(); games.start(); }
+  const syncWorks = () => { if (posterOptions) { posters.sync(); links.sync(); games.sync(); } };
+  const extras = i => ({ poster: posters.fileFor(i), links: links.for(i), ...games.for(i) });
+  const withExtras = i => ({ ...i, ...extras(i) });
+  // Den valda träffen lämnar aldrig servern, men behövs för att hitta bilden och länkarna till besökare.
+  const forVisitors = i => ({ ...i, ...extras(store.view(i.id)) });
 
   // Filen saknas om bara anno.json har flyttats. Visa då standardlogotypen.
   const logoFile = () => {
@@ -124,7 +130,7 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
     if (route === 'GET /api/items')
       return send(req, res, 200, {
         admin, settings: admin ? store.settings : store.publicSettings(),
-        items: (admin ? store.all() : store.public()).map(withExtras),
+        items: admin ? store.all().map(withExtras) : store.public().map(forVisitors),
       }, noStore);
 
     if (route === 'POST /api/login') {
@@ -157,13 +163,13 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
         } catch (e) {
           if (e instanceof InputError) throw e;
           console.error(e.message);
-          return send(req, res, 502, { error: t(e.key ?? 'error.tmdb') });
+          return send(req, res, 502, { error: t(e.key ?? (b.type === 'game' ? 'error.igdb' : 'error.tmdb')) });
         }
       }
       if (route === 'PUT /api/settings') return send(req, res, 200, store.configure(await body(req)), noStore);
       if (route === 'GET /api/posters') {
         const { pending, error } = posters.status();
-        return send(req, res, 200, { pending, links: links.pending(), error: error && t(error) }, noStore);
+        return send(req, res, 200, { pending: Math.max(pending, games.pending()), links: links.pending(), error: error && t(error) }, noStore);
       }
       if (route === 'POST /api/posters/search' || route === 'PUT /api/posters') {
         const b = await body(req);
@@ -263,11 +269,11 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
     const stats = page && pathname !== '/edit' ? matomo : null;
     const forbidden = pathname === '/edit' && !admin;
     send(req, res, forbidden ? 403 : 200, page ? fillPage(fs.readFileSync(file, 'utf8'), { ...store.settings, logo: logoFile() && store.settings.logo },
-      { matomo: stats, assets: `/v-${version()}`, language, siteLanguage: languages.get(store.settings.language).code, languages: languages.list(), google: !!googleKey }) : fs.readFileSync(file), {
+      { matomo: stats, assets: `/v-${version()}`, language, siteLanguage: languages.get(store.settings.language).code, languages: languages.list(), google: !!googleKey, igdb: igdb.ready }) : fs.readFileSync(file), {
       'Content-Type': MIME[ext] ?? 'application/octet-stream',
       ...(stats && { 'Content-Security-Policy': CSP.replace(/(script|img|connect)-src 'self'/g, `$& ${stats.origin}`) }),
       // Bildväljaren visar förslag direkt från källorna, och en vald logotyp läses in som data:. Besökare laddar aldrig något utifrån.
-      ...(pathname === '/edit' && admin && { 'Content-Security-Policy': CSP.replace("img-src 'self'", "img-src 'self' data: https://image.tmdb.org https://covers.openlibrary.org https://archive.org https://*.archive.org" + (googleKey ? ' https://books.google.com' : '')) }),
+      ...(pathname === '/edit' && admin && { 'Content-Security-Policy': CSP.replace("img-src 'self'", "img-src 'self' data: https://image.tmdb.org https://covers.openlibrary.org https://archive.org https://*.archive.org" + (googleKey ? ' https://books.google.com' : '') + (igdb.ready ? ' https://images.igdb.com' : '')) }),
       // En sida som var öppen under en uppdatering kan fråga efter en gammal version. Det svaret får inte sparas.
       ...(asset && { 'Cache-Control': asset[1] === version() ? 'public, max-age=31536000, immutable' : 'no-store' }),
       ...(ext === '.woff2' && { 'Cache-Control': 'public, max-age=31536000' }),
@@ -289,6 +295,7 @@ if (import.meta.main ?? process.argv[1] === import.meta.filename) {
     password: process.env.ADMIN_PASSWORD,
     posterOptions: { token: process.env.TMDB_TOKEN?.trim() },
     googleKey: process.env.GOOGLE_BOOKS_KEY?.trim() || null,
+    twitch: { id: process.env.TWITCH_CLIENT_ID?.trim(), secret: process.env.TWITCH_CLIENT_SECRET?.trim() },
     matomo: readMatomo(process.env),
   });
   app.listen(port, process.env.HOST || '127.0.0.1', () => console.log(`${TOOL} is running at http://localhost:${port}`));

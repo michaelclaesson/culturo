@@ -2,7 +2,10 @@ import { t, lang, siteLanguage, languages, explain } from './i18n.js';
 import { Problem } from './translate.js';
 
 const $ = s => document.querySelector(s);
-const TYPES = ['', 'film', 'series', 'book'];
+const TYPES = ['', 'film', 'series', 'book', 'game'];
+// Bara filmer och serier finns på TMDB. En vald träff gäller bara så länge posten har kvar sin typ.
+const onTmdb = type => type === 'film' || type === 'series';
+const refFits = (type, ref) => !!ref && (type === 'game' ? ref.startsWith('game/') : onTmdb(type) && !ref.startsWith('game/'));
 const SITE = document.title; // Servern har fyllt i sidans namn.
 const editing = location.pathname === '/edit';
 $('#to-edit').hidden = editing;
@@ -82,7 +85,13 @@ const type = i => t(`type.${i.type}`);
 // Säsonger och omtittar från importen är koder. Det man själv har skrivit visas som det är.
 function detailOf(i) {
   const code = /^@(rewatch|specials|seasons)(?: (.+))?$/.exec(i.detail ?? '');
+  if (code?.[1] === 'rewatch' && i.type === 'game') return t('detail.replay');
   return code ? t(`detail.${code[1]}`, code[2] ? { seasons: code[2], n: /^\d+$/.test(code[2]) ? 1 : 2 } : {}) : i.detail;
+}
+// Speltiden sparas i minuter. I listan räcker hela timmar.
+function playTime(minutes) {
+  const [value, unit] = minutes < 60 ? [minutes, 'minute'] : [Math.round(minutes / 60), 'hour'];
+  return new Intl.NumberFormat(lang, { style: 'unit', unit, unitDisplay: 'short' }).format(value);
 }
 const alive = i => state.status === 'deleted' ? i.deleted : !i.deleted;
 const STATUS = { undated: i => !i.date, unrated: i => i.rating == null, unsure: i => i.unsure, edited: i => i.edited, hidden: i => i.hidden };
@@ -100,17 +109,18 @@ function current() {
   const words = state.search.toLocaleLowerCase(lang).split(/\s+/).filter(Boolean);
   const inYear = state.items.filter(i => alive(i) && (!STATUS[state.status] || STATUS[state.status](i))
     && (state.year === 'all' || yearOf(i) === state.year)
-    && words.every(w => `${i.title} ${i.titleSv ?? ''} ${i.creator ?? ''} ${detailOf(i) ?? ''}`.toLocaleLowerCase(lang).includes(w)));
+    && words.every(w => `${i.title} ${i.titleSv ?? ''} ${i.creator ?? ''} ${detailOf(i) ?? ''} ${i.platform ?? ''}`.toLocaleLowerCase(lang).includes(w)));
   return { inYear, rows: inYear.filter(i => !state.type || i.type === state.type).sort(compare) };
 }
 
 // --- Visning ---
 const STAR = [0, 1, 2, 3, 4].map(i => `M${i * 20 + 10} 1l2.7 5.9 6.4.7-4.8 4.3 1.4 6.3-5.7-3.2-5.7 3.2 1.4-6.3L${i * 20 + .9} 7.6l6.4-.7z`).join('');
-// Tv, filmremsa och bok: Lucide, lucide.dev, ISC-licens, © Lucide Contributors. Rektanglarna är omskrivna till path, så att varje ikon är ett enda element.
+// Tv, filmremsa, bok och handkontroll: Lucide, lucide.dev, ISC-licens, © Lucide Contributors. Rektanglar och linjer är omskrivna till path, så att varje ikon är ett enda element.
 const ICONS = {
   film: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM7 3v18M3 7.5h4M3 12h18M3 16.5h4M17 3v18M17 7.5h4M17 16.5h4',
   series: 'M17 2l-5 5-5-5M4 7h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z',
   book: 'M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z',
+  game: 'M6 11h4M8 9v4M15 12h.01M18 10h.01M17.32 5H6.68a4 4 0 0 0-3.978 3.59l-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258q-.01-.075-.017-.151A4 4 0 0 0 17.32 5',
 };
 const typeIcon = v => svg('0 0 24 24', ICONS[v], 'type-icon');
 function starsEl(r) {
@@ -196,7 +206,7 @@ function ratingCell(i) {
 }
 
 function rowEl(i) {
-  const meta = [i.creator, detailOf(i), i.released].filter(v => v != null && v !== '').map(v => el('span', {}, String(v)));
+  const meta = [i.creator, detailOf(i), i.released, ...(i.type === 'game' ? [i.platform, i.minutes && playTime(i.minutes)] : [])].filter(v => v != null && v !== '').map(v => el('span', {}, String(v)));
   // Den andra titeln står under, så att båda alltid går att se.
   const name = titleOf(i);
   if (i.titleSv && i.titleSv !== i.title) meta.unshift(name === i.title ? el('span', { class: 'swedish', lang: 'sv' }, i.titleSv) : el('span', { class: 'original' }, i.title));
@@ -291,7 +301,7 @@ function render(fresh = false) {
   const { inYear, rows } = current();
   $('#types').replaceChildren(...TYPES.filter(shown).map(v => el('button',
     { type: 'button', class: v, 'data-key': v || 'all', 'aria-pressed': String(state.type === v), onclick: () => go({ type: v }) },
-    v && typeIcon(v), t(`types.${v || 'all'}`), ' ', el('small', {}, String(v ? inYear.filter(i => i.type === v).length : inYear.length)))));
+    v && typeIcon(v), el('span', {}, t(`types.${v || 'all'}`)), ' ', el('small', {}, String(v ? inYear.filter(i => i.type === v).length : inYear.length)))));
   $('#sorts').replaceChildren(...['rating', 'date'].map(v => {
     const on = state.sort === v;
     return el('button', { type: 'button', 'data-key': v, class: on && state.asc ? 'asc' : null, 'aria-pressed': String(on),
@@ -316,7 +326,7 @@ function render(fresh = false) {
   renderBulk(rows);
 }
 
-const lacksLinks = i => i.type !== 'book' && !(i.links?.tmdb && i.links.imdb);
+const lacksLinks = i => onTmdb(i.type) && !(i.links?.tmdb && i.links.imdb);
 function renderBulk(rows = current().rows) {
   const n = state.selected.size, gone = state.status === 'deleted';
   $('#bulk').hidden = !n;
@@ -425,11 +435,12 @@ $('#logout').onclick = attempt(async () => { await api('POST', '/api/logout', {}
 // --- Sök fram ett verk ---
 const plain = s => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/&/g, ' and ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const namesOf = i => [i.title, i.titleSv, i.original].map(plain).filter(Boolean);
-// Poster som redan finns för samma verk. Har båda ett id på TMDB avgör det, annars titel, år och för böcker författare.
+// Poster som redan finns för samma verk. Har båda ett id på TMDB eller IGDB avgör det, annars titel, år och för böcker författare.
 function already(work) {
   const names = namesOf(work), authors = new Set(plain(work.creator).split(' ').filter(w => w.length > 2));
   return names.length ? state.items.filter(i => {
     if (i.deleted || i.type !== work.type) return false;
+    if (i.type === 'game' && work.ref && i.ref) return i.ref === work.ref;
     if (work.ref && i.links?.tmdb) return i.links.tmdb.endsWith(`.org/${work.ref}`);
     if (!namesOf(i).some(n => names.includes(n))) return false;
     if (i.type === 'book') return !authors.size || !i.creator || plain(i.creator).split(' ').some(w => authors.has(w));
@@ -543,7 +554,7 @@ $('#find-again').onclick = () => { $('#editor').close(); $('#finder').showModal(
 function showDuplicates() {
   const f = $('#editor-form').elements, box = $('#duplicate');
   const found = editItem ? [] : already({ type: f.type.value, title: f.title.value, titleSv: f.titleSv.value, original: chosen?.original, creator: f.creator.value,
-    released: f.released.value ? Number(f.released.value) : null, ref: f.type.value !== 'book' && f.linked.checked ? chosen?.ref : null });
+    released: f.released.value ? Number(f.released.value) : null, ref: refFits(f.type.value, chosen?.ref) && f.linked.checked ? chosen.ref : null });
   const when = i => [i.date ?? t('item.noDate'), detailOf(i), i.rating != null && t('rating.of', { rating: grade(i.rating) })].filter(Boolean).join(', ');
   const text = found.length ? t('find.duplicate', { when: found.sort((a, b) => (b.date ?? '') < (a.date ?? '') ? -1 : 1).slice(0, 3).map(when).join('; ') }) : '';
   if (box.textContent !== text) box.textContent = text;
@@ -560,6 +571,8 @@ function openEditor(item, work = null, start = {}) {
   for (const k of ['title', 'titleSv', 'creator', 'released', 'url']) f[k].value = from[k] ?? '';
   f.detail.value = item ? detailOf(item) ?? '' : '';
   f.type.value = from.type ?? 'film';
+  f.platform.value = from.platform ?? '';
+  f.playTime.value = clock(from.minutes);
   showDate(item ? item.date : localToday());
   f.rating.value = item?.rating ?? '';
   $('#editor-rating').replaceChildren(ratingPicker(t('rating.label'), item?.rating, v => { f.rating.value = v ?? ''; }));
@@ -573,7 +586,7 @@ function openEditor(item, work = null, start = {}) {
     $('#chosen-text').replaceChildren(el('strong', {}, work.title), el('span', { class: 'out' }, ...out));
   }
   // Kopplingen styr bild och länkar. Den går att ta bort om man valde fel.
-  $('#linked').hidden = !(item ?? work)?.ref;
+  showTypeFields();
   f.linked.checked = true;
   if (item) $('#editor-poster').replaceChildren(posterEl(item));
   $('#editor-delete').hidden = !item || item.deleted;
@@ -585,6 +598,21 @@ function openEditor(item, work = null, start = {}) {
   // Resten är ifyllt, så börja där man själv ska svara.
   if (work) f.day.focus({ preventScroll: true });
 }
+// Speltiden skrivs som timmar och minuter, till exempel 11:04. Bara timmar går också bra.
+const clock = minutes => minutes ? `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}` : '';
+function clockMinutes(text) {
+  const [h, m = 0] = text.trim().split(':').map(Number);
+  return h * 60 + m || null;
+}
+function showTypeFields() {
+  const f = $('#editor-form').elements, game = f.type.value === 'game';
+  $('#game-fields').hidden = !game;
+  // Ett dolt fält med fel innehåll får inte hindra att man sparar.
+  f.platform.disabled = f.playTime.disabled = !game;
+  $('#linked').hidden = !refFits(f.type.value, (editItem ?? chosen)?.ref);
+  $('#linked span').textContent = t(game ? 'editor.linkedGame' : 'editor.linked');
+}
+$('#editor-form').elements.type.addEventListener('input', showTypeFields);
 for (const k of ['title', 'titleSv', 'type', 'creator', 'released', 'linked']) $('#editor-form').elements[k].addEventListener('input', showDuplicates);
 const localToday = () => new Date().toLocaleDateString('sv-SE');
 $('#open-new').onclick = openFinder;
@@ -595,6 +623,7 @@ $('#editor-form').addEventListener('submit', async e => {
     title: f.title.value.trim(), titleSv: f.titleSv.value.trim() || null, type: f.type.value, date: pickedDate(), creator: f.creator.value.trim() || null,
     released: f.released.value ? Number(f.released.value) : null, detail: f.detail.value.trim() || null,
     url: f.url.value.trim() || null, rating: f.rating.value ? Number(f.rating.value) : null,
+    platform: f.type.value === 'game' ? f.platform.value.trim() || null : null, minutes: f.type.value === 'game' ? clockMinutes(f.playTime.value) : null,
   };
   const visible = f.visible.checked;
   if (editItem?.ref && !f.linked.checked) set.ref = null;
@@ -605,8 +634,9 @@ $('#editor-form').addEventListener('submit', async e => {
       const body = { ...(Object.keys(set).length && { set }), ...(visible === !!editItem.hidden && { action: visible ? 'show' : 'hide' }) };
       if (Object.keys(body).length) await patch([editItem.id], body);
     } else {
-      const work = chosen && { isbn: set.type === 'book' ? chosen.isbn : null, ...(chosen.ref && set.type !== 'book' && f.linked.checked && { ref: chosen.ref }),
+      const work = chosen && { isbn: set.type === 'book' ? chosen.isbn : null, ...(refFits(set.type, chosen.ref) && f.linked.checked && { ref: chosen.ref }),
         ...(chosen.cover && set.type === 'book' && { poster: `ol:${chosen.cover}` }) };
+      if (set.type !== 'game') { delete set.platform; delete set.minutes; }
       const made = await api('POST', '/api/items', { ...set, ...work });
       state.items.push(made);
       if (!visible) await patch([made.id], { action: 'hide' });
@@ -930,7 +960,7 @@ $('#settings-form').onsubmit = async e => {
 };
 
 // --- Import ---
-const NAMES = { letterboxd: 'Letterboxd', goodreads: 'Goodreads', trakt: 'Trakt' };
+const NAMES = { letterboxd: 'Letterboxd', goodreads: 'Goodreads', trakt: 'Trakt', howlongtobeat: 'HowLongToBeat' };
 let batches = [];
 function resetImport() {
   batches = [];
@@ -949,11 +979,12 @@ async function previewFiles(list) {
     if (!found.length) throw new Problem('error.importNothing');
     for (const b of found) {
       b.result = await api('POST', '/api/import', { ...b, dry: true, full: true });
-      const r = b.result, unsure = b.items.filter(i => i.unsure).length;
+      const r = b.result, unsure = b.items.filter(i => i.unsure).length, undated = b.items.filter(i => !i.date).length;
       const parts = ['added', 'updated', 'unchanged'].map(k => t(`import.${k}`, { n: r[k] }));
       if (r.keptDeleted) parts.push(t('import.keptDeleted', { n: r.keptDeleted }));
       $('#preview').append(el('section', {}, el('h3', {}, NAMES[b.source]), el('p', {}, parts.join(', ')),
         unsure ? el('p', {}, t('import.unsure', { n: unsure })) : null,
+        undated ? el('p', {}, t('import.undated', { n: undated })) : null,
         r.removed ? el('label', {}, el('input', { type: 'checkbox', checked: b.full, onchange: e => { b.full = e.target.checked; } }),
           el('span', {}, t('import.remove', { n: r.removed }))) : null));
     }

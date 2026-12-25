@@ -147,6 +147,7 @@
     <button type="button" data-find="film">{{t.type.film}}</button>
     <button type="button" data-find="series">{{t.type.series}}</button>
     <button type="button" data-find="book">{{t.type.book}}</button>
+    <button type="button" data-find="game">{{t.type.game}}</button>
   </div>
   <form id="finder-form" class="inline"><input name="q" type="search" required maxlength="300" autocomplete="off" autofocus><button class="btn solid">{{t.action.search}}</button></form>
   <div class="results">
@@ -171,7 +172,7 @@
     <label>{{t.editor.title}} <input name="title" required maxlength="500"></label>
     <label data-swedish>{{t.editor.titleSv}} <input name="titleSv" maxlength="500"></label>
     <div class="pair">
-      <label>{{t.editor.type}} <select name="type"><option value="film">{{t.type.film}}</option><option value="series">{{t.type.series}}</option><option value="book">{{t.type.book}}</option></select></label>
+      <label>{{t.editor.type}} <select name="type"><option value="film">{{t.type.film}}</option><option value="series">{{t.type.series}}</option><option value="book">{{t.type.book}}</option><option value="game">{{t.type.game}}</option></select></label>
       <div class="field"><span>{{t.rating.label}}</span><input type="hidden" name="rating"><span id="editor-rating"></span></div>
     </div>
     <div class="field">
@@ -183,6 +184,10 @@
     <div class="pair">
       <label>{{t.editor.creator}} <input name="creator" maxlength="300"></label>
       <label>{{t.editor.released}} <input name="released" type="number" inputmode="numeric" min="-2999" max="2999"></label>
+    </div>
+    <div class="pair" id="game-fields" hidden>
+      <label>{{t.editor.platform}} <input name="platform" maxlength="100"></label>
+      <label>{{t.editor.playTime}} <input name="playTime" pattern="[0-9]{1,5}(:[0-5][0-9])?" maxlength="8" title="{{t.editor.playTimeFormat}}"></label>
     </div>
     <label>{{t.editor.detail}} <input name="detail" maxlength="300"></label>
     <label>{{t.editor.url}} <input name="url" type="url" maxlength="1000"></label>
@@ -205,6 +210,7 @@
     <dt>Letterboxd</dt><dd>{{t.import.letterboxd}}</dd>
     <dt>Goodreads</dt><dd>{{t.import.goodreads}}</dd>
     <dt>Trakt</dt><dd>{{t.import.trakt}}</dd>
+    <dt>HowLongToBeat</dt><dd>{{t.import.howlongtobeat}}</dd>
   </dl>
   <label class="drop" id="drop"><input type="file" id="files" multiple accept=".zip,.csv,.json"><span>{{t.import.drop}}</span></label>
   <p class="error" role="alert"></p>
@@ -287,6 +293,9 @@
   <h3>{{t.types.book}}</h3>
   <p>{{t.about.covers}} {{t.about.books}} <span data-swedish>{{t.about.libris}}</span></p>
   <!--google--><p>{{t.about.google}}</p><!--/google-->
+  <!--igdb--><h3>{{t.types.game}}</h3>
+  <!-- IGDB asks for visible credit in a fixed place. -->
+  <p>{{t.about.igdb}}</p><!--/igdb-->
   <div class="actions"><button type="button" class="btn" data-close>{{t.action.close}}</button></div>
 </dialog>
 <noscript>{{t.noscript}}</noscript>

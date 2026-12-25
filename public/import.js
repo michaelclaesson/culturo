@@ -1,4 +1,4 @@
-// Läser exportfiler från Letterboxd, Goodreads och Trakt direkt i webbläsaren.
+// Läser exportfiler från Letterboxd, Goodreads, Trakt och HowLongToBeat direkt i webbläsaren.
 
 import { Problem } from './translate.js';
 
@@ -89,6 +89,39 @@ export function goodreads(rows) {
   });
 }
 
+// "11:04:15" är timmar, minuter och sekunder. "--" betyder att tiden saknas.
+function playMinutes(v) {
+  const [, h, m, s] = /^(\d+):(\d{1,2}):(\d{1,2})$/.exec(String(v ?? '').trim()) ?? [];
+  const seconds = h === undefined ? 0 : h * 3600 + m * 60 + Number(s);
+  return seconds ? Math.max(1, Math.round(seconds / 60)) : null;
+}
+
+export function howlongtobeat(rows) {
+  // Filen har inget id. Nyckeln är titel och plattform, eftersom de ligger fast när man ändrar datum, betyg eller tid.
+  // Samma spel två gånger på samma plattform numreras i den ordning de lades till på HowLongToBeat. Alla rader räknas,
+  // även de som inte är klara, så att numret inte ändras när man spelar klart. En ny omgång får nästa nummer.
+  const name = r => `${r.Title.trim()}|${(r.Platform ?? '').trim()}`, count = new Map(), keys = new Map();
+  for (const r of [...rows].sort((a, b) => (a.Added ?? '') < (b.Added ?? '') ? -1 : (a.Added ?? '') > (b.Added ?? '') ? 1 : 0)) {
+    const n = (count.get(name(r)) ?? 0) + 1;
+    count.set(name(r), n);
+    keys.set(r, n > 1 ? `${name(r)}|${n}` : name(r));
+  }
+  const marked = v => String(v ?? '').trim().toUpperCase() === 'X';
+  return rows.filter(r => r.Title.trim() && marked(r.Completed) && !marked(r.Retired)).map(r => {
+    const date = isoDate(r['Completion Date']), day = date && new Date(date + 'T00:00:00Z');
+    // Tiderna är alternativ för samma omgång, från bara huvudspåret till allt. De summeras aldrig, utan den längsta gäller.
+    // Progress räknas inte: det är en löpande räknare på vägen, inte tiden det tog att bli klar.
+    const times = ['Main Story', 'Main + Sides', 'Completionist', 'Co-Op', 'Multi-Player'].map(k => playMinutes(r[k])).filter(Boolean);
+    return {
+      key: keys.get(r), type: 'game', title: r.Title.trim(), platform: (r.Platform ?? '').trim() || null,
+      // Utan slutdatum blir posten utan datum. Det går inte att gissa när spelet blev klart.
+      date: day && !isNaN(day) && day.toISOString().startsWith(date) ? date : null,
+      rating: stars(r.Review / 20), minutes: times.length ? Math.max(...times) : null,
+      detail: (r.Playthrough ?? '').trim() === 'Replay' ? '@rewatch' : null,
+    };
+  });
+}
+
 // Sparas som en kod, så att texten kan visas på sidans språk.
 function seasonsText(nums) {
   const s = [...nums].sort((a, b) => a - b), parts = [];
@@ -159,7 +192,7 @@ const arrays = v => Array.isArray(v) ? [v] : v && typeof v === 'object' ? Object
 
 // files: [{name, text}]. Ger en import per källa som hittades.
 export function detect(files) {
-  const lb = {}, gr = [], tr = [];
+  const lb = {}, gr = [], tr = [], hl = [];
   let sawTrakt = false;
   for (const { name, text } of files) {
     // Letterboxd lägger borttagna poster i egna mappar i zip-filen.
@@ -174,6 +207,7 @@ export function detect(files) {
     }
     const rows = parseCSV(text), cols = Object.keys(rows[0] ?? {});
     if (cols.includes('Exclusive Shelf')) gr.push(...rows);
+    else if (['Title', 'Platform', 'Completed', 'Completion Date', 'Playthrough'].every(c => cols.includes(c))) hl.push(...rows);
     else if (cols.includes('Watched Date') && !cols.includes('Review')) lb.diary = rows;
     else if (cols.includes('Letterboxd URI') && /ratings[^/]*\.csv$/i.test(name)) lb.ratings = rows;
     else if (cols.includes('Letterboxd URI') && /watched[^/]*\.csv$/i.test(name)) lb.watched = rows;
@@ -183,6 +217,7 @@ export function detect(files) {
   if (gr.length) out.push({ source: 'goodreads', items: goodreads(gr), full: true });
   // Trakt delar upp historiken i flera filer, så vi vet aldrig säkert att allt är med.
   if (sawTrakt) out.push({ source: 'trakt', items: trakt(tr), full: false });
+  if (hl.length) out.push({ source: 'howlongtobeat', items: howlongtobeat(hl), full: true });
   return out.filter(o => o.items.length);
 }
 
