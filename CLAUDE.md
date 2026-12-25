@@ -28,6 +28,7 @@ Requires Node 22 or later. There are no dependencies and no build step. Keep it 
 - `server.js`: routes, login and page rendering.
 - `lib/store.js`: the list and settings in `data/anno.json`. Each entry has `src` (imported) and `edit` (the user's changes on top), so a new import never overwrites changes.
 - `lib/posters.js`, `lib/links.js`, `lib/details.js`, `lib/igdb.js`: images, links and details, looked up in the background and cached in `data/`.
+- `lib/pace.js`: spaces out the requests to TMDB, Open Library and IGDB.
 - `lib/search.js`, `lib/libris.js`: search when adding by hand.
 - `public/app.js`: both the public page and `/edit`.
 - `public/import.js`: reads export files in the browser.
@@ -40,6 +41,7 @@ Requires Node 22 or later. There are no dependencies and no build step. Keep it 
 - Tests never contact real services. Pass in a fake `fetch`.
 - Visitors must never load anything from other sites, except Matomo after they have accepted. Keys, hidden entries and hidden years must never leave the server.
 - Better no match than the wrong one when looking up images, links and details.
+- Respect the limits of each service. Every request to TMDB, Open Library and IGDB waits for its turn in `lib/pace.js`, and nothing is looked up in the background when `AUTO_FETCH=false`.
 - A temporary error must not be saved as a missing result.
 - Comments explain why, not what.
 - Update `README.md` when something changes for those who use or run the site.
