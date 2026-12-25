@@ -31,6 +31,7 @@ Requires Node 22 or later. There are no dependencies and no build step. Keep it 
 - `lib/search.js`, `lib/libris.js`: search when adding by hand.
 - `public/app.js`: both the public page and `/edit`.
 - `public/import.js`: reads export files in the browser.
+- `lib/share.js`, `public/share.js`: the image shown when a link is shared. The server decides what it contains, and the browser draws it on `/edit`.
 - `public/summary.js`: calculates the year in review.
 
 ## Rules

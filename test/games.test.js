@@ -19,12 +19,13 @@ const line = (title, o = {}) => [title, o.platform ?? 'PC', o.completed ?? 'X', 
 const read = (...lines) => detect([{ name: 'HLTB_Games.csv', text: [HEAD, ...lines].join('\n') }]);
 
 test('HowLongToBeat: only completed games, and rating, date, platform and replay are read correctly', () => {
-  const [{ source, full, items }] = read(line('Moss Realm', { review: '90', notes: 'secret', platform: 'PlayStation 5' }), line('Waiting', { completed: '' }), line('Abandoned', { retired: 'X' }),
+  const [{ source, full, items }] = read(line('Moss Realm', { review: '90', notes: 'Lovely', platform: 'PlayStation 5' }), line('Waiting', { completed: '' }), line('Abandoned', { retired: 'X' }),
     line('No date', { date: '', review: '0', play: 'Replay' }), line('Broken date', { date: '2024-02-31', review: '' }), line('Odd rating', { review: '73' }));
   assert.deepEqual([source, full], ['howlongtobeat', true]);
   assert.deepEqual(items.map(i => [i.title, i.date, i.rating, i.detail, i.platform]), [['Moss Realm', '2024-03-02', 4.5, null, 'PlayStation 5'],
     ['No date', null, null, '@rewatch', 'PC'], ['Broken date', null, null, null, 'PC'], ['Odd rating', '2024-03-02', 3.75, null, 'PC']]);
-  assert.ok(items.every(i => i.type === 'game') && !JSON.stringify(items).includes('secret'));
+  assert.ok(items.every(i => i.type === 'game'));
+  assert.deepEqual(items.map(i => i.comment), ['Lovely', undefined, undefined, undefined]);
   assert.deepEqual(read(line('Waiting', { completed: '' })), []);
 });
 

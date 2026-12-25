@@ -45,6 +45,8 @@ Files are read in your browser. You can import the same source as often as you l
 | HowLongToBeat | Export your games | The csv | Games marked as completed, with platform, rating and your own playing time. Backlog, games in progress and retired games are skipped. Without a completion date, the entry has no date. |
 
 
+Reviews from Letterboxd, Goodreads and HowLongToBeat are imported as [comments](#comments). Private notes from Goodreads are not.
+
 Entries flagged as uncertain are found under **Show → Uncertain date**. The date decides which year an entry belongs to. Entries without a date are only visible to you.
 
 Some details about HowLongToBeat:
@@ -52,7 +54,7 @@ Some details about HowLongToBeat:
 - Ratings are converted from 0–100 to 0–5, in quarter steps. 0 means no rating.
 - If a game has several playing times, such as main story and completionist, the longest is used. They are never added together. The time under Progress is not used, since it is a running count and not the time it took to finish.
 - The file has no id for each game, so an entry is recognised by its title and platform. If you change either on HowLongToBeat, the game is imported as a new entry. The same game twice on the same platform is numbered in the order you added them.
-- Review notes are not imported, since Culturo has no comments yet.
+- Review notes become [comments](#comments).
 
 ### Add by hand
 
@@ -97,6 +99,20 @@ Visitors see a summary at the top of each year with at least three titles: how m
 
 Running times, directors and creators come from TMDB and page counts from Open Library. They are looked up in the background. A page count is the median of the editions of a book. A series only counts with the seasons you have noted, such as `Season 2`. If something is unknown, the summary shows how many titles the total is based on. To get everything again, choose **Tools → Refetch data** and pick a year and a type. What you have filled in yourself is kept.
 
+### Share a year
+
+Choose **Share** next to the year to copy a link to it, or to open the share menu on a phone. Services such as Messenger and Slack then show the year, how many titles of each type it has, and an image with six of its top rated posters. A link to the whole list shows the name of the site instead. Hidden entries and years are never included.
+
+The images are drawn by your browser while `/edit` is open, a few seconds after a change, and saved in `data/share`. After an update or a restore, open `/edit` once to make them. Until then, links are shown with the theme's icon. A service may keep an image it has already fetched, so a link you shared earlier can show an older one.
+
+The services need the full address of the site. Behind a proxy, it must pass on the host name, see [Behind nginx](#behind-nginx).
+
+### Comments
+
+Write a comment or review of any length under **Edit**. Reviews are also imported from Letterboxd, Goodreads and HowLongToBeat. What you change yourself is kept when you import again. To find them, choose **Show → With a comment**.
+
+Only you can see comments, on `/edit`, until you turn on **Site settings → Comments → Show comments to visitors**. This applies to all comments, also imported ones.
+
 ### Roadmap
 
 Planned, but not supported yet:
@@ -105,8 +121,6 @@ Planned, but not supported yet:
 - **StoryGraph**: books you have read.
 - **Films from Trakt**: only series are imported today.
 - **Duplicate check between sources**: needed for the above, so that a film in both Letterboxd and IMDb is only listed once.
-- **Link previews**: an image with the year and some of its posters when you share a link to your list.
-- **Comments**: a short note of your own on an entry. You choose whether visitors can see it. Review notes from HowLongToBeat could then be imported too.
 - **More sources for games**: import from Grouvee. Backloggd may follow, if it offers an export. Approximate playing times from IGDB, for games without a time of your own.
 
 ## Make it yours
@@ -127,6 +141,7 @@ Log in with **Manage** at the top right of the page, and open **Tools → Site s
 | Swedish titles when available | Titles | Off |
 | Show first (the year shown first) | Years | Latest year |
 | Years to choose from | Years | All |
+| Show comments to visitors | Comments | Off |
 
 These settings are saved in `data/`, which is outside git, so updating the code never overwrites them.
 
@@ -195,6 +210,7 @@ The site runs on http://127.0.0.1:18090. Change the port in `compose.yaml`. Data
 
 Use HTTPS, and add these to the `location` that proxies to the site:
 
+    proxy_set_header Host $host;                # gives shared links the right address
     proxy_set_header X-Forwarded-Proto https;   # marks the login cookie as secure
     client_max_body_size 16m;                   # leaves room for large imports
 
@@ -209,6 +225,7 @@ Everything is in `data/`:
 | `data/brand` | Your logo, if you have added one |
 | `data/lang` | Your own translations, if you have added any |
 | `data/posters`, `data/posters.json` | Downloaded images and their index |
+| `data/share` | Images for shared links. Made again when you open `/edit` |
 | `data/details.json` | Running times, directors and page counts. Fetched again if removed |
 
 ### Back up

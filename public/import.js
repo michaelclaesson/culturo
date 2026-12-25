@@ -52,9 +52,23 @@ const int = v => /^-?\d+$/.test(String(v ?? '').trim()) ? Number(v) : null;
 const stars = v => { const n = Math.round(Number(v) * 4) / 4; return n >= 0.25 && n <= 5 ? n : null; };
 const isoDate = v => { const s = String(v ?? '').trim().replaceAll('/', '-'); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null; };
 
-export function letterboxd({ diary = [], ratings = [], watched = [] }) {
+// Letterboxd and Goodreads save reviews with some HTML. The rest of the item is left as it was if there is no text.
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+function comment(v) {
+  const text = String(v ?? '').replace(/\r\n?/g, '\n').replace(/<br\s*\/?>|<\/p>/gi, '\n').replace(/<\/?[a-z][^<>]*>/gi, '')
+    .replace(/&(?:#(\d{1,6})|(\w+));/g, (all, n, name) => n ? String.fromCodePoint(Number(n)) : Object.hasOwn(ENTITIES, name) ? ENTITIES[name] : all)
+    .replace(/\n{3,}/g, '\n\n').trim().slice(0, 20000);
+  return text ? { comment: text } : {};
+}
+
+export function letterboxd({ diary = [], ratings = [], watched = [], reviews = [] }) {
   const items = [], filmKey = r => `${r.Name}|${r.Year}`;
   const ratingOf = new Map(ratings.map(r => [filmKey(r), stars(r.Rating)]));
+  // A review of a diary entry has the same link. Others belong to the film itself.
+  const reviewOf = new Map(reviews.map(r => [r['Letterboxd URI'], r.Review])), linked = new Set(diary.map(r => r['Letterboxd URI']));
+  const loose = new Map(reviews.filter(r => !linked.has(r['Letterboxd URI'])).map(r => [filmKey(r), r.Review]));
+  const entries = new Map();
+  for (const r of diary) entries.set(filmKey(r), (entries.get(filmKey(r)) ?? 0) + 1);
   const logged = new Set();
   const base = r => ({ type: 'film', title: r.Name, released: int(r.Year), url: r['Letterboxd URI'] || null });
   for (const r of diary) {
@@ -63,14 +77,14 @@ export function letterboxd({ diary = [], ratings = [], watched = [] }) {
     items.push({
       key: 'diary|' + (r['Letterboxd URI'] || `${filmKey(r)}|${r['Watched Date']}`), ...base(r),
       date: date ?? isoDate(r.Date), unsure: !date, rating: stars(r.Rating),
-      detail: r.Rewatch === 'Yes' ? '@rewatch' : null,
+      detail: r.Rewatch === 'Yes' ? '@rewatch' : null, ...comment(reviewOf.get(r['Letterboxd URI']) ?? (entries.get(filmKey(r)) === 1 ? loose.get(filmKey(r)) : null)),
     });
   }
   // Without a diary entry, Letterboxd only knows when the film was marked, not when it was watched.
   const rest = new Map();
   for (const r of [...watched, ...ratings]) if (!logged.has(filmKey(r))) rest.set(filmKey(r), r);
   for (const [k, r] of rest)
-    items.push({ key: 'film|' + k, ...base(r), date: isoDate(r.Date), unsure: true, rating: ratingOf.get(k) ?? null });
+    items.push({ key: 'film|' + k, ...base(r), date: isoDate(r.Date), unsure: true, rating: ratingOf.get(k) ?? null, ...comment(loose.get(k)) });
   return items;
 }
 
@@ -84,7 +98,7 @@ export function goodreads(rows) {
       released: int(r['Original Publication Year']) ?? int(r['Year Published']),
       date: date ?? isoDate(r['Date Added']), unsure: !date, rating: stars(r['My Rating']),
       isbn: (r.ISBN13 || r.ISBN || '').replace(/[^\dXx]/g, '') || null,
-      url: `https://www.goodreads.com/book/show/${encodeURIComponent(r['Book Id'])}`,
+      url: `https://www.goodreads.com/book/show/${encodeURIComponent(r['Book Id'])}`, ...comment(r['My Review']),
     };
   });
 }
@@ -117,7 +131,7 @@ export function howlongtobeat(rows) {
       // Without an end date the entry has no date. There is no way to guess when the game was finished.
       date: day && !isNaN(day) && day.toISOString().startsWith(date) ? date : null,
       rating: stars(r.Review / 20), minutes: times.length ? Math.max(...times) : null,
-      detail: (r.Playthrough ?? '').trim() === 'Replay' ? '@rewatch' : null,
+      detail: (r.Playthrough ?? '').trim() === 'Replay' ? '@rewatch' : null, ...comment(r['Review Notes']),
     };
   });
 }
@@ -209,6 +223,7 @@ export function detect(files) {
     if (cols.includes('Exclusive Shelf')) gr.push(...rows);
     else if (['Title', 'Platform', 'Completed', 'Completion Date', 'Playthrough'].every(c => cols.includes(c))) hl.push(...rows);
     else if (cols.includes('Watched Date') && !cols.includes('Review')) lb.diary = rows;
+    else if (cols.includes('Letterboxd URI') && cols.includes('Review')) lb.reviews = rows;
     else if (cols.includes('Letterboxd URI') && /ratings[^/]*\.csv$/i.test(name)) lb.ratings = rows;
     else if (cols.includes('Letterboxd URI') && /watched[^/]*\.csv$/i.test(name)) lb.watched = rows;
   }

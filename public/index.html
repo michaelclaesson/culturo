@@ -5,6 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{{name}}</title>
 <meta name="description" content="{{description}}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{name}}">
+<meta property="og:title" content="{{shareTitle}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:url" content="{{shareUrl}}">
+<meta property="og:image" content="{{shareImage}}">
+<meta property="og:image:width" content="{{shareWidth}}">
+<meta property="og:image:height" content="{{shareHeight}}">
+<meta property="og:image:alt" content="{{shareTitle}}">
+<meta name="twitter:card" content="{{shareCard}}">
 <meta name="theme-color" content="{{shellLight}}" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="{{shellDark}}" media="(prefers-color-scheme: dark)">
 <script type="application/json" id="messages">{{messages}}</script>
@@ -55,7 +65,11 @@
       <button type="button" id="open-consent">{{t.look.stored}}</button>
     </div><!--/matomo-->
   </div>
-  <h1 id="heading"></h1>
+  <div class="headline">
+    <h1 id="heading"></h1>
+    <!-- Share: Lucide, lucide.dev, ISC license, © Lucide Contributors -->
+    <button type="button" id="share" class="btn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13M16 6l-4-4-4 4M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg><span>{{t.share.button}}</span></button>
+  </div>
   <nav id="years" class="years" aria-label="{{t.years.label}}"></nav>
 </header>
 
@@ -72,6 +86,7 @@
         <option value="unsure">{{t.admin.showUnsure}}</option>
         <option value="undated">{{t.admin.showUndated}}</option>
         <option value="noImage">{{t.admin.showNoImage}}</option>
+        <option value="commented">{{t.admin.showCommented}}</option>
         <option value="edited">{{t.admin.showEdited}}</option>
         <option value="hidden">{{t.admin.showHidden}}</option>
         <option value="deleted">{{t.admin.showDeleted}}</option>
@@ -193,6 +208,9 @@
       <label>{{t.editor.playTime}} <input name="playTime" pattern="[0-9]{1,5}(:[0-5][0-9])?" maxlength="8" title="{{t.editor.playTimeFormat}}"></label>
     </div>
     <label>{{t.editor.detail}} <input name="detail" maxlength="300"></label>
+    <label>{{t.editor.comment}} <textarea name="comment" rows="4" maxlength="20000" aria-describedby="comment-help"></textarea>
+      <small id="comment-help"></small>
+    </label>
     <label>{{t.editor.url}} <input name="url" type="url" maxlength="1000"></label>
     <label class="check" id="linked"><input type="checkbox" name="linked"> <span>{{t.editor.linked}}</span></label>
     <label class="check"><input type="checkbox" name="visible"> <span>{{t.editor.visible}}</span></label>
@@ -252,6 +270,7 @@
       <button type="button" role="tab" id="tab-brand" aria-controls="panel-brand">{{t.settings.look}}</button>
       <button type="button" role="tab" id="tab-titles" aria-controls="panel-titles">{{t.settings.titles}}</button>
       <button type="button" role="tab" id="tab-years" aria-controls="panel-years">{{t.settings.years}}</button>
+      <button type="button" role="tab" id="tab-comments" aria-controls="panel-comments">{{t.settings.comments}}</button>
     </div>
     <div class="tab-panel" role="tabpanel" id="panel-brand" aria-labelledby="tab-brand">
       <div class="pair">
@@ -283,6 +302,10 @@
         <div class="quick"><button type="button" class="btn quiet" data-all="1">{{t.settings.checkAll}}</button><button type="button" class="btn quiet" data-all="">{{t.settings.uncheckAll}}</button></div>
         <div id="year-boxes" class="year-boxes"></div>
       </fieldset>
+    </div>
+    <div class="tab-panel" role="tabpanel" id="panel-comments" aria-labelledby="tab-comments" hidden>
+      <label class="check"><input type="checkbox" name="showComments" aria-describedby="show-comments-help"> <span>{{t.settings.showComments}}</span></label>
+      <p class="hint" id="show-comments-help">{{t.settings.commentsHint}}</p>
     </div>
     <p class="error" role="alert"></p>
     <div class="actions"><button type="button" class="btn quiet" data-close>{{t.action.cancel}}</button><button class="btn solid">{{t.action.save}}</button></div>

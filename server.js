@@ -9,6 +9,7 @@ import { Posters, refOf, titleKey, workKey } from './lib/posters.js';
 import { Links } from './lib/links.js';
 import { Details } from './lib/details.js';
 import { Games, Igdb } from './lib/igdb.js';
+import { Share, SIZE } from './lib/share.js';
 import { TOOL, fillPage } from './lib/brand.js';
 import { readMatomo } from './lib/matomo.js';
 import { Search } from './lib/search.js';
@@ -45,6 +46,21 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
   const withExtras = i => ({ ...i, ...extras(i) });
   // The chosen match never leaves the server, but is needed to find the image and links for visitors.
   const forVisitors = i => ({ ...i, ...extras(store.view(i.id)) });
+
+  const share = new Share(dataDir, { getItems: () => store.public(), getSettings: () => store.settings, posterOf: i => posters.fileFor(store.view(i.id)) });
+
+  // What is shown when a link to the page is shared. The services require full addresses.
+  function preview(req, year, language) {
+    const host = /^[\w.:[\]-]+$/.test(req.headers.host ?? '') ? req.headers.host : null;
+    const base = host ? `${req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http'}://${host}` : '';
+    const plan = share.get(year), own = plan.year !== 'all';
+    return {
+      url: base + (own ? `/?year=${plan.year}` : '/'),
+      ...(own && { year: plan.year, description: new Intl.ListFormat(language.code).format(Object.entries(plan.counts).map(([type, n]) => language.t(`share.${type}`, { n }))) + '.' }),
+      ...(plan.ready && { image: `${base}/share/${plan.key}.jpg`, ...SIZE }),
+      base,
+    };
+  }
 
   // Ties the entry to the work the image belongs to, so that details and links follow along.
   // Rewatches and replays shared the image with the entry, so they are tied too.
@@ -197,6 +213,11 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
         }
       }
       if (route === 'PUT /api/settings') return send(req, res, 200, store.configure(await body(req)), noStore);
+      if (route === 'GET /api/share') return send(req, res, 200, { images: share.all().filter(p => !p.ready) }, noStore);
+      if (route === 'PUT /api/share') {
+        const b = await body(req);
+        return send(req, res, 200, { saved: share.save(b.key, b.image) }, noStore);
+      }
       if (route === 'GET /api/posters') {
         const { pending, error } = posters.status();
         return send(req, res, 200, { pending: Math.max(pending, games.pending()), links: links.pending(), details: details.pending(), error: error && t(error) }, noStore);
@@ -297,6 +318,8 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
         'Content-Type': poster[2] === 'jpg' ? 'image/jpeg' : `image/${poster[2]}`, 'Cache-Control': 'public, max-age=2592000',
       });
     }
+    const shared = /^\/share\/([a-f0-9]{24})\.jpg$/.exec(pathname), image = shared && share.image(shared[1]);
+    if (image) return send(req, res, 200, image, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400' });
     if (pathname.startsWith('/brand/')) {
       const full = logoFile();
       if (full && pathname === `/brand/${path.basename(full)}`) return send(req, res, 200, fs.readFileSync(full), {
@@ -314,7 +337,7 @@ export function createApp({ dataDir, password, posterOptions, googleKey = null, 
     const stats = page && pathname !== '/edit' ? matomo : null;
     const forbidden = pathname === '/edit' && !admin;
     send(req, res, forbidden ? 403 : 200, page ? fillPage(fs.readFileSync(file, 'utf8'), { ...store.settings, logo: logoFile() && store.settings.logo },
-      { matomo: stats, assets: `/v-${version()}`, language, siteLanguage: languages.get(store.settings.language).code, languages: languages.list(), google: !!googleKey, igdb: igdb.ready }) : fs.readFileSync(file), {
+      { matomo: stats, assets: `/v-${version()}`, language, siteLanguage: languages.get(store.settings.language).code, languages: languages.list(), google: !!googleKey, igdb: igdb.ready, share: preview(req, searchParams.get('year'), language) }) : fs.readFileSync(file), {
       'Content-Type': MIME[ext] ?? 'application/octet-stream',
       ...(stats && { 'Content-Security-Policy': CSP.replace(/(script|img|connect)-src 'self'/g, `$& ${stats.origin}`) }),
       // The image picker shows suggestions straight from the sources, and a chosen logo is loaded as data:. Visitors never load anything from elsewhere.

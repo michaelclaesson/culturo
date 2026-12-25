@@ -30,7 +30,7 @@
 html { background: var(--shell); -webkit-text-size-adjust: 100%; scrollbar-gutter: stable; }
 body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; color: var(--ink); font: 400 1.0625rem/1.45 Familjen, system-ui, sans-serif; }
 .panel { --gutter: var(--pad); flex: 1; margin: clamp(1rem, 2vw, 1.5rem) var(--side) 0; padding-bottom: 6rem; background: var(--ground); border-radius: clamp(1.5rem, 3vw, 2.5rem) clamp(1.5rem, 3vw, 2.5rem) 0 0; overflow: clip; }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 button, select, label:has(input[type=checkbox]) { cursor: pointer; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
@@ -67,6 +67,8 @@ button, select, label:has(input[type=checkbox]) { cursor: pointer; }
 .themes button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 2.75rem; padding: 0 clamp(.5rem, 3.3vw, .9rem); border: 0; border-radius: 99px; background: none; }
 .themes button:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); }
 .themes button[aria-pressed=true] { background: var(--trigger); color: var(--on-trigger); font-weight: 600; }
+.headline { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .75rem 1rem; }
+#share { gap: .5rem; border-color: var(--shell-ink); color: var(--shell-ink); } #share svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 h1 { min-height: .82em; color: var(--shell-ink); margin: 0 0 0 -.04em; font-size: clamp(4rem, 19vw, 15rem); line-height: .82; font-weight: 700; letter-spacing: -.055em; font-variant-numeric: lining-nums; }
 .years { display: flex; gap: .25rem; overflow-x: auto; margin: clamp(1rem, 2.5vw, 2rem) calc(-1 * var(--gutter)) 0; padding: .25rem var(--gutter); scrollbar-width: none; }
 .years::-webkit-scrollbar { display: none; }
@@ -100,6 +102,10 @@ main { padding: .75rem var(--gutter) 0; }
 .row .title a { color: inherit; text-decoration: none; }
 .row .title a:hover { text-decoration: underline; text-decoration-thickness: .06em; text-underline-offset: .1em; }
 .row .meta { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 1rem; color: var(--soft); font-size: 1rem; margin: .15rem 0 0; }
+.row .comment { max-width: 65ch; margin: .35rem 0 .2rem; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.comment button { position: relative; padding: 0; border: 0; background: none; color: var(--soft); text-decoration: underline; text-underline-offset: .2em; white-space: nowrap; } .comment button:hover { color: var(--ink); }
+.comment button::after { content: ""; position: absolute; inset: -.6rem -.5rem; }
+.row:has(.comment [aria-expanded=true]) { align-items: start; }
 .out { display: flex; gap: .4rem; }
 /* The sources' own colours, the same in all themes. The area to press is larger than the button. */
 .out a { position: relative; display: block; margin: .1rem 0; padding: 0 .6rem; border-radius: 99px; font-size: .8125rem; font-weight: 700; line-height: 1.4rem; text-decoration: none; }
@@ -189,6 +195,7 @@ main { padding: .75rem var(--gutter) 0; }
 .btn:disabled { opacity: .5; cursor: default; }
 .field-inline { display: inline-flex; align-items: center; gap: .5rem; }
 select, input:not([type=checkbox], [type=search], [type=file]) { min-height: 2.75rem; padding: 0 .75rem; border: 1px solid var(--soft); border-radius: 8px; background: var(--raised); }
+textarea { min-height: 6rem; padding: .6rem .75rem; border: 1px solid var(--soft); border-radius: 8px; background: var(--raised); line-height: 1.4; resize: vertical; }
 /* A custom arrow, since the browser's own is right up against the edge. */
 select { appearance: none; padding-right: 2.5rem; background-image: linear-gradient(45deg, transparent 43%, currentColor 43% 57%, transparent 57%), linear-gradient(-45deg, transparent 43%, currentColor 43% 57%, transparent 57%); background-repeat: no-repeat; background-size: .42rem .42rem; background-position: right 1.35rem center, right .98rem center; }
 input[type=checkbox] { width: 1.3rem; height: 1.3rem; accent-color: var(--trigger); flex: none; margin: 0; }
@@ -239,7 +246,7 @@ dialog::backdrop { background: rgb(23 25 29 / .6); }
 dialog h2 { margin: 0 0 1.1rem; font-size: 1.75rem; line-height: 1.1; letter-spacing: -.03em; }
 dialog form > label, .tab-panel > label, dialog .pair label, dialog .field { display: grid; gap: .3rem; margin-bottom: .9rem; font-weight: 600; align-content: end; }
 dialog > .check, dialog form > .check, .field .check, .tab-panel > .check { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; margin: 0; }
-dialog label input:not([type=checkbox]), dialog label select { width: 100%; font-weight: 400; }
+dialog label input:not([type=checkbox]), dialog label select, dialog label textarea { width: 100%; font-weight: 400; }
 dialog label small { font-weight: 400; color: var(--soft); font-size: .9rem; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
 .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
@@ -252,7 +259,7 @@ dialog label small { font-weight: 400; color: var(--soft); font-size: .9rem; }
 #settings { width: min(52rem, calc(100vw - 1.5rem)); overflow: hidden; }
 #settings form { display: flex; flex-direction: column; height: min(36rem, calc(100dvh - 1.5rem - 2 * clamp(1.1rem, 4vw, 2rem))); }
 .tabs { display: flex; flex: none; gap: .25rem; overflow-x: auto; border-bottom: 1px solid var(--line); }
-.tabs button { min-width: 2.75rem; min-height: 2.75rem; padding: 0 .75rem; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--soft); white-space: nowrap; }
+.tabs button { flex: none; min-width: 2.75rem; min-height: 2.75rem; padding: 0 .75rem; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--soft); white-space: nowrap; }
 .tabs button[aria-selected=true] { border-color: var(--ink); color: var(--ink); font-weight: 700; }
 .tabs :focus-visible { outline-offset: -3px; }
 .tab-panel { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -.5rem; padding: 1.1rem .5rem; }
@@ -319,7 +326,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
   .admin .row > .date { grid-column: 3; align-self: center; margin: 0; text-align: left; }
   .admin .row > .btn { grid-column: 4 / -1; }
   .pair { grid-template-columns: 1fr; }
-  input, select { font-size: 1rem; }
+  input, select, textarea { font-size: 1rem; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .spinner { animation: spin 1s linear infinite; }

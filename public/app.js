@@ -98,7 +98,7 @@ function playTime(minutes) {
 const duration = minutes => [[Math.floor(minutes / 60), 'hour'], [minutes % 60, 'minute']].filter(([n]) => n)
   .map(([n, unit]) => new Intl.NumberFormat(lang, { style: 'unit', unit, unitDisplay: 'short' }).format(n)).join(' ');
 const alive = i => state.status === 'deleted' ? i.deleted : !i.deleted;
-const STATUS = { undated: i => !i.date, noImage: i => !i.poster, unrated: i => i.rating == null, unsure: i => i.unsure, edited: i => i.edited, hidden: i => i.hidden };
+const STATUS = { undated: i => !i.date, noImage: i => !i.poster, unrated: i => i.rating == null, unsure: i => i.unsure, commented: i => i.comment, edited: i => i.edited, hidden: i => i.hidden };
 
 function compare(a, b) {
   const dir = state.asc ? 1 : -1;
@@ -209,6 +209,23 @@ function ratingCell(i) {
   return cell;
 }
 
+// A long comment starts with its first words. The rest is shown on request.
+const SHORT = 220;
+function commentEl(i, name) {
+  if (!i.comment) return null;
+  const words = i.comment.replace(/\s+/g, ' '), long = words.length > SHORT * 1.3;
+  if (!long) return el('p', { class: 'comment' }, i.comment);
+  const short = words.slice(0, SHORT).replace(/[\s,.;:–-]+\S*$/, '') + '…', text = el('span', {}, short);
+  const more = el('button', { type: 'button', 'aria-expanded': 'false', 'aria-label': t('comment.moreOf', { title: name }), onclick: () => {
+    const open = more.getAttribute('aria-expanded') !== 'true';
+    text.textContent = open ? i.comment : short;
+    more.textContent = t(open ? 'comment.less' : 'comment.more');
+    more.setAttribute('aria-label', t(open ? 'comment.lessOf' : 'comment.moreOf', { title: name }));
+    more.setAttribute('aria-expanded', String(open));
+  } }, t('comment.more'));
+  return el('p', { class: 'comment' }, text, ' ', more);
+}
+
 function rowEl(i) {
   const meta = [i.creator, detailOf(i), i.released, ...(i.type === 'game' ? [i.platform, i.minutes && playTime(i.minutes)] : [])].filter(v => v != null && v !== '').map(v => el('span', {}, String(v)));
   // The other title is shown below, so that both can always be seen.
@@ -222,7 +239,7 @@ function rowEl(i) {
   if (state.admin && i.unsure) meta.push(el('span', { class: 'flag' }, t('item.unsure')));
   if (state.admin && i.hidden) meta.push(el('span', { class: 'flag' }, t('item.hidden')));
   const title = el('h2', { class: 'title' }, i.url ? el('a', { href: i.url, target: '_blank', rel: 'noopener' }, name) : name);
-  const text = el('div', { class: 'text' }, title, meta.length ? el('p', { class: 'meta' }, ...meta) : null);
+  const text = el('div', { class: 'text' }, title, meta.length ? el('p', { class: 'meta' }, ...meta) : null, commentEl(i, name));
   const date = el('div', { class: 'date' }, dateText(i.date));
   const cls = `row ${i.type} s${String((i.rating ?? 0) * 2).replace('.', '-')}${i.deleted ? ' gone' : ''}${i.hidden ? ' concealed' : ''}`;
   if (!state.admin) return el('li', { class: cls }, posterEl(i), text, el('div', { class: 'rate' }, starsEl(i.rating)), date);
@@ -334,6 +351,8 @@ function render(fresh = false) {
   const heading = state.year === 'all' || state.year === 'none' ? t(`years.${state.year}`) : state.year;
   $('#heading').textContent = state.items.length ? heading : String(new Date().getFullYear());
   document.title = state.items.length ? `${heading}, ${SITE}` : SITE;
+  // Only what visitors can see can be shared.
+  $('#share').hidden = !state.items.some(i => !i.deleted && !i.hidden && i.date && !hidden.has(yearOf(i)) && (state.year === 'all' || yearOf(i) === state.year));
   const nav = $('#years'), scroll = nav.scrollLeft;
   const options = [...dated.map(y => [y, y]), ...(years.includes('none') ? [['none', t('years.none')]] : []), ['all', t('years.all')]];
   nav.replaceChildren(...(state.items.length ? options : []).map(([v, name]) =>
@@ -429,6 +448,16 @@ function go(change) {
   history.replaceState(null, '', `?${q}`);
 }
 
+// Phones have a menu for sharing. Elsewhere the link is copied.
+$('#share').onclick = async () => {
+  const url = `${location.origin}/?year=${state.year}`;
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try { return await navigator.share({ title: `${$('#heading').textContent}, ${SITE}`, url }); } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  // Browsers only allow copying over https or on localhost.
+  try { await navigator.clipboard.writeText(url); toast(t('share.copied')); } catch { toast(url); }
+};
+
 async function load(fresh) {
   const data = await api('GET', '/api/items');
   state.items = data.items;
@@ -436,7 +465,8 @@ async function load(fresh) {
   state.admin = editing && data.admin;
   signedIn = data.admin;
   if (editing && !data.admin) return showForbidden();
-  if (!editing) state.items = state.items.filter(i => !i.deleted && !i.hidden && i.date && !(data.settings.hiddenYears ?? []).includes(yearOf(i)));
+  if (!editing) state.items = state.items.filter(i => !i.deleted && !i.hidden && i.date && !(data.settings.hiddenYears ?? []).includes(yearOf(i)))
+    .map(i => data.settings.showComments === false ? { ...i, comment: null } : i);
   render(fresh);
   if (state.admin) watchPosters();
 }
@@ -624,6 +654,8 @@ function openEditor(item, work = null, start = {}) {
   $('#editor-h').textContent = item ? t('action.edit') : t('admin.add');
   const from = item ?? work ?? start;
   for (const k of ['title', 'titleSv', 'creator', 'released', 'url']) f[k].value = from[k] ?? '';
+  f.comment.value = item?.comment ?? '';
+  $('#comment-help').textContent = t(state.settings.showComments ? 'editor.commentShown' : 'editor.commentPrivate');
   f.detail.value = item ? detailOf(item) ?? '' : '';
   f.type.value = from.type ?? 'film';
   f.platform.value = from.platform ?? '';
@@ -680,7 +712,7 @@ $('#editor-form').addEventListener('submit', async e => {
   const set = {
     title: f.title.value.trim(), titleSv: f.titleSv.value.trim() || null, type: f.type.value, date: pickedDate(), creator: f.creator.value.trim() || null,
     released: f.released.value ? Number(f.released.value) : null, detail: f.detail.value.trim() || null,
-    url: f.url.value.trim() || null, rating: f.rating.value ? Number(f.rating.value) : null,
+    url: f.url.value.trim() || null, comment: f.comment.value.trim() || null, rating: f.rating.value ? Number(f.rating.value) : null,
     platform: f.type.value === 'game' ? f.platform.value.trim() || null : null, minutes: f.type.value === 'game' ? clockMinutes(f.playTime.value) : null,
   };
   const visible = f.visible.checked;
@@ -827,6 +859,27 @@ async function watchPosters() {
   line.hidden = !line.textContent;
   if (busy) posterTimer = setTimeout(watchPosters, 2500);
   if (was && !busy) await refreshPosters();
+  if (!busy) prepareShare();
+}
+// --- Images for shared links ---
+// Made again after changes, once everything has been still for a moment, since one change is often followed by more.
+let shareTimer, sharing = false;
+function prepareShare() {
+  clearTimeout(shareTimer);
+  shareTimer = setTimeout(async () => {
+    if (sharing) return prepareShare();
+    sharing = true;
+    try {
+      const { images } = await api('GET', '/api/share');
+      if (!images.length) return;
+      const { drawShare } = await import('./share.js');
+      const number = n => new Intl.NumberFormat(siteLanguage).format(n);
+      for (const plan of images) {
+        const image = await drawShare(plan, { name: SITE, icons: ICONS, number });
+        if (image) await api('PUT', '/api/share', { key: plan.key, image });
+      }
+    } catch (e) { console.error(e); /* tried again after the next change or visit */ } finally { sharing = false; }
+  }, 3000);
 }
 async function refreshPosters() {
   state.items = (await api('GET', '/api/items')).items;
@@ -940,6 +993,8 @@ function openTab(tab) {
     t.tabIndex = t === tab ? 0 : -1;
     document.getElementById(t.getAttribute('aria-controls')).hidden = t !== tab;
   }
+  // On a phone, all tabs do not fit at once.
+  tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 for (const [i, t] of tabs.entries()) {
   t.onclick = () => openTab(t);
@@ -992,7 +1047,7 @@ $('#open-settings').onclick = () => {
   newLogo = undefined;
   $('#logo-file').value = '';
   showLogo(state.settings.logo && `/brand/${state.settings.logo.file}`);
-  $('#settings-form').elements.showName.checked = state.settings.showName;
+  for (const k of ['showName', 'showComments']) $('#settings-form').elements[k].checked = state.settings[k];
   $('#settings-form').elements.language.replaceChildren(...languages.map(l => el('option', { value: l.code, lang: l.code }, l.name)));
   for (const k of BRAND) $('#settings-form').elements[k].value = state.settings[k] ?? '';
   // The language file may have been removed. The page is then shown in English.
@@ -1015,7 +1070,7 @@ $('#settings-form').onsubmit = async e => {
       hiddenYears: [...document.querySelectorAll('#year-boxes input:not(:checked)')].map(c => c.value),
       titleColor: e.target.elements.titleColor.checked, titleSize: e.target.elements.titleSize.checked,
       swedishTitles: e.target.elements.swedishTitles.checked, compact: e.target.elements.compact.checked,
-      showName: e.target.elements.showName.checked, logo: newLogo && newLogo.split(',')[1],
+      showName: e.target.elements.showName.checked, showComments: e.target.elements.showComments.checked, logo: newLogo && newLogo.split(',')[1],
       ...Object.fromEntries(BRAND.map(k => [k, e.target.elements[k].value])),
     });
     // Show what was just saved, even if something else was chosen with the cog.
@@ -1026,6 +1081,7 @@ $('#settings-form').onsubmit = async e => {
     if (newLogo !== undefined || [...BRAND, 'showName'].some(k => before[k] !== state.settings[k])) return location.reload();
     $('#settings').close();
     render();
+    prepareShare();
     toast(t('settings.saved'));
   } catch (x) { $('#settings .error').textContent = explain(x); }
 };
