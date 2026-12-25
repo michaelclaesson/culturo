@@ -75,10 +75,11 @@ test('dolda år lämnar aldrig servern och kan inte vara standard', () => {
   s.configure({ defaultYear: '2025', hiddenYears: ['2024'] });
   const again = new Store(d);
   assert.deepEqual(again.public().map(i => i.title), ['Alien']);
-  assert.deepEqual(again.publicSettings(), { defaultYear: '2025', titleColor: true, titleSize: true, swedishTitles: false });
-  s.configure({ defaultYear: '2025', hiddenYears: ['2024'], titleColor: false, titleSize: false, swedishTitles: true });
+  assert.deepEqual(again.publicSettings(), { defaultYear: '2025', titleColor: true, titleSize: true, compact: false, swedishTitles: false });
+  s.configure({ defaultYear: '2025', hiddenYears: ['2024'], titleColor: false, titleSize: false, compact: true, swedishTitles: true });
   s.configure({ defaultYear: '2025', hiddenYears: ['2024'] });
-  assert.deepEqual(new Store(d).publicSettings(), { defaultYear: '2025', titleColor: false, titleSize: false, swedishTitles: true });
+  assert.deepEqual(new Store(d).publicSettings(), { defaultYear: '2025', titleColor: false, titleSize: false, compact: true, swedishTitles: true });
+  assert.throws(() => s.configure({ defaultYear: '2025', hiddenYears: [], compact: 'ja' }));
   assert.throws(() => s.configure({ defaultYear: '2025', hiddenYears: [], titleColor: 'nej' }));
   assert.throws(() => s.configure({ defaultYear: '2025', hiddenYears: [], swedishTitles: 'ja' }));
   assert.throws(() => s.configure({ defaultYear: '2024', hiddenYears: ['2024'] }));

@@ -9,6 +9,7 @@ import { Posters } from './lib/posters.js';
 import { Links } from './lib/links.js';
 import { TOOL, fillPage } from './lib/brand.js';
 import { readMatomo } from './lib/matomo.js';
+import { Search } from './lib/search.js';
 import { swedishTitle } from './lib/libris.js';
 
 const ROOT = path.join(import.meta.dirname, 'public');
@@ -21,7 +22,7 @@ const MIME = {
   '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
 };
 
-export function createApp({ dataDir, password, posterOptions, matomo = null }) {
+export function createApp({ dataDir, password, posterOptions, googleKey = null, matomo = null }) {
   if (!password || password.length < 12) throw new Error('ADMIN_PASSWORD must be set and at least 12 characters long.');
   const store = new Store(dataDir), languages = new Languages(dataDir);
   // En besökare kan ha valt ett annat språk än sidans under kugghjulet.
@@ -32,6 +33,7 @@ export function createApp({ dataDir, password, posterOptions, matomo = null }) {
 
   const posters = new Posters(dataDir, { ...posterOptions, getItems: () => store.all() });
   const links = new Links(dataDir, { posters, getItems: () => store.all() });
+  const search = new Search({ posters, googleKey, fetch: posterOptions?.fetch });
   if (posterOptions) { posters.start(); links.start(); }
   const syncWorks = () => { if (posterOptions) { posters.sync(); links.sync(); } };
   const withExtras = i => ({ ...i, poster: posters.fileFor(i), links: links.for(i) });
@@ -142,9 +144,21 @@ export function createApp({ dataDir, password, posterOptions, matomo = null }) {
     if (pathname.startsWith('/api/')) {
       if (!admin) return send(req, res, 401, { error: t('error.login') });
       if (route === 'POST /api/items') {
-        const made = store.create(await body(req));
+        const b = await body(req), made = store.create(b);
+        if (links.knows(made)) posters.inherit(made);
+        posters.suggest(made, b.poster);
         syncWorks();
         return send(req, res, 201, withExtras(made), noStore);
+      }
+      if (route === 'POST /api/search' || route === 'POST /api/search/details') {
+        const b = await body(req);
+        try {
+          return send(req, res, 200, route.endsWith('details') ? await search.details(b.hit, { swedish: b.swedish === true }) : await search.find(b.type, b.q), noStore);
+        } catch (e) {
+          if (e instanceof InputError) throw e;
+          console.error(e.message);
+          return send(req, res, 502, { error: t(e.key ?? 'error.tmdb') });
+        }
       }
       if (route === 'PUT /api/settings') return send(req, res, 200, store.configure(await body(req)), noStore);
       if (route === 'GET /api/posters') {
@@ -249,11 +263,11 @@ export function createApp({ dataDir, password, posterOptions, matomo = null }) {
     const stats = page && pathname !== '/edit' ? matomo : null;
     const forbidden = pathname === '/edit' && !admin;
     send(req, res, forbidden ? 403 : 200, page ? fillPage(fs.readFileSync(file, 'utf8'), { ...store.settings, logo: logoFile() && store.settings.logo },
-      { matomo: stats, assets: `/v-${version()}`, language, siteLanguage: languages.get(store.settings.language).code, languages: languages.list() }) : fs.readFileSync(file), {
+      { matomo: stats, assets: `/v-${version()}`, language, siteLanguage: languages.get(store.settings.language).code, languages: languages.list(), google: !!googleKey }) : fs.readFileSync(file), {
       'Content-Type': MIME[ext] ?? 'application/octet-stream',
       ...(stats && { 'Content-Security-Policy': CSP.replace(/(script|img|connect)-src 'self'/g, `$& ${stats.origin}`) }),
       // Bildväljaren visar förslag direkt från källorna, och en vald logotyp läses in som data:. Besökare laddar aldrig något utifrån.
-      ...(pathname === '/edit' && admin && { 'Content-Security-Policy': CSP.replace("img-src 'self'", "img-src 'self' data: https://image.tmdb.org https://covers.openlibrary.org https://archive.org https://*.archive.org") }),
+      ...(pathname === '/edit' && admin && { 'Content-Security-Policy': CSP.replace("img-src 'self'", "img-src 'self' data: https://image.tmdb.org https://covers.openlibrary.org https://archive.org https://*.archive.org" + (googleKey ? ' https://books.google.com' : '')) }),
       // En sida som var öppen under en uppdatering kan fråga efter en gammal version. Det svaret får inte sparas.
       ...(asset && { 'Cache-Control': asset[1] === version() ? 'public, max-age=31536000, immutable' : 'no-store' }),
       ...(ext === '.woff2' && { 'Cache-Control': 'public, max-age=31536000' }),
@@ -274,6 +288,7 @@ if (import.meta.main ?? process.argv[1] === import.meta.filename) {
     dataDir: process.env.DATA_DIR || path.join(import.meta.dirname, 'data'),
     password: process.env.ADMIN_PASSWORD,
     posterOptions: { token: process.env.TMDB_TOKEN?.trim() },
+    googleKey: process.env.GOOGLE_BOOKS_KEY?.trim() || null,
     matomo: readMatomo(process.env),
   });
   app.listen(port, process.env.HOST || '127.0.0.1', () => console.log(`${TOOL} is running at http://localhost:${port}`));

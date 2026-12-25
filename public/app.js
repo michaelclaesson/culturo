@@ -68,6 +68,8 @@ function progress(job, text) {
   working[job] = text;
   const now = working.own ?? working.background;
   if (now) $('#progress span').textContent = now;
+  // En öppen dialog ligger överst på sidan. Rutan måste upp i samma lager för att synas.
+  if (now && document.querySelector('dialog[open]')) { $('.toasts').hidePopover(); $('.toasts').showPopover(); }
   $('#progress').hidden = !now;
 }
 const attempt = fn => async (...a) => { try { return await fn(...a); } catch (e) { toast(explain(e)); } };
@@ -412,27 +414,172 @@ $('#login-form').addEventListener('submit', async e => {
 });
 $('#logout').onclick = attempt(async () => { await api('POST', '/api/logout', {}); location.href = '/'; });
 
-let editItem = null;
-function openEditor(item) {
+// --- Sök fram ett verk ---
+const plain = s => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/&/g, ' and ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const namesOf = i => [i.title, i.titleSv, i.original].map(plain).filter(Boolean);
+// Poster som redan finns för samma verk. Har båda ett id på TMDB avgör det, annars titel, år och för böcker författare.
+function already(work) {
+  const names = namesOf(work), authors = new Set(plain(work.creator).split(' ').filter(w => w.length > 2));
+  return names.length ? state.items.filter(i => {
+    if (i.deleted || i.type !== work.type) return false;
+    if (work.ref && i.links?.tmdb) return i.links.tmdb.endsWith(`.org/${work.ref}`);
+    if (!namesOf(i).some(n => names.includes(n))) return false;
+    if (i.type === 'book') return !authors.size || !i.creator || plain(i.creator).split(' ').some(w => authors.has(w));
+    return !work.released || !i.released || Math.abs(work.released - i.released) <= 1;
+  }) : [];
+}
+let findType = 'film', finding = 0, findTimer, asked = '';
+function pickType(v) {
+  findType = v;
+  for (const b of document.querySelectorAll('[data-find]')) b.setAttribute('aria-pressed', String(b.dataset.find === v));
+  const text = t(v === 'book' ? 'find.placeholderBook' : 'find.placeholder'), q = $('#finder-form').elements.q;
+  q.placeholder = text;
+  q.setAttribute('aria-label', text);
+}
+function clearHits() {
+  finding++;
+  clearTimeout(findTimer);
+  asked = '';
+  progress('own', null);
+  $('#hits').replaceChildren();
+  $('#google-hits')?.replaceChildren();
+  if ($('#google')) $('#google').hidden = true;
+  $('#finder-status').textContent = $('#finder .error').textContent = '';
+}
+function openFinder() {
+  clearHits();
+  $('#finder-form').reset();
+  pickType(state.type || findType);
+  $('#finder').showModal();
+}
+const thumbEl = h => h.thumb ? el('img', { class: 'poster', src: h.thumb, alt: '', loading: 'lazy', width: 72, height: 108 })
+  : el('span', { class: 'poster blank', 'aria-hidden': 'true' }, [...h.title][0].toLocaleUpperCase(lang));
+function hitEl(h) {
+  // Bara det som skiljer sig från titeln visas under den.
+  const others = [...new Set([h.original, h.titleSv])].filter(v => v && v !== h.title);
+  const meta = [h.released ?? h.edition, h.creator].filter(v => v != null && v !== '').map(v => el('span', {}, String(v)));
+  return el('li', { class: h.type }, el('button', { type: 'button', class: 'hit', onclick: () => choose(h) }, thumbEl(h),
+    el('span', { class: 'text' }, el('strong', {}, h.title), ...others.map(v => el('span', {}, v)), meta.length ? el('span', { class: 'meta' }, ...meta) : null,
+      already(h).length ? el('span', { class: 'flag' }, t('find.exists')) : null)),
+  h.google && h.url ? el('a', { class: 'btn quiet', href: h.url, target: '_blank', rel: 'noopener', 'aria-label': t('item.linkTo', { title: h.title, site: 'Google Books' }) }, 'Google Books') : null);
+}
+async function searchWorks() {
+  const q = $('#finder-form').elements.q.value.trim(), err = $('#finder .error'), status = $('#finder-status');
+  // Samma sökning behöver inte göras två gånger när man trycker på Enter efter att den har startat själv.
+  if (q && q === asked) return;
+  if (!q) return clearHits();
+  clearTimeout(findTimer);
+  const mine = ++finding;
+  asked = q;
+  // Förra träffarna ligger kvar tills de nya kommer, så att listan inte blinkar medan man skriver.
+  err.textContent = '';
+  progress('own', t('find.searching'));
+  status.textContent = t('find.searching');
+  try {
+    const { hits, google = [], failed } = await api('POST', '/api/search', { type: findType, q });
+    if (mine !== finding) return;
+    $('#hits').replaceChildren(...hits.map(hitEl));
+    if ($('#google')) {
+      $('#google').hidden = !google.length;
+      if (google.length && !$('.google-head img')) $('.google-head').append(el('img', { src: 'https://books.google.com/googlebooks/images/poweredby.png', alt: 'Powered by Google' }));
+      $('#google-hits').replaceChildren(...google.map(hitEl));
+    }
+    const n = hits.length + google.length;
+    status.textContent = n ? t('find.count', { n }) : t('find.none');
+    err.textContent = failed.map(s => t(`find.failed.${s}`)).join(' ');
+  } catch (x) {
+    if (mine !== finding) return;
+    clearHits();
+    err.textContent = explain(x);
+  } finally { if (mine === finding) progress('own', null); }
+}
+// Går uppgifterna inte att hämta öppnas formuläret ändå, med det som träffen redan har.
+async function choose(hit) {
+  const mine = ++finding, swedish = !document.body.classList.contains('no-swedish');
+  progress('own', t('find.details'));
+  let more = { fields: {}, links: null, partial: true };
+  try { more = await api('POST', '/api/search/details', { hit, swedish }); } catch { /* visas i formuläret */ }
+  // Man kan ha stängt sökningen, sökt igen eller valt en annan träff under tiden.
+  if (mine !== finding) return;
+  progress('own', null);
+  const work = { ...hit, ...Object.fromEntries(Object.entries(more.fields).filter(([, v]) => v != null)), links: more.links };
+  if (!swedish) work.titleSv = null;
+  $('#finder').close();
+  openEditor(null, work);
+  if (more.partial) $('#editor .error').textContent = t('find.partial');
+}
+$('#finder').addEventListener('close', () => { finding++; clearTimeout(findTimer); progress('own', null); });
+for (const b of document.querySelectorAll('[data-find]')) b.onclick = () => {
+  if (b.dataset.find === findType) return;
+  pickType(b.dataset.find);
+  clearHits();
+  searchWorks();
+};
+$('#finder-form').onsubmit = e => { e.preventDefault(); searchWorks(); };
+// Söker av sig själv när man slutar skriva. En ensam bokstav kräver Enter eller Sök.
+$('#finder-form').elements.q.oninput = e => {
+  clearTimeout(findTimer);
+  const q = e.target.value.trim();
+  if (!q) clearHits();
+  else if (q.length > 1) findTimer = setTimeout(searchWorks, 500);
+};
+// Det man redan har skrivit följer med till formuläret.
+$('#fill-in').onclick = () => {
+  const title = $('#finder-form').elements.q.value.trim();
+  $('#finder').close();
+  openEditor(null, null, { type: findType, title });
+};
+// Träffarna ligger kvar, så att man kan ta en annan utan att söka igen.
+$('#find-again').onclick = () => { $('#editor').close(); $('#finder').showModal(); };
+
+function showDuplicates() {
+  const f = $('#editor-form').elements, box = $('#duplicate');
+  const found = editItem ? [] : already({ type: f.type.value, title: f.title.value, titleSv: f.titleSv.value, original: chosen?.original, creator: f.creator.value,
+    released: f.released.value ? Number(f.released.value) : null, ref: f.type.value !== 'book' && f.linked.checked ? chosen?.ref : null });
+  const when = i => [i.date ?? t('item.noDate'), detailOf(i), i.rating != null && t('rating.of', { rating: grade(i.rating) })].filter(Boolean).join(', ');
+  const text = found.length ? t('find.duplicate', { when: found.sort((a, b) => (b.date ?? '') < (a.date ?? '') ? -1 : 1).slice(0, 3).map(when).join('; ') }) : '';
+  if (box.textContent !== text) box.textContent = text;
+  box.hidden = !text;
+}
+
+let editItem = null, chosen = null;
+function openEditor(item, work = null, start = {}) {
   editItem = item;
+  chosen = work;
   const f = $('#editor-form').elements;
   $('#editor-h').textContent = item ? t('action.edit') : t('admin.add');
-  for (const k of ['title', 'titleSv', 'creator', 'released', 'url']) f[k].value = item?.[k] ?? '';
+  const from = item ?? work ?? start;
+  for (const k of ['title', 'titleSv', 'creator', 'released', 'url']) f[k].value = from[k] ?? '';
   f.detail.value = item ? detailOf(item) ?? '' : '';
-  f.type.value = item?.type ?? (state.type || 'film');
+  f.type.value = from.type ?? 'film';
   showDate(item ? item.date : localToday());
   f.rating.value = item?.rating ?? '';
   $('#editor-rating').replaceChildren(ratingPicker(t('rating.label'), item?.rating, v => { f.rating.value = v ?? ''; }));
   f.visible.checked = !item?.hidden;
   $('#poster-edit').hidden = !item;
+  $('#chosen').hidden = !work;
+  if (work) {
+    $('#chosen-poster').replaceChildren(thumbEl(work));
+    const out = [['imdb', 'IMDb'], ['tmdb', 'TMDB']].filter(([k]) => work.links?.[k])
+      .map(([k, site]) => el('a', { class: k, href: work.links[k], target: '_blank', rel: 'noopener', 'aria-label': t('item.linkTo', { title: work.title, site }) }, site));
+    $('#chosen-text').replaceChildren(el('strong', {}, work.title), el('span', { class: 'out' }, ...out));
+  }
+  // Kopplingen styr bild och länkar. Den går att ta bort om man valde fel.
+  $('#linked').hidden = !(item ?? work)?.ref;
+  f.linked.checked = true;
   if (item) $('#editor-poster').replaceChildren(posterEl(item));
   $('#editor-delete').hidden = !item || item.deleted;
   $('#editor-reset').hidden = !item?.edited || item.source === 'manual';
   $('#editor .error').textContent = '';
+  showDuplicates();
   $('#editor').showModal();
+  $('#editor').scrollTop = 0;
+  // Resten är ifyllt, så börja där man själv ska svara.
+  if (work) f.day.focus({ preventScroll: true });
 }
+for (const k of ['title', 'titleSv', 'type', 'creator', 'released', 'linked']) $('#editor-form').elements[k].addEventListener('input', showDuplicates);
 const localToday = () => new Date().toLocaleDateString('sv-SE');
-$('#open-new').onclick = () => openEditor(null);
+$('#open-new').onclick = openFinder;
 $('#editor-form').addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target.elements, err = $('#editor .error');
@@ -442,6 +589,7 @@ $('#editor-form').addEventListener('submit', async e => {
     url: f.url.value.trim() || null, rating: f.rating.value ? Number(f.rating.value) : null,
   };
   const visible = f.visible.checked;
+  if (editItem?.ref && !f.linked.checked) set.ref = null;
   try {
     if (editItem) {
       // Skicka bara det som ändrats, så att resten fortsätter följa källan.
@@ -449,7 +597,9 @@ $('#editor-form').addEventListener('submit', async e => {
       const body = { ...(Object.keys(set).length && { set }), ...(visible === !!editItem.hidden && { action: visible ? 'show' : 'hide' }) };
       if (Object.keys(body).length) await patch([editItem.id], body);
     } else {
-      const made = await api('POST', '/api/items', set);
+      const work = chosen && { isbn: set.type === 'book' ? chosen.isbn : null, ...(chosen.ref && set.type !== 'book' && f.linked.checked && { ref: chosen.ref }),
+        ...(chosen.cover && set.type === 'book' && { poster: `ol:${chosen.cover}` }) };
+      const made = await api('POST', '/api/items', { ...set, ...work });
       state.items.push(made);
       if (!visible) await patch([made.id], { action: 'hide' });
       watchPosters();
@@ -623,7 +773,7 @@ $('#poster-auto').onclick = () => choosePoster('auto');
 // Egna val sparas i webbläsaren. Bara det som avviker från sidans inställningar sparas.
 const BRAND = ['siteName', 'tagline', 'palette', 'language'];
 let newLogo; // undefined: oförändrad, null: ta bort, annars en ny PNG som data-URL
-const LOOK = { titleColor: true, titleSize: true, swedishTitles: false };
+const LOOK = { titleColor: true, titleSize: true, compact: false, swedishTitles: false };
 let look = {};
 try { look = JSON.parse(localStorage.getItem('look')) ?? {}; } catch { /* sparade val går inte att läsa */ }
 // Den som har bytt till ett annat språk än sidans får originaltitlar, om det inte är svenska som valts.
@@ -637,6 +787,9 @@ function saveLook() {
 function applyLook() {
   document.body.classList.toggle('one-color', !lookOn('titleColor'));
   document.body.classList.toggle('one-size', !lookOn('titleSize'));
+  // Stora titlar behöver plats, så listan kan bara vara kompakt när de är avstängda.
+  document.body.classList.toggle('compact', !lookOn('titleSize') && lookOn('compact'));
+  $('#own-compact').hidden = lookOn('titleSize');
   for (const b of document.querySelectorAll('[data-look]')) b.checked = lookOn(b.dataset.look);
   for (const b of document.querySelectorAll('[data-theme-choice]')) b.setAttribute('aria-pressed', String(b.dataset.themeChoice === (look.theme ?? 'auto')));
   applyTheme(look.theme);
@@ -725,6 +878,7 @@ $('#open-settings').onclick = () => {
     el('input', { type: 'checkbox', value: y, checked: !state.settings.hiddenYears.includes(y) }), y, el('small', {}, String(counts[y])))));
   yearChoices(state.settings.defaultYear);
   for (const k of Object.keys(LOOK)) $('#settings-form').elements[k].checked = state.settings[k] ?? LOOK[k];
+  $('#site-compact').hidden = $('#settings-form').elements.titleSize.checked;
   openTab(tabs[0]);
   newLogo = undefined;
   $('#logo-file').value = '';
@@ -737,6 +891,7 @@ $('#open-settings').onclick = () => {
   $('#settings .error').textContent = '';
   $('#settings').showModal();
 };
+$('#settings-form').elements.titleSize.onchange = e => { $('#site-compact').hidden = e.target.checked; };
 $('#year-boxes').onchange = () => yearChoices($('#settings-form').elements.defaultYear.value);
 for (const b of document.querySelectorAll('[data-all]')) b.onclick = () => {
   for (const c of document.querySelectorAll('#year-boxes input')) c.checked = !!b.dataset.all;
@@ -750,7 +905,7 @@ $('#settings-form').onsubmit = async e => {
       defaultYear: e.target.elements.defaultYear.value,
       hiddenYears: [...document.querySelectorAll('#year-boxes input:not(:checked)')].map(c => c.value),
       titleColor: e.target.elements.titleColor.checked, titleSize: e.target.elements.titleSize.checked,
-      swedishTitles: e.target.elements.swedishTitles.checked,
+      swedishTitles: e.target.elements.swedishTitles.checked, compact: e.target.elements.compact.checked,
       showName: e.target.elements.showName.checked, logo: newLogo && newLogo.split(',')[1],
       ...Object.fromEntries(BRAND.map(k => [k, e.target.elements[k].value])),
     });

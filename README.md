@@ -21,7 +21,8 @@ You need [Node 22 or later](https://nodejs.org/), or Docker (see [Run with Docke
    | Variable | Required | What it does |
    |---|---|---|
    | `ADMIN_PASSWORD` | Yes | The password for `/edit`, at least 12 characters. Changing it logs everyone out. |
-   | `TMDB_TOKEN` | No | Fetches posters, and links to TMDB and IMDb, for films and series. Create a free account at [themoviedb.org](https://www.themoviedb.org/) and copy the API Read Access Token from the API section of your account settings. |
+   | `TMDB_TOKEN` | No | Search for films and series when you add them, and get posters and links to TMDB and IMDb. Create a free account at [themoviedb.org](https://www.themoviedb.org/) and copy the API Read Access Token from the API section of your account settings. |
+   | `GOOGLE_BOOKS_KEY` | No | Adds matches from Google Books when you search for books, see [Google Books](#google-books). |
    | `MATOMO_URL`, `MATOMO_SITE_ID` | No | Turns on visitor statistics, see [Visitor statistics](#visitor-statistics). |
    | `PORT` | No | The port when running with Node, 3000 by default. |
 
@@ -41,13 +42,31 @@ Files are read in your browser. You can import the same source as often as you l
 | Goodreads | My Books → Import and export → Export library | The csv | The "read" shelf. Without a read date, the date added is used and flagged as uncertain. |
 | Trakt | Data export in your Trakt settings | The zip or json files | Series only, one entry per series and year. A season counts towards the year you finished it. |
 
-You can also add entries by hand with **Add**.
 
 Entries flagged as uncertain are found under **Show → Uncertain date**. The date decides which year an entry belongs to. Entries without a date are only visible to you.
 
+### Add by hand
+
+You don't need any of these services. Choose **Add**, pick film, series or book, and search. Choose a match to get the title, year, director, creator or author, image and links filled in. Then set the date, rating and season, and save.
+
+- The search starts by itself when you stop typing.
+- Films and series are searched for on TMDB and need a `TMDB_TOKEN`. If many share a title, add the year, such as `Coma 2019`.
+- Books are searched for in Open Library and Libris, by title, author or ISBN. No key is needed. The Swedish title is filled in when Libris links it to the original.
+- Details that are uncertain are left empty, such as the year when a source only knows a later translation.
+- You are told if the work is already in the list, but can add it again.
+- **Fill in yourself** always works, also when nothing is found or a source is down.
+
+An entry you add from a match on TMDB keeps the image and links of that match. If you picked the wrong one, untick **Get image and links from the chosen match on TMDB** under **Edit**.
+
+#### Google Books
+
+Google Books is optional and off by default. To turn it on, enable the Books API in the [Google Cloud console](https://console.cloud.google.com/apis/library/books.googleapis.com), create an API key restricted to that API, add it to `.env` as `GOOGLE_BOOKS_KEY` and restart. The key stays on the server. Your daily quota is shown in the console.
+
+Google's [branding rules](https://developers.google.com/books/branding) and [terms](https://developers.google.com/terms) decide how the matches are shown. They are listed on their own with Google's logo and a link to each book, in Google's order, and are not merged with the other sources. Covers from Google are only shown in the search and never saved. The cover for your list comes from Open Library, if it has one. The year of a Google match is that of the edition, so it is shown but not filled in.
+
 ### Links to TMDB and IMDb
 
-With a `TMDB_TOKEN`, films and series get links to TMDB and IMDb under the title. They are looked up in the background. A link is only added when title and year match, so some entries may lack one. To search again, select the entries in `/edit` and choose **Get links**.
+With a `TMDB_TOKEN`, films and series get links to TMDB and IMDb under the title. They are looked up in the background. For imported entries, a link is only added when title and year match, so some entries may lack one. To search again, select the entries in `/edit` and choose **Get links**.
 
 ### Roadmap
 
@@ -72,6 +91,7 @@ Log in with **Manage** at the top right of the page, and open **Tools → Site s
 | Show the name next to the logo | Name and look | On |
 | Colour titles by type | Titles | On |
 | Larger titles for higher ratings | Titles | On |
+| Compact list with small images (when larger titles are off) | Titles | Off |
 | Swedish titles when available | Titles | Off |
 | Show first (the year shown first) | Years | Latest year |
 | Years to choose from | Years | All |
@@ -170,7 +190,7 @@ If Culturo runs on the computer you are using, run this in its folder and then c
 
     tar -czf ~/culturo-$(date +%F).tar.gz data .env
 
-The file contains your password and TMDB token in plain text, so keep it private.
+The file contains your password and API keys in plain text, so keep it private.
 
 **From the site:** open **Backup** on `/edit` and choose **Download backup**. The file also contains your logo and which images you have chosen. Images you added with your own links are included if you leave **Include images from your own links** ticked. The rest are downloaded again when you restore.
 
@@ -190,7 +210,7 @@ Neither `data/` nor `.env` is tracked by git. Keep it that way.
 ## Images and Swedish titles
 
 - Film and series posters come from TMDB. They are fetched again after 150 days, because TMDB allows images to be stored for at most six months.
-- Book covers come from Open Library.
+- Book covers come from Open Library, also for books found in Libris or Google Books.
 - You can choose another image for any entry under **Edit → Change image**.
 - To look up Swedish book titles, select books on `/edit` and choose **Get Swedish title**. Titles come from Libris and are only filled in when the original title matches exactly. Titles you have already filled in are never overwritten. The settings for Swedish titles are only shown when the site is in Swedish or the list already has Swedish titles.
 

@@ -46,6 +46,7 @@
     </div>
     <label><input type="checkbox" data-look="titleColor"> <span>{{t.look.titleColor}}</span></label>
     <label><input type="checkbox" data-look="titleSize"> <span>{{t.look.titleSize}}</span></label>
+    <label id="own-compact"><input type="checkbox" data-look="compact"> <span>{{t.look.compact}}</span></label>
     <label data-swedish><input type="checkbox" data-look="swedishTitles"> <span>{{t.look.swedishTitles}}</span></label>
     <label id="own-language" hidden>{{t.settings.language}} <select></select></label>
     <!--matomo--><div class="stats">
@@ -125,7 +126,7 @@
   <div class="actions"><button type="button" class="btn" id="consent-deny">{{t.consent.deny}}</button><button type="button" class="btn primary" id="consent-allow">{{t.consent.allow}}</button></div>
 </section><!--/matomo-->
 
-<div class="toasts">
+<div class="toasts" popover="manual">
 <div id="progress" class="toast" hidden><i class="spinner" aria-hidden="true"></i><span></span></div>
 <div id="toast" class="toast" role="status" hidden><span></span><button type="button" class="btn quiet" hidden>{{t.action.undo}}</button></div>
 </div>
@@ -140,10 +141,33 @@
   </form>
 </dialog>
 
+<dialog id="finder" aria-labelledby="finder-h">
+  <h2 id="finder-h">{{t.admin.add}}</h2>
+  <div id="finder-types" class="themes" role="group" aria-label="{{t.editor.type}}">
+    <button type="button" data-find="film">{{t.type.film}}</button>
+    <button type="button" data-find="series">{{t.type.series}}</button>
+    <button type="button" data-find="book">{{t.type.book}}</button>
+  </div>
+  <form id="finder-form" class="inline"><input name="q" type="search" required maxlength="300" autocomplete="off" autofocus><button class="btn solid">{{t.action.search}}</button></form>
+  <div class="results">
+  <p class="error" role="alert"></p>
+  <p id="finder-status" class="hint" role="status"></p>
+  <ul id="hits" class="hits"></ul>
+  <!--google--><section id="google" aria-labelledby="google-h" hidden>
+    <!-- Google requires its logo next to the results, in their original order and apart from other sources. app.js adds it, so that visitors never load it. -->
+    <div class="google-head"><h3 id="google-h">{{t.find.google}}</h3></div>
+    <ul id="google-hits" class="hits"></ul>
+  </section><!--/google-->
+  </div>
+  <div class="actions"><button type="button" class="btn" id="fill-in">{{t.find.manual}}</button><span class="spacer"></span><button type="button" class="btn quiet" data-close>{{t.action.cancel}}</button></div>
+</dialog>
+
 <dialog id="editor" aria-labelledby="editor-h">
   <form id="editor-form">
     <h2 id="editor-h">{{t.action.edit}}</h2>
     <div class="poster-edit" id="poster-edit"><span id="editor-poster"></span><button type="button" class="btn" id="open-posters">{{t.editor.changeImage}}</button></div>
+    <div class="chosen" id="chosen" hidden><span id="chosen-poster"></span><div><p id="chosen-text"></p><button type="button" class="btn" id="find-again">{{t.find.again}}</button></div></div>
+    <p class="notice" id="duplicate" role="status" hidden></p>
     <label>{{t.editor.title}} <input name="title" required maxlength="500"></label>
     <label data-swedish>{{t.editor.titleSv}} <input name="titleSv" maxlength="500"></label>
     <div class="pair">
@@ -162,6 +186,7 @@
     </div>
     <label>{{t.editor.detail}} <input name="detail" maxlength="300"></label>
     <label>{{t.editor.url}} <input name="url" type="url" maxlength="1000"></label>
+    <label class="check" id="linked"><input type="checkbox" name="linked"> <span>{{t.editor.linked}}</span></label>
     <label class="check"><input type="checkbox" name="visible"> <span>{{t.editor.visible}}</span></label>
     <p class="error" role="alert"></p>
     <div class="actions">
@@ -226,6 +251,7 @@
       <p class="hint">{{t.settings.titlesHint}}</p>
       <label class="check"><input type="checkbox" name="titleColor"> <span>{{t.settings.titleColor}}</span></label>
       <label class="check"><input type="checkbox" name="titleSize"> <span>{{t.look.titleSize}}</span></label>
+      <label class="check" id="site-compact"><input type="checkbox" name="compact"> <span>{{t.look.compact}}</span></label>
       <label class="check" data-swedish><input type="checkbox" name="swedishTitles"> <span>{{t.look.swedishTitles}}</span></label>
     </div>
     <div class="tab-panel" role="tabpanel" id="panel-years" aria-labelledby="tab-years" hidden>
@@ -259,7 +285,8 @@
   <!-- TMDB's terms require this wording, visible to the visitor. -->
   <p class="notice" lang="en">This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
   <h3>{{t.types.book}}</h3>
-  <p>{{t.about.covers}} <span data-swedish>{{t.about.libris}}</span></p>
+  <p>{{t.about.covers}} {{t.about.books}} <span data-swedish>{{t.about.libris}}</span></p>
+  <!--google--><p>{{t.about.google}}</p><!--/google-->
   <div class="actions"><button type="button" class="btn" data-close>{{t.action.close}}</button></div>
 </dialog>
 <noscript>{{t.noscript}}</noscript>
