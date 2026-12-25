@@ -95,7 +95,7 @@ With a `TMDB_TOKEN`, films and series get links to TMDB and IMDb under the title
 
 ### Year in review
 
-Visitors see a summary at the top of each year with at least three titles: how many of each type compared to the year before, the average rating and how the ratings are spread, the busiest month, names that come back, the top rated and longest titles, and time watched, pages read and hours played. Choose a type to see the summary for that type alone. Hidden entries and entries with an uncertain date are not counted.
+Visitors see a summary at the top of each year with at least three titles: how many of each type compared to the year before, the average rating and how the ratings are spread, the busiest month, names that come back, the top rated and longest titles, and time watched, pages read and hours played. Choose a type to see the summary for that type alone. Hidden entries and entries with an uncertain date are not counted. To leave the summary out, turn off **Site settings → Years → Show the year in review**.
 
 Running times, directors and creators come from TMDB and page counts from Open Library. They are looked up in the background. A page count is the median of the editions of a book. A series only counts with the seasons you have noted, such as `Season 2`. If something is unknown, the summary shows how many titles the total is based on. To get everything again, choose **Tools → Refetch data** and pick a year and a type. What you have filled in yourself is kept.
 
@@ -139,6 +139,7 @@ Log in with **Manage** at the top right of the page, and open **Tools → Site s
 | Larger titles for higher ratings | Titles | Off |
 | Compact list with small images (when larger titles are off) | Titles | Off |
 | Swedish titles when available | Titles | Off |
+| Show the year in review | Years | On |
 | Show first (the year shown first) | Years | Latest year |
 | Years to choose from | Years | All |
 | Show comments to visitors | Comments | Off |

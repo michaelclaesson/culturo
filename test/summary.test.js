@@ -1,5 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Store } from '../lib/store.js';
 import { summarize } from '../public/summary.js';
 
 const item = (date, rating = null, more = {}) => ({ type: 'film', title: `${date}${rating}`, date, rating, ...more });
@@ -43,4 +47,13 @@ test('time, pages and longest only count what is known', () => {
   const s = summarize([film(1, 90), film(2, 201), film(3), book(1, 300), item('2026-03-01', null, { type: 'series', runtime: 500 })], '2026');
   assert.deepEqual(s.totals, [{ name: 'watched', sum: 791, known: 3, n: 4 }, { name: 'pages', sum: 300, known: 1, n: 1 }]);
   assert.deepEqual(s.longest.map(l => [l.item.type, l.value]), [['film', 201]]);
+});
+
+test('the year in review is shown until it is turned off, and visitors get the setting', () => {
+  const s = new Store(fs.mkdtempSync(path.join(os.tmpdir(), 'summary-'))), base = { defaultYear: 'latest', hiddenYears: [] };
+  assert.equal(s.publicSettings().showSummary, true);
+  s.configure({ ...base, showSummary: false });
+  s.configure(base);
+  assert.equal(s.publicSettings().showSummary, false);
+  assert.throws(() => s.configure({ ...base, showSummary: 1 }));
 });

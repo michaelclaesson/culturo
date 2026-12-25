@@ -267,6 +267,7 @@
   "settings.showName": "Show the name next to the logo",
   "settings.titlesHint": "This is how titles look at first. Visitors can change it for themselves with the cog.",
   "settings.titleColor": "Colour titles by type",
+  "settings.showSummary": "Show the year in review",
   "settings.defaultYear": "Show first",
   "settings.latest": "Latest year",
   "settings.yearChoice": "Years to choose from",

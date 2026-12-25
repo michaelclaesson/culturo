@@ -307,7 +307,7 @@ function bars(values, names, label, strong = () => false, cls = 'bars') {
     }));
 }
 function renderSummary() {
-  const box = $('#summary'), s = !state.admin && !state.search.trim() && /^\d{4}$/.test(state.year) ? summarize(state.items, state.year, state.type) : null;
+  const box = $('#summary'), s = state.settings.showSummary !== false && !state.admin && !state.search.trim() && /^\d{4}$/.test(state.year) ? summarize(state.items, state.year, state.type) : null;
   box.hidden = !s;
   if (!s) return;
   const part = (title, ...kids) => el('section', {}, el('h3', {}, title), ...kids);
@@ -1047,7 +1047,7 @@ $('#open-settings').onclick = () => {
   newLogo = undefined;
   $('#logo-file').value = '';
   showLogo(state.settings.logo && `/brand/${state.settings.logo.file}`);
-  for (const k of ['showName', 'showComments']) $('#settings-form').elements[k].checked = state.settings[k];
+  for (const k of ['showName', 'showComments', 'showSummary']) $('#settings-form').elements[k].checked = state.settings[k];
   $('#settings-form').elements.language.replaceChildren(...languages.map(l => el('option', { value: l.code, lang: l.code }, l.name)));
   for (const k of BRAND) $('#settings-form').elements[k].value = state.settings[k] ?? '';
   // The language file may have been removed. The page is then shown in English.
@@ -1070,7 +1070,7 @@ $('#settings-form').onsubmit = async e => {
       hiddenYears: [...document.querySelectorAll('#year-boxes input:not(:checked)')].map(c => c.value),
       titleColor: e.target.elements.titleColor.checked, titleSize: e.target.elements.titleSize.checked,
       swedishTitles: e.target.elements.swedishTitles.checked, compact: e.target.elements.compact.checked,
-      showName: e.target.elements.showName.checked, showComments: e.target.elements.showComments.checked, logo: newLogo && newLogo.split(',')[1],
+      showName: e.target.elements.showName.checked, showComments: e.target.elements.showComments.checked, showSummary: e.target.elements.showSummary.checked, logo: newLogo && newLogo.split(',')[1],
       ...Object.fromEntries(BRAND.map(k => [k, e.target.elements[k].value])),
     });
     // Show what was just saved, even if something else was chosen with the cog.

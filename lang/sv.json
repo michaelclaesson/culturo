@@ -267,6 +267,7 @@
   "settings.showName": "Visa namnet bredvid logotypen",
   "settings.titlesHint": "Så ser titlarna ut från början. Besökare kan ändra det för egen del med kugghjulet.",
   "settings.titleColor": "Färga titlarna efter typ",
+  "settings.showSummary": "Visa årssammanfattningen",
   "settings.defaultYear": "Visa först",
   "settings.latest": "Senaste året",
   "settings.yearChoice": "År som går att välja",
