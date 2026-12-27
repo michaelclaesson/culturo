@@ -29,7 +29,7 @@ test('each included language has all texts and the same placeholders', () => {
 test('all texts used in the code exist', () => {
   const read = f => fs.readFileSync(path.join(root, f), 'utf8'), used = new Set();
   for (const [, k] of read('public/index.html').matchAll(/\{\{t\.([\w.]+)\}\}/g)) used.add(k);
-  for (const f of ['server.js', ...['lib', 'public'].flatMap(d => fs.readdirSync(path.join(root, d)).filter(n => n.endsWith('.js')).map(n => `${d}/${n}`))])
+  for (const f of ['server.js', ...['lib', 'public'].flatMap(d => fs.readdirSync(path.join(root, d), { recursive: true }).filter(n => n.endsWith('.js')).map(n => `${d}/${n}`))])
     for (const [, k] of read(f).matchAll(/(?:\bt|\w*Error|Problem|Fatal|fail)\('([a-z]\w*(?:\.\w+)*)'|'(?=error\.)([\w.]+)'/g)) if (k) used.add(k);
   assert.ok(used.size > 150);
   assert.deepEqual([...used].filter(k => !english[k] && !english[`${k}.other`]), []);

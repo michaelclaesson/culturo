@@ -2,12 +2,11 @@ import { t, lang, siteLanguage, languages, explain } from './i18n.js';
 import { Problem } from './translate.js';
 import { highlights, summarize } from './summary.js';
 import { readSort, usualSort, writeSort } from './sort.js';
+import { chooseYear, findEntries, isInBin, isInYear, isPublic, sortEntries, typesIn, yearOf, yearsIn } from './selection.js';
+import { TYPES, chosenMatch, findSameWork, isOnTmdb } from './works.js';
+import { changedFields, formatPlayTime, parsePlayTime } from './admin/entry-form.js';
 
 const $ = s => document.querySelector(s);
-const TYPES = ['', 'film', 'series', 'book', 'game'];
-// Only films and series are on TMDB. A chosen match only applies as long as the entry keeps its type.
-const onTmdb = type => type === 'film' || type === 'series';
-const refFits = (type, ref) => !!ref && (type === 'game' ? ref.startsWith('game/') : onTmdb(type) && !ref.startsWith('game/'));
 const SITE = document.title; // The server has filled in the name of the site.
 const editing = location.pathname === '/edit';
 const collator = new Intl.Collator(lang, { numeric: true, sensitivity: 'base' });
@@ -24,7 +23,7 @@ const state = {
 
 // The order of the list and the types is chosen for visitors. The editing page always works the same way.
 const listSettings = () => editing ? {} : state.settings;
-const typeOrder = () => listSettings().typeOrder ?? TYPES.slice(1);
+const typeOrder = () => listSettings().typeOrder ?? TYPES;
 
 function el(tag, props = {}, ...kids) {
   const n = document.createElement(tag);
@@ -82,7 +81,6 @@ function progress(job, text) {
 const attempt = fn => async (...a) => { try { return await fn(...a); } catch (e) { toast(explain(e)); } };
 
 // --- Selection and sorting ---
-const yearOf = i => i.date ? i.date.slice(0, 4) : 'none';
 // The title shown first: the Swedish one if preferred and available, otherwise the original.
 const titleOf = i => (lookOn('swedishTitles') && i.titleSv) || i.title;
 const type = i => t(`type.${i.type}`);
@@ -100,24 +98,23 @@ function playTime(minutes) {
 // The length of a film, such as "3 hr 21 min".
 const duration = minutes => [[Math.floor(minutes / 60), 'hour'], [minutes % 60, 'minute']].filter(([n]) => n)
   .map(([n, unit]) => new Intl.NumberFormat(lang, { style: 'unit', unit, unitDisplay: 'short' }).format(n)).join(' ');
-const alive = i => state.status === 'deleted' ? i.deleted : !i.deleted;
-const STATUS = { undated: i => !i.date, noImage: i => !i.poster, unrated: i => i.rating == null, unsure: i => i.unsure, commented: i => i.comment, edited: i => i.edited, hidden: i => i.hidden };
-
-function compare(a, b) {
-  const dir = state.asc ? 1 : -1;
-  const by = (x, y, d) => x == null || y == null ? (x == null) - (y == null) : x < y ? -d : x > y ? d : 0;
-  const order = state.sort === 'rating'
-    ? by(a.rating, b.rating, dir) || by(a.date, b.date, -1)
-    : by(a.date, b.date, dir) || by(a.rating, b.rating, -1);
-  return order || collator.compare(titleOf(a), titleOf(b));
-}
+const compareTitles = (a, b) => collator.compare(titleOf(a), titleOf(b));
+const searchText = i => [i.title, i.titleSv, i.creator, detailOf(i), i.platform].map(v => v ?? '').join(' ');
 
 function current() {
-  const words = state.search.toLocaleLowerCase(lang).split(/\s+/).filter(Boolean);
-  const inYear = state.items.filter(i => alive(i) && (!STATUS[state.status] || STATUS[state.status](i))
-    && (state.year === 'all' || yearOf(i) === state.year)
-    && words.every(w => `${i.title} ${i.titleSv ?? ''} ${i.creator ?? ''} ${detailOf(i) ?? ''} ${i.platform ?? ''}`.toLocaleLowerCase(lang).includes(w)));
-  return { inYear, rows: inYear.filter(i => !state.type || i.type === state.type).sort(compare) };
+  const inYear = findEntries(state.items, state, { language: lang, searchText });
+  return { inYear, rows: sortEntries(inYear.filter(i => !state.type || i.type === state.type), state, compareTitles) };
+}
+
+// The types that have a button.
+const shownTypes = () => state.admin ? typeOrder() : typesIn(state.items, state.year, typeOrder());
+
+// After a change, the chosen year or type may no longer have any entries, and selected entries may no longer be shown.
+function correctChoices() {
+  state.year = chooseYear(state.year, yearsIn(state.items.filter(i => isInBin(i, state.status))), state.settings);
+  if (state.type && !shownTypes().includes(state.type)) state.type = '';
+  const visible = new Set(current().rows.map(i => i.id));
+  for (const id of state.selected) if (!visible.has(id)) state.selected.delete(id);
 }
 
 // --- Display ---
@@ -392,6 +389,7 @@ $('#open-sort').hidden = editing;
 $('#edit-sort').hidden = !editing;
 
 function render(fresh = false) {
+  correctChoices();
   document.body.classList.toggle('admin', state.admin);
   applyLook();
   // Swedish titles are only useful on a Swedish page, or when they already exist.
@@ -399,22 +397,19 @@ function render(fresh = false) {
   for (const id of ['#admin-tools', '#logout', '#status-filter']) $(id).hidden = !state.admin;
   // Only hides the link. The editing page can always be opened by its address.
   $('#to-edit').hidden = editing || state.settings.showAdminLink === false;
-  const years = [...new Set(state.items.filter(alive).map(yearOf))].sort().reverse();
-  const dated = years.filter(y => y !== 'none');
-  const hidden = new Set(state.settings.hiddenYears ?? []), start = state.settings.defaultYear;
-  const available = y => y === 'all' || years.includes(y);
-  if (!available(state.year)) state.year = available(start) ? start : dated.find(y => !hidden.has(y)) ?? dated[0] ?? 'all';
+  const { dated, hasUndated } = yearsIn(state.items.filter(i => isInBin(i, state.status)));
+  const hiddenYears = state.settings.hiddenYears ?? [], hidden = new Set(hiddenYears);
 
   const heading = state.year === 'all' || state.year === 'none' ? t(`years.${state.year}`) : state.year;
   $('#heading').textContent = state.items.length ? heading : String(new Date().getFullYear());
   document.title = state.items.length ? `${heading}, ${SITE}` : SITE;
   // Only what visitors can see can be shared.
-  $('#share').hidden = !state.items.some(i => !i.deleted && !i.hidden && i.date && !hidden.has(yearOf(i)) && (state.year === 'all' || yearOf(i) === state.year));
+  $('#share').hidden = !state.items.some(i => isPublic(i, hiddenYears) && isInYear(i, state.year));
   const share = t(state.year === 'all' ? 'share.all' : 'share.year', { year: state.year });
   $('#share').setAttribute('aria-label', share);
   $('#share').title = share;
   const nav = $('#years'), scroll = nav.scrollLeft;
-  const options = [...dated.map(y => [y, y]), ...(years.includes('none') ? [['none', t('years.none')]] : []), ['all', t('years.all')]];
+  const options = [...dated.map(y => [y, y]), ...(hasUndated ? [['none', t('years.none')]] : []), ['all', t('years.all')]];
   nav.replaceChildren(...(state.items.length ? options : []).map(([v, name]) =>
     el('button', { type: 'button', 'data-key': v, 'aria-current': v === state.year ? 'true' : null,
       class: hidden.has(v) ? 'hidden-year' : null, title: hidden.has(v) ? t('years.hidden') : null, onclick: () => go({ year: v }) },
@@ -427,12 +422,8 @@ function render(fresh = false) {
     if (b.left < a.left + 16 || b.right > a.right - 16) nav.scrollLeft += b.left - a.left - a.width / 2 + b.width / 2;
   }
 
-  // Visitors only see categories that exist in the chosen year. The search does not count, so the buttons stay still while typing.
-  const present = new Set(state.items.filter(i => state.year === 'all' || yearOf(i) === state.year).map(i => i.type));
-  const shown = v => state.admin || !v || present.has(v);
-  if (!shown(state.type)) state.type = '';
   const { inYear, rows } = current();
-  $('#types').replaceChildren(...['', ...typeOrder()].filter(shown).map(v => el('button',
+  $('#types').replaceChildren(...['', ...shownTypes()].map(v => el('button',
     { type: 'button', class: v, 'data-key': v || 'all', 'aria-pressed': String(state.type === v), onclick: () => go({ type: v }) },
     v && typeIcon(v), el('span', {}, t(`types.${v || 'all'}`)), ' ', el('small', {}, String(v ? inYear.filter(i => i.type === v).length : inYear.length)))));
   const order = sortValue(), orderName = t(`sort.${order.replace(' ', '.')}`);
@@ -456,12 +447,10 @@ function render(fresh = false) {
     ? t('list.noMatch')
     : state.admin ? t('list.emptyAdmin') : t('list.empty')));
 
-  const visible = new Set(rows.map(i => i.id));
-  for (const id of state.selected) if (!visible.has(id)) state.selected.delete(id);
   renderBulk(rows);
 }
 
-const lacksLinks = i => onTmdb(i.type) && !(i.links?.tmdb && i.links.imdb);
+const lacksLinks = i => isOnTmdb(i) && !(i.links?.tmdb && i.links.imdb);
 function renderBulk(rows = current().rows) {
   const n = state.selected.size, gone = state.status === 'deleted';
   $('#bulk').hidden = !n;
@@ -520,7 +509,7 @@ $('#share').onclick = async () => {
 
 let sorted = false;
 async function load(fresh) {
-  const data = await api('GET', '/api/items');
+  const data = await api('GET', editing ? '/api/items?edit' : '/api/items');
   state.items = data.items;
   state.settings = data.settings;
   // The site's order is known first now. Later, what the visitor has chosen is kept.
@@ -529,8 +518,6 @@ async function load(fresh) {
   state.admin = editing && data.admin;
   signedIn = data.admin;
   if (editing && !data.admin) return showForbidden();
-  if (!editing) state.items = state.items.filter(i => !i.deleted && !i.hidden && i.date && !(data.settings.hiddenYears ?? []).includes(yearOf(i)))
-    .map(i => data.settings.showComments === false ? { ...i, comment: null } : i);
   render(fresh);
   if (state.admin) watchPosters();
 }
@@ -584,20 +571,6 @@ $('#logout').onclick = attempt(async () => { await api('POST', '/api/logout', {}
 $('#logout-all').onclick = attempt(async () => { await api('POST', '/api/logout-all', {}); location.href = '/'; });
 
 // --- Find a work ---
-const plain = s => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/&/g, ' and ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-const namesOf = i => [i.title, i.titleSv, i.original].map(plain).filter(Boolean);
-// Entries that already exist for the same work. If both have an id on TMDB or IGDB, that decides, otherwise title, year and, for books, author.
-function already(work) {
-  const names = namesOf(work), authors = new Set(plain(work.creator).split(' ').filter(w => w.length > 2));
-  return names.length ? state.items.filter(i => {
-    if (i.deleted || i.type !== work.type) return false;
-    if (i.type === 'game' && work.ref && i.ref) return i.ref === work.ref;
-    if (work.ref && i.links?.tmdb) return i.links.tmdb.endsWith(`.org/${work.ref}`);
-    if (!namesOf(i).some(n => names.includes(n))) return false;
-    if (i.type === 'book') return !authors.size || !i.creator || plain(i.creator).split(' ').some(w => authors.has(w));
-    return !work.released || !i.released || Math.abs(work.released - i.released) <= 1;
-  }) : [];
-}
 let findType = 'film', finding = 0, findTimer, asked = '';
 function pickType(v) {
   findType = v;
@@ -630,7 +603,7 @@ function hitEl(h) {
   const meta = [h.released ?? h.edition, h.creator].filter(v => v != null && v !== '').map(v => el('span', {}, String(v)));
   return el('li', { class: h.type }, el('button', { type: 'button', class: 'hit', onclick: () => choose(h) }, thumbEl(h),
     el('span', { class: 'text' }, el('strong', {}, h.title), ...others.map(v => el('span', {}, v)), meta.length ? el('span', { class: 'meta' }, ...meta) : null,
-      already(h).length ? el('span', { class: 'flag' }, t('find.exists')) : null)),
+      findSameWork(state.items, h).length ? el('span', { class: 'flag' }, t('find.exists')) : null)),
   h.google && h.url ? el('a', { class: 'btn quiet', href: h.url, target: '_blank', rel: 'noopener', 'aria-label': t('item.linkTo', { title: h.title, site: 'Google Books' }) }, 'Google Books') : null);
 }
 async function searchWorks() {
@@ -704,8 +677,8 @@ $('#find-again').onclick = () => { $('#editor').close(); $('#finder').showModal(
 
 function showDuplicates() {
   const f = $('#editor-form').elements, box = $('#duplicate');
-  const found = editItem ? [] : already({ type: f.type.value, title: f.title.value, titleSv: f.titleSv.value, original: chosen?.original, creator: f.creator.value,
-    released: f.released.value ? Number(f.released.value) : null, ref: refFits(f.type.value, chosen?.ref) && f.linked.checked ? chosen.ref : null });
+  const found = editItem ? [] : findSameWork(state.items, { type: f.type.value, title: f.title.value, titleSv: f.titleSv.value, original: chosen?.original, creator: f.creator.value,
+    released: f.released.value ? Number(f.released.value) : null, ref: chosenMatch({ type: f.type.value, ref: chosen?.ref }) && f.linked.checked ? chosen.ref : null });
   const when = i => [i.date ?? t('item.noDate'), detailOf(i), i.rating != null && t('rating.of', { rating: grade(i.rating) })].filter(Boolean).join(', ');
   const text = found.length ? t('find.duplicate', { when: found.sort((a, b) => (b.date ?? '') < (a.date ?? '') ? -1 : 1).slice(0, 3).map(when).join('; ') }) : '';
   if (box.textContent !== text) box.textContent = text;
@@ -725,7 +698,7 @@ function openEditor(item, work = null, start = {}) {
   f.detail.value = item ? detailOf(item) ?? '' : '';
   f.type.value = from.type ?? 'film';
   f.platform.value = from.platform ?? '';
-  f.playTime.value = clock(from.minutes);
+  f.playTime.value = formatPlayTime(from.minutes);
   showDate(item ? item.date : localToday());
   f.rating.value = item?.rating ?? '';
   $('#editor-rating').replaceChildren(ratingPicker(t('rating.label'), item?.rating, v => { f.rating.value = v ?? ''; }));
@@ -754,18 +727,12 @@ function openEditor(item, work = null, start = {}) {
   // The rest is filled in, so start where the user has to answer.
   if (work) f.day.focus({ preventScroll: true });
 }
-// Playing time is written as hours and minutes, such as 11:04. Just hours also works.
-const clock = minutes => minutes ? `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}` : '';
-function clockMinutes(text) {
-  const [h, m = 0] = text.trim().split(':').map(Number);
-  return h * 60 + m || null;
-}
 function showTypeFields() {
   const f = $('#editor-form').elements, game = f.type.value === 'game';
   $('#game-fields').hidden = !game;
   // A hidden field with invalid content must not prevent saving.
   f.platform.disabled = f.playTime.disabled = !game;
-  $('#linked').hidden = !refFits(f.type.value, (editItem ?? chosen)?.ref);
+  $('#linked').hidden = !chosenMatch({ type: f.type.value, ref: (editItem ?? chosen)?.ref });
   $('#linked span').textContent = t(game ? 'editor.linkedGame' : 'editor.linked');
 }
 $('#editor-form').elements.type.addEventListener('input', showTypeFields);
@@ -779,18 +746,18 @@ $('#editor-form').addEventListener('submit', async e => {
     title: f.title.value.trim(), titleSv: f.titleSv.value.trim() || null, type: f.type.value, date: pickedDate(), creator: f.creator.value.trim() || null,
     released: f.released.value ? Number(f.released.value) : null, detail: f.detail.value.trim() || null,
     url: f.url.value.trim() || null, comment: f.comment.value.trim() || null, rating: f.rating.value ? Number(f.rating.value) : null,
-    platform: f.type.value === 'game' ? f.platform.value.trim() || null : null, minutes: f.type.value === 'game' ? clockMinutes(f.playTime.value) : null,
+    platform: f.type.value === 'game' ? f.platform.value.trim() || null : null, minutes: f.type.value === 'game' ? parsePlayTime(f.playTime.value) : null,
   };
   const visible = f.visible.checked;
   if (editItem?.ref && !f.linked.checked) set.ref = null;
   try {
     if (editItem) {
       // Only send what has changed, so that the rest keeps following the source.
-      for (const k of Object.keys(set)) if (set[k] === ((k === 'detail' ? detailOf(editItem) : editItem[k]) ?? null)) delete set[k];
-      const body = { ...(Object.keys(set).length && { set }), ...(visible === !!editItem.hidden && { action: visible ? 'show' : 'hide' }) };
+      const changed = changedFields({ ...editItem, detail: detailOf(editItem) }, set);
+      const body = { ...(Object.keys(changed).length && { set: changed }), ...(visible === !!editItem.hidden && { action: visible ? 'show' : 'hide' }) };
       if (Object.keys(body).length) await patch([editItem.id], body);
     } else {
-      const work = chosen && { isbn: set.type === 'book' ? chosen.isbn : null, ...(refFits(set.type, chosen.ref) && f.linked.checked && { ref: chosen.ref }),
+      const work = chosen && { isbn: set.type === 'book' ? chosen.isbn : null, ...(chosenMatch({ type: set.type, ref: chosen.ref }) && f.linked.checked && { ref: chosen.ref }),
         ...(chosen.cover && set.type === 'book' && { poster: `ol:${chosen.cover}` }) };
       if (set.type !== 'game') { delete set.platform; delete set.minutes; }
       const made = await api('POST', '/api/items', { ...set, ...work, hidden: !visible });
@@ -993,7 +960,7 @@ function prepareShare() {
   }, 3000);
 }
 async function refreshPosters() {
-  state.items = (await api('GET', '/api/items')).items;
+  state.items = (await api('GET', '/api/items?edit')).items;
   render();
 }
 async function searchPosters() {
@@ -1002,7 +969,7 @@ async function searchPosters() {
   box.replaceChildren(el('p', {}, t('images.searching')));
   try {
     const { results } = await api('POST', '/api/posters/search', { id: editItem.id, q: $('#poster-search').elements.q.value });
-    box.replaceChildren(...results.map(r => el('button', { type: 'button', title: r.label, onclick: () => choosePoster(r.ref, refFits(editItem.type, r.work) && $('#with-details input').checked ? r.work : null) },
+    box.replaceChildren(...results.map(r => el('button', { type: 'button', title: r.label, onclick: () => choosePoster(r.ref, chosenMatch({ type: editItem.type, ref: r.work }) && $('#with-details input').checked ? r.work : null) },
       el('img', { src: r.thumb, alt: '', loading: 'lazy' }), el('span', {}, r.label))));
     if (!results.length) box.replaceChildren(el('p', {}, t('images.noResults')));
   } catch (x) { box.replaceChildren(); err.textContent = explain(x); }
@@ -1344,7 +1311,7 @@ $('#refetch-form').onsubmit = attempt(async e => {
   refetching = true;
   $('#refetch').close();
   try {
-    for (const kind of TYPES.slice(1)) {
+    for (const kind of TYPES) {
       // Open Library answers about one book per second, so each round is smaller there.
       const ids = items.filter(i => i.type === kind).map(i => i.id), size = kind === 'book' ? 5 : 20;
       for (let at = 0; at < ids.length; at += size) {

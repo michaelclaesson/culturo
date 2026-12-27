@@ -29,10 +29,12 @@ async function fakeFetch(url) {
   return answer ? Response.json(answer) : new Response('{}', { status: 404 });
 }
 
-async function startSite(t, settings = {}) {
+async function startSite(t) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'browser-')), store = new Store(dataDir);
   for (const entry of ENTRIES) store.create(entry);
-  store.configure({ defaultYear: 'latest', hiddenYears: [], ...settings });
+  store.import('goodreads', [{ type: 'book', title: 'Emma', creator: 'Jane Austen', key: '1', date: '2022-01-01', unsure: true }]);
+  for (const title of ['Ran', 'Ikiru', 'Kagemusha']) store.create({ type: 'film', title, date: '2022-06-01', rating: 3 });
+  store.configure({ defaultYear: 'latest', hiddenYears: [] });
   const app = createApp({ dataDir, password: PASSWORD, autoFetch: false, posterOptions: { token: 'token', fetch: fakeFetch, bookDelay: 0, tmdbDelay: 0 } });
   await new Promise(resolve => app.listen(0, '127.0.0.1', resolve));
   t.after(() => { app.close(); app.closeAllConnections(); fs.rmSync(dataDir, { recursive: true, force: true }); });
@@ -82,6 +84,15 @@ test('a visitor can choose year, type and order, and search', async t => {
   await page.fill('#search', 'mann');
   await waitForTitles(page, ['Heat']);
   assert.deepEqual(page.errors, []);
+});
+
+test('only the owner is told how many uncertain dates the summary leaves out', async t => {
+  const site = await startSite(t), hint = () => document.querySelector('#summary .hint')?.textContent ?? null;
+  const visitor = await openAsVisitor(site, '/?year=2022'), owner = await openAsOwner(site);
+  await visitor.waitFor(() => !document.querySelector('#summary').hidden);
+  assert.equal(await visitor.run(hint), null);
+  await owner.open(`${site}/?year=2022`);
+  assert.match(await owner.waitFor(hint), /1 from 2022|uncertain/);
 });
 
 test('an address opens the same list again, also on a phone', async t => {
@@ -162,7 +173,7 @@ test('the owner changes the settings, and visitors see the result', async t => {
 
   const visitor = await openAsVisitor(site);
   assert.deepEqual(await titles(visitor), ['Dune', 'Alien', 'Heat']);
-  assert.deepEqual(await visitor.run(() => [...document.querySelectorAll('#years button')].map(button => button.dataset.key)), ['2024', 'all']);
+  assert.deepEqual(await visitor.run(() => [...document.querySelectorAll('#years button')].map(button => button.dataset.key)), ['2024', '2022', 'all']);
   assert.deepEqual(await visitor.run(() => [...document.querySelectorAll('#types button')].map(button => button.dataset.key)), ['all', 'film', 'book']);
   assert.deepEqual(owner.errors, []);
 });

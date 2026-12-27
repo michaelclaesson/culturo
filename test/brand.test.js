@@ -99,7 +99,7 @@ test('CSS and JavaScript have a URL that changes with the content', async t => {
   const get = u => fetch(`http://127.0.0.1:${app.address().port}${u}`);
   const html = await (await get('/')).text(), [, version] = /\/v-([a-f0-9]{12})\/style\.css/.exec(html);
   assert.ok(!/(src|href)="\/\w+\.(js|css)"/.test(html));
-  for (const f of ['style.css', 'app.js', 'i18n.js', 'import.js']) {
+  for (const f of ['style.css', 'app.js', 'i18n.js', 'import.js', 'admin/entry-form.js']) {
     const res = await get(`/v-${version}/${f}`);
     assert.match(res.headers.get('cache-control'), /immutable/);
     assert.equal(await res.text(), fs.readFileSync(pub(f), 'utf8'));
