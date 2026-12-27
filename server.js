@@ -6,6 +6,7 @@ import { PUBLIC_ROUTES, createRoutes } from './lib/api.js';
 import { Assets } from './lib/assets.js';
 import { TOOL, fillPage } from './lib/brand.js';
 import { Catalog } from './lib/catalog.js';
+import { Cwebp } from './lib/cwebp.js';
 import { HttpError, InputError } from './lib/errors.js';
 import { Languages } from './lib/languages.js';
 import { readMatomo } from './lib/matomo.js';
@@ -23,12 +24,13 @@ const CONTENT_TYPES = {
   '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
 };
 
-// Whether missing images, links and details are looked up by themselves. A typo must not start hundreds of lookups.
-export function readAuto(value) {
+// A setting that is on or off. A typo must not start hundreds of lookups.
+export function readSwitch(name, value, standard) {
   const v = (value ?? '').trim().toLowerCase();
-  if (['', 'true'].includes(v)) return true;
+  if (v === '') return standard;
+  if (v === 'true') return true;
   if (v === 'false') return false;
-  throw new Error('AUTO_FETCH must be true or false.');
+  throw new Error(`${name} must be true or false.`);
 }
 
 function send(req, res, { status = 200, body, headers = {} }) {
@@ -98,6 +100,10 @@ export function createApp({ dataDir, password, posterOptions, autoFetch = true, 
     const posterName = /^\/posters\/([a-f0-9]{24}\.(?:jpg|png|webp))$/.exec(pathname)?.[1];
     const poster = posterName && path.join(posters.dir, posterName);
     if (poster && fs.existsSync(poster)) return image(fs.readFileSync(poster), path.extname(poster), 30 * DAY);
+
+    const smallName = /^\/posters\/([a-f0-9]{24}-small\.webp)$/.exec(pathname)?.[1];
+    const small = smallName && path.join(posters.smallDir, smallName);
+    if (small && fs.existsSync(small)) return image(fs.readFileSync(small), '.webp', 30 * DAY);
 
     const shareKey = /^\/share\/([a-f0-9]{24})\.jpg$/.exec(pathname)?.[1];
     const shared = shareKey && share.image(shareKey);
@@ -205,8 +211,8 @@ if (import.meta.main ?? process.argv[1] === import.meta.filename) {
   const app = createApp({
     dataDir: process.env.DATA_DIR || path.join(import.meta.dirname, 'data'),
     password: process.env.ADMIN_PASSWORD,
-    posterOptions: { token: process.env.TMDB_TOKEN?.trim() },
-    autoFetch: readAuto(process.env.AUTO_FETCH),
+    posterOptions: { token: process.env.TMDB_TOKEN?.trim(), converter: new Cwebp(), convertTmdb: readSwitch('CONVERT_TMDB_IMAGES', process.env.CONVERT_TMDB_IMAGES, false) },
+    autoFetch: readSwitch('AUTO_FETCH', process.env.AUTO_FETCH, true),
     googleKey: process.env.GOOGLE_BOOKS_KEY?.trim() || null,
     twitch: { id: process.env.TWITCH_CLIENT_ID?.trim(), secret: process.env.TWITCH_CLIENT_SECRET?.trim() },
     matomo: readMatomo(process.env),
