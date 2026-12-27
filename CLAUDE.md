@@ -38,7 +38,8 @@ Requires Node 22 or later. There are no dependencies and no build step. Keep it 
 
 ## Rules
 
-- `data/` holds the user's real list. Never change it when testing. Use a temporary `DATA_DIR` and another port than 3000.
+- `data/` holds the user's real list. Never change it when testing. Use a temporary `DATA_DIR`.
+- Always run the site on port 3000, also when testing, so that there is only one server to keep track of. If the port is taken by an older server from this project, stop that one first. Check what it is before stopping it (`lsof -nP -iTCP:3000 -sTCP:LISTEN`), and ask if it is something else. Tell the user which `DATA_DIR` the running server uses, and stop servers that are no longer needed.
 - Tests never contact real services. Pass in a fake `fetch`.
 - Visitors must never load anything from other sites, except Matomo after they have accepted. Keys, hidden entries and hidden years must never leave the server.
 - Better no match than the wrong one when looking up images, links and details.
