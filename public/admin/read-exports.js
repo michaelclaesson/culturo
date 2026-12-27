@@ -1,6 +1,6 @@
 // Reads export files from Letterboxd, Goodreads, Trakt and HowLongToBeat right in the browser.
 
-import { Problem } from './translate.js';
+import { Problem } from '../translate.js';
 
 async function inflate(bytes) {
   const s = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));

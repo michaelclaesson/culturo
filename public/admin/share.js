@@ -1,4 +1,9 @@
 // Draws the images shown when a link is shared. Runs on /edit, since the server has no way to draw. See lib/share.js.
+import { api } from '../api.js';
+import { siteLanguage } from '../i18n.js';
+import { TYPE_ICONS } from '../icons.js';
+import { siteName } from '../state.js';
+
 const WIDTH = 1200, HEIGHT = 630, EDGE = 44, INNER = WIDTH - 2 * EDGE;
 const POSTER = { width: 172, height: 258, gap: 16, top: 338 };
 const FONT = 'Familjen, system-ui, sans-serif';
@@ -41,7 +46,8 @@ function drawIcon(c, d, x, y, size, box, colour, { fill = false, line = 2 } = {}
   c.restore();
 }
 
-export async function drawShare(plan, { name, icons, number }) {
+async function drawShare(plan) {
+  const name = siteName;
   const canvas = document.createElement('canvas'), c = canvas.getContext('2d'), colour = colours(), site = plan.year === 'all';
   Object.assign(canvas, { width: WIDTH, height: HEIGHT });
   await Promise.all([500, 700].map(w => document.fonts.load(`${w} 40px Familjen`, `${name}${plan.tagline ?? ''}0`)));
@@ -74,14 +80,14 @@ export async function drawShare(plan, { name, icons, number }) {
   }
 
   // The number of each type, to the right on the same line as the year.
-  const counts = Object.entries(plan.counts).map(([type, n]) => ({ type, text: number(n) }));
+  const counts = Object.entries(plan.counts).map(([type, n]) => ({ type, text: new Intl.NumberFormat(siteLanguage).format(n) }));
   c.font = `700 46px ${FONT}`;
   const wide = k => 46 + 12 + c.measureText(k.text).width, total = counts.reduce((sum, k) => sum + wide(k) + 34, -34);
   const line = 300;
   if (!site) {
     let at = WIDTH - EDGE - total;
     for (const k of counts) {
-      drawIcon(c, icons[k.type], at, line - 41, 46, 24, colour[k.type]);
+      drawIcon(c, TYPE_ICONS[k.type], at, line - 41, 46, 24, colour[k.type]);
       c.fillStyle = colour.ink;
       c.fillText(k.text, at + 58, line);
       at += wide(k) + 34;
@@ -106,4 +112,23 @@ export async function drawShare(plan, { name, icons, number }) {
     c.restore();
   }
   return canvas.toDataURL('image/jpeg', .9).split(',')[1];
+}
+
+let waitTimer, isDrawing = false;
+// Made again after changes, once everything has been still for a moment, since one change is often followed by more.
+export function prepareShareImages() {
+  clearTimeout(waitTimer);
+  waitTimer = setTimeout(async () => {
+    if (isDrawing) return prepareShareImages();
+    isDrawing = true;
+    try {
+      const { images: plans } = await api('GET', '/api/share');
+      for (const plan of plans) {
+        const image = await drawShare(plan);
+        if (image) await api('PUT', '/api/share', { key: plan.key, image });
+      }
+    } catch (error) {
+      console.error(error); // Tried again after the next change or visit.
+    } finally { isDrawing = false; }
+  }, 3000);
 }
