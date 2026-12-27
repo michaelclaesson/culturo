@@ -333,9 +333,9 @@ h1 {
 
 /* The list: the rating decides how large the title is */
 main { padding: .75rem var(--gutter) 0; }
-/* Until the list has loaded, the footer waits below the screen instead of jumping there. Without JavaScript the list never comes. */
+/* The footer is shown when there is something above it, so that it is never seen moving. Without JavaScript the list never comes. */
 @media (scripting: enabled) {
-  main:has(> .list:empty):has(> .empty[hidden]) { min-height: 100dvh; }
+  main:has(> .list:empty):has(> .empty[hidden]) + .credits { visibility: hidden; }
 }
 .list { list-style: none; margin: 0; padding: 0; }
 .row {
