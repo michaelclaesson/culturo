@@ -26,7 +26,11 @@ The Docker image uses Node 24, so that is what to test with. The code still runs
 
 ## Structure
 
-- `server.js`: routes and page rendering.
+- `server.js`: receives the requests, and answers with the page, its files and its images.
+- `lib/api.js`: all routes under `/api/`. A route requires login unless it is in `PUBLIC_ROUTES`.
+- `lib/catalog.js`: the list together with its images, links and details, for what takes part in more than one of them.
+- `lib/assets.js`: the files in `public/`, and the version in their addresses.
+- `lib/errors.js`: `InputError` for what was sent, `HttpError` for other answers, `Fatal` when a service cannot be used.
 - `lib/store.js`: the list and settings in `data/anno.json`. Each entry has `src` (imported) and `edit` (the user's changes on top), so a new import never overwrites changes.
 - `lib/session.js`: login, and the devices that are logged in.
 - `lib/json-file.js`: reads and safely writes the files in `data/`.
@@ -56,6 +60,7 @@ The Docker image uses Node 24, so that is what to test with. The code still runs
 
 ## Rules
 
+- A new route in `lib/api.js` requires login by itself. Only add it to `PUBLIC_ROUTES` when visitors need it. `test/api.test.js` checks all of them.
 - `data/` holds the user's real list. Never change it when testing. Use a temporary `DATA_DIR`.
 - Always run the site on port 3000, also when testing, so that there is only one server to keep track of. The tests are the exception: they start and stop their own on a free port. If the port is taken by an older server from this project, stop that one first. Check what it is before stopping it (`lsof -nP -iTCP:3000 -sTCP:LISTEN`), and ask if it is something else. Tell the user which `DATA_DIR` the running server uses, and stop servers that are no longer needed.
 - Tests never contact real services. Pass in a fake `fetch`.
