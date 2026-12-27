@@ -33,13 +33,24 @@ The Docker image uses Node 24, so that is what to test with. The code still runs
 - `lib/posters.js`, `lib/links.js`, `lib/details.js`, `lib/igdb.js`: images, links and details, looked up in the background and cached in `data/`.
 - `lib/pace.js`: spaces out the requests to TMDB, Open Library and IGDB.
 - `lib/search.js`, `lib/libris.js`: search when adding by hand.
-- `public/app.js`: both the public page and `/edit`.
-- `public/import.js`: reads export files in the browser.
-- `lib/share.js`, `public/share.js`: the image shown when a link is shared. The server decides what it contains, and the browser draws it on `/edit`.
+- `public/app.js`: starts the page, both the public one and `/edit`.
+- `public/page.js`: loads the list and draws what depends on the choices of year, type, order and search. After changing `state`, call `drawPage` or `choose`.
+- `public/state.js`: what the whole page shares. What only one part needs is kept in the module for that part.
+- `public/list.js`, `public/summary-view.js`, `public/look.js`, `public/sort-menu.js`, `public/login.js`: one part of the page each.
+- `public/format.js`: puts dates, numbers and titles into words.
+- `public/admin/`: everything for managing the site. Loaded by `page.js` only on `/edit` when logged in. Modules there may import the public ones, never the other way around. Each dialog has a module of its own.
+- `public/admin/read-exports.js`: reads export files in the browser.
+- `lib/share.js`, `public/admin/share.js`: the image shown when a link is shared. The server decides what it contains, and the browser draws it on `/edit`.
 - `public/works.js`: when two entries are the same work. Also used by the server.
 - `public/selection.js`: which entries are shown and in what order, and what visitors may see. Also used by the server.
 - `public/summary.js`: calculates the year in review.
 - `public/sort.js`: the order of the list in the address, and the site's default.
+
+## Code style
+
+- Prefer code that is easy to read over code that is short. Use names that say what something is, such as `entry` and `shownYears`, not `i` and `s`.
+- `t` is always the translation function. Never use it as the name of something else.
+- Rules that can be tested without a browser go in a module that does not touch the page, such as `public/selection.js`, with tests.
 
 ## Rules
 

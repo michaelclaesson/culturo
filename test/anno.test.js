@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Store } from '../lib/store.js';
 import { createApp } from '../server.js';
-import { parseCSV, detect, trakt, unzip } from '../public/import.js';
+import { parseCSV, detect, trakt, unzip } from '../public/admin/read-exports.js';
 import { deflateRawSync } from 'node:zlib';
 
 const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'anno-'));

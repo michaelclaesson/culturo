@@ -9,7 +9,7 @@ import { Posters } from '../lib/posters.js';
 import { chosenMatch, workKey } from '../public/works.js';
 import { Links } from '../lib/links.js';
 import { createApp } from '../server.js';
-import { detect } from '../public/import.js';
+import { detect } from '../public/admin/read-exports.js';
 
 // All games here are made up, and IGDB never answers for real.
 const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'games-'));

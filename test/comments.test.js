@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Store } from '../lib/store.js';
-import { detect } from '../public/import.js';
+import { detect } from '../public/admin/read-exports.js';
 
 const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'comments-'));
 const base = { defaultYear: 'latest', hiddenYears: [] };
