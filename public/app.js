@@ -1,6 +1,7 @@
 import { t, lang, siteLanguage, languages, explain } from './i18n.js';
 import { Problem } from './translate.js';
 import { highlights, summarize } from './summary.js';
+import { readSort, usualSort, writeSort } from './sort.js';
 
 const $ = s => document.querySelector(s);
 const TYPES = ['', 'film', 'series', 'book', 'game'];
@@ -18,9 +19,12 @@ const state = {
   items: [], settings: { defaultYear: 'latest', hiddenYears: [] }, admin: false, selected: new Set(), status: '', search: '',
   year: query.get('year'),
   type: TYPES.includes(query.get('type')) ? query.get('type') : '',
-  sort: query.get('sort') === 'date' ? 'date' : 'rating',
-  asc: query.get('order') === 'asc',
+  ...readSort(query),
 };
+
+// The order of the list and the types is chosen for visitors. The editing page always works the same way.
+const listSettings = () => editing ? {} : state.settings;
+const typeOrder = () => listSettings().typeOrder ?? TYPES.slice(1);
 
 function el(tag, props = {}, ...kids) {
   const n = document.createElement(tag);
@@ -257,7 +261,7 @@ function rowEl(i) {
   const text = el('div', { class: 'text' }, title, ...(lines ? metaLines(i, name, out) : [meta.length ? el('p', { class: 'meta' }, ...meta) : null]), commentEl(i, name));
   const date = el('div', { class: 'date' }, dateText(i.date));
   const cls = `row ${i.type} s${String((i.rating ?? 0) * 2).replace('.', '-')}${i.deleted ? ' gone' : ''}${i.hidden ? ' concealed' : ''}${lines ? ' lines' : ''}`;
-  if (!state.admin) return el('li', { class: cls }, posterEl(i), text, el('div', { class: 'rate' }, starsEl(i.rating)), date);
+  if (!state.admin) return el('li', { class: cls }, lookOn('showPosters') && posterEl(i), text, el('div', { class: 'rate' }, starsEl(i.rating)), date);
   return el('li', { class: cls },
     el('input', { type: 'checkbox', checked: state.selected.has(i.id), 'aria-label': t('list.select', { title: name }),
       onchange: e => { state.selected[e.target.checked ? 'add' : 'delete'](i.id); renderBulk(); } }),
@@ -371,7 +375,7 @@ function renderSummary() {
     s.months.some(Boolean) && part(s.busiest.length ? t('summary.busiest', { month: new Intl.ListFormat(lang).format(s.busiest.map(m => months[m].long)) }) : t('summary.months'),
       bars(s.months, months, t('summary.months'), m => s.busiest.includes(m))),
     part(s.compared ? t('summary.compared', { year: s.compared }) : t('summary.count'), el('ul', {},
-      ...s.kinds.map(k => el('li', { class: k.type }, typeIcon(k.type), el('span', {}, t(`types.${k.type}`)), el('strong', {}, String(k.n)), s.compared && el('small', {}, change(k.n - k.before)))),
+      ...typeOrder().flatMap(v => s.kinds.filter(k => k.type === v)).map(k => el('li', { class: k.type }, typeIcon(k.type), el('span', {}, t(`types.${k.type}`)), el('strong', {}, String(k.n)), s.compared && el('small', {}, change(k.n - k.before)))),
       ),
       // Tells the owner why the numbers differ from those in the filter. Visitors have no use for it.
       signedIn && leftOut && el('p', { class: 'hint' }, leftOut)),
@@ -423,14 +427,15 @@ function render(fresh = false) {
   const shown = v => state.admin || !v || present.has(v);
   if (!shown(state.type)) state.type = '';
   const { inYear, rows } = current();
-  $('#types').replaceChildren(...TYPES.filter(shown).map(v => el('button',
+  $('#types').replaceChildren(...['', ...typeOrder()].filter(shown).map(v => el('button',
     { type: 'button', class: v, 'data-key': v || 'all', 'aria-pressed': String(state.type === v), onclick: () => go({ type: v }) },
     v && typeIcon(v), el('span', {}, t(`types.${v || 'all'}`)), ' ', el('small', {}, String(v ? inYear.filter(i => i.type === v).length : inYear.length)))));
   const sort = $('#sort'), order = `${state.sort} ${state.asc ? 'asc' : 'desc'}`;
   sort.value = order;
   $('#sort-now').textContent = sort.selectedOptions[0].textContent;
   // On a phone only the icon is visible, so it is marked when the order is not the usual one.
-  sort.parentElement.classList.toggle('changed', order !== 'rating desc');
+  const usual = usualSort(listSettings());
+  sort.parentElement.classList.toggle('changed', state.sort !== usual.sort || state.asc !== usual.asc);
   $('.controls').hidden = !state.items.length;
 
   renderSummary();
@@ -492,8 +497,7 @@ function go(change) {
   const q = new URLSearchParams();
   if (state.year) q.set('year', state.year);
   if (state.type) q.set('type', state.type);
-  if (state.sort === 'date') q.set('sort', 'date');
-  if (state.asc) q.set('order', 'asc');
+  writeSort(q, state, listSettings());
   history.replaceState(null, '', `?${q}`);
 }
 
@@ -507,10 +511,14 @@ $('#share').onclick = async () => {
   try { await navigator.clipboard.writeText(url); toast(t('share.copied')); } catch { toast(url); }
 };
 
+let sorted = false;
 async function load(fresh) {
   const data = await api('GET', '/api/items');
   state.items = data.items;
   state.settings = data.settings;
+  // The site's order is known first now. Later, what the visitor has chosen is kept.
+  if (!sorted) Object.assign(state, readSort(query, listSettings()));
+  sorted = true;
   state.admin = editing && data.admin;
   signedIn = data.admin;
   if (editing && !data.admin) return showForbidden();
@@ -986,7 +994,7 @@ $('#poster-auto').onclick = () => choosePoster('auto');
 // The visitor's choices are saved in the browser. Only what differs from the site's settings is saved.
 const BRAND = ['siteName', 'tagline', 'palette', 'language'];
 let newLogo; // undefined: unchanged, null: remove, otherwise a new PNG as a data URL
-const LOOK = { titleColor: true, titleSize: false, compact: false, swedishTitles: false };
+const LOOK = { titleColor: true, titleSize: false, compact: false, swedishTitles: false, showPosters: true };
 let look = {};
 try { look = JSON.parse(localStorage.getItem('look')) ?? {}; } catch { /* saved choices cannot be read */ }
 // Someone who has switched to another language than the site's gets original titles, unless Swedish was chosen.
@@ -1002,6 +1010,9 @@ function applyLook() {
   document.body.classList.toggle('one-size', !lookOn('titleSize'));
   // Large titles need room, so the list can only be compact when they are off.
   document.body.classList.toggle('compact', !lookOn('titleSize') && lookOn('compact'));
+  // The editing page always has covers, as a missing one is something to fix.
+  document.body.classList.toggle('no-covers', !state.admin && !lookOn('showPosters'));
+  $('#own-covers').hidden = state.admin;
   $('#own-compact').hidden = lookOn('titleSize');
   for (const b of document.querySelectorAll('[data-look]')) b.checked = lookOn(b.dataset.look);
   for (const b of document.querySelectorAll('[data-theme-choice]')) b.setAttribute('aria-pressed', String(b.dataset.themeChoice === (look.theme ?? 'auto')));
@@ -1092,6 +1103,24 @@ function yearChoices(selected) {
   s.replaceChildren(el('option', { value: 'latest' }, t('settings.latest')), ...shown.map(y => el('option', { value: y }, y)), el('option', { value: 'all' }, t('years.all')));
   s.value = [...s.options].some(o => o.value === selected) ? selected : 'latest';
 }
+// The order of the types is changed one step at a time, which also works with a keyboard.
+function limitMoves() {
+  const rows = [...$('#type-order').children];
+  rows.forEach((row, n) => { row.querySelector('.up').disabled = n === 0; row.querySelector('.down').disabled = n === rows.length - 1; });
+}
+function typeRow(kind) {
+  const name = t(`types.${kind}`);
+  const move = (way, path) => el('button', { type: 'button', class: way, 'aria-label': t(`settings.${way}`, { type: name }), title: t(`settings.${way}`, { type: name }), onclick: e => {
+    const button = e.currentTarget;
+    if (way === 'up') row.previousElementSibling.before(row); else row.nextElementSibling.after(row);
+    limitMoves();
+    // A button that can no longer be used loses focus, so the other one gets it.
+    (button.disabled ? row.querySelector('button:not(:disabled)') : button).focus();
+    $('#type-moved').textContent = t('settings.moved', { type: name, n: [...row.parentElement.children].indexOf(row) + 1 });
+  } }, svg('0 0 24 24', path));
+  const row = el('li', { class: kind, 'data-type': kind }, typeIcon(kind), el('span', {}, name), move('up', 'M6 15l6-6 6 6'), move('down', 'M6 9l6 6 6-6'));
+  return row;
+}
 $('#open-settings').onclick = () => {
   const counts = {};
   for (const i of state.items) if (!i.deleted && i.date) counts[yearOf(i)] = (counts[yearOf(i)] ?? 0) + 1;
@@ -1100,6 +1129,9 @@ $('#open-settings').onclick = () => {
   yearChoices(state.settings.defaultYear);
   for (const k of Object.keys(LOOK)) $('#settings-form').elements[k].checked = state.settings[k] ?? LOOK[k];
   $('#site-compact').hidden = $('#settings-form').elements.titleSize.checked;
+  $('#settings-form').elements.defaultOrder.value = `${state.settings.defaultSort} ${state.settings.defaultOrder}`;
+  $('#type-order').replaceChildren(...state.settings.typeOrder.map(typeRow));
+  limitMoves();
   openTab(tabs[0]);
   newLogo = undefined;
   $('#logo-file').value = '';
@@ -1126,7 +1158,9 @@ $('#settings-form').onsubmit = async e => {
       defaultYear: e.target.elements.defaultYear.value,
       hiddenYears: [...document.querySelectorAll('#year-boxes input:not(:checked)')].map(c => c.value),
       titleColor: e.target.elements.titleColor.checked, titleSize: e.target.elements.titleSize.checked,
-      swedishTitles: e.target.elements.swedishTitles.checked, compact: e.target.elements.compact.checked,
+      swedishTitles: e.target.elements.swedishTitles.checked, compact: e.target.elements.compact.checked, showPosters: e.target.elements.showPosters.checked,
+      ...Object.fromEntries(e.target.elements.defaultOrder.value.split(' ').map((v, n) => [n ? 'defaultOrder' : 'defaultSort', v])),
+      typeOrder: [...$('#type-order').children].map(row => row.dataset.type),
       showName: e.target.elements.showName.checked, showAdminLink: e.target.elements.showAdminLink.checked, showComments: e.target.elements.showComments.checked, showSummary: e.target.elements.showSummary.checked, logo: newLogo && newLogo.split(',')[1],
       ...Object.fromEntries(BRAND.map(k => [k, e.target.elements[k].value])),
     });
