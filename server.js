@@ -2,7 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { createHash, createHmac, scryptSync, timingSafeEqual, randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { Store, InputError, clean } from './lib/store.js';
 import { Languages } from './lib/languages.js';
 import { Posters, refOf, titleKey, workKey } from './lib/posters.js';
@@ -13,11 +13,11 @@ import { Share, SIZE } from './lib/share.js';
 import { TOOL, fillPage } from './lib/brand.js';
 import { readMatomo } from './lib/matomo.js';
 import { Search } from './lib/search.js';
+import { Sessions } from './lib/session.js';
 import { swedishTitle } from './lib/libris.js';
 
 const ROOT = path.join(import.meta.dirname, 'public');
 const MAX_BODY = 15 * 1024 * 1024;
-const SESSION_DAYS = 90;
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -34,8 +34,7 @@ export function readAuto(value) {
 }
 
 export function createApp({ dataDir, password, posterOptions, autoFetch: auto = true, googleKey = null, twitch = null, matomo = null }) {
-  if (!password || password.length < 12) throw new Error('ADMIN_PASSWORD must be set and at least 12 characters long.');
-  const store = new Store(dataDir), languages = new Languages(dataDir);
+  const store = new Store(dataDir), sessions = new Sessions(dataDir, password), languages = new Languages(dataDir);
   // A visitor may have chosen another language than the site's under the cog.
   const languageFor = req => {
     const own = /(?:^|;\s*)language=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1];
@@ -105,13 +104,6 @@ export function createApp({ dataDir, password, posterOptions, autoFetch: auto = 
     return f && fs.existsSync(f) ? f : null;
   };
 
-  const saltFile = path.join(dataDir, 'secret');
-  if (!fs.existsSync(saltFile)) fs.writeFileSync(saltFile, randomBytes(32), { mode: 0o600 });
-  const salt = fs.readFileSync(saltFile);
-  // The key depends on the password, so changing the password logs everyone out.
-  const key = scryptSync(password, salt, 32);
-  const sign = exp => createHmac('sha256', key).update(String(exp)).digest('base64url');
-
   // Only files that actually exist in public can be fetched.
   const files = new Map();
   const scan = () => {
@@ -130,19 +122,6 @@ export function createApp({ dataDir, password, posterOptions, autoFetch: auto = 
     for (const [name, file] of [...files].sort(([a], [b]) => a < b ? -1 : 1)) if (/\.(js|css)$/.test(name)) hash.update(name).update(fs.readFileSync(file));
     return hash.digest('hex').slice(0, 12);
   };
-
-  const authed = req => {
-    const m = /(?:^|;\s*)anno=(\d+)\.([\w-]+)/.exec(req.headers.cookie ?? '');
-    if (!m || Number(m[1]) < Date.now()) return false;
-    const a = Buffer.from(m[2]), b = Buffer.from(sign(m[1]));
-    return a.length === b.length && timingSafeEqual(a, b);
-  };
-
-  const cookie = (req, value, maxAge) => `anno=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}`
-    + (req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '');
-
-  let failures = [];
-  const tooMany = () => (failures = failures.filter(t => t > Date.now() - 60_000)).length >= 10;
 
   function send(req, res, status, body, headers = {}) {
     let data = Buffer.isBuffer(body) ? body : Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
@@ -179,7 +158,7 @@ export function createApp({ dataDir, password, posterOptions, autoFetch: auto = 
   async function handle(req, res) {
     const { pathname, searchParams } = new URL(req.url, 'http://x');
     const route = `${req.method} ${pathname}`;
-    const admin = authed(req), language = languageFor(req), { t } = language;
+    const admin = sessions.isLoggedIn(req), language = languageFor(req), { t } = language;
     const noStore = { 'Cache-Control': 'private, no-store' };
 
     if (route === 'GET /api/items')
@@ -189,21 +168,16 @@ export function createApp({ dataDir, password, posterOptions, autoFetch: auto = 
       }, noStore);
 
     if (route === 'POST /api/login') {
-      const given = (await body(req)).password;
-      if (tooMany()) return send(req, res, 429, { error: t('error.attempts') });
-      const ok = typeof given === 'string' && given.length < 1000
-        && timingSafeEqual(scryptSync(given, salt, 32), key);
-      if (!ok) {
-        failures.push(Date.now());
-        return send(req, res, 401, { error: t('error.password') });
-      }
-      const exp = Date.now() + SESSION_DAYS * 864e5;
-      return send(req, res, 200, { ok: true }, { 'Set-Cookie': cookie(req, `${exp}.${sign(exp)}`, SESSION_DAYS * 86400) });
+      const { password: given } = await body(req);
+      if (sessions.tooManyFailures()) return send(req, res, 429, { error: t('error.attempts') });
+      if (!sessions.passwordIsCorrect(given)) return send(req, res, 401, { error: t('error.password') });
+      return send(req, res, 200, { ok: true }, { 'Set-Cookie': sessions.start(req) });
     }
-    if (route === 'POST /api/logout') return send(req, res, 200, { ok: true }, { 'Set-Cookie': cookie(req, '', 0) });
+    if (route === 'POST /api/logout') return send(req, res, 200, { ok: true }, { 'Set-Cookie': sessions.end(req) });
 
     if (pathname.startsWith('/api/')) {
       if (!admin) return send(req, res, 401, { error: t('error.login') });
+      if (route === 'POST /api/logout-all') return send(req, res, 200, { ok: true }, { 'Set-Cookie': sessions.endAll(req) });
       if (route === 'POST /api/items') {
         const b = await body(req), made = store.create(b);
         if (links.knows(made)) posters.inherit(made);

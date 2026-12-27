@@ -581,6 +581,7 @@ $('#login-form').addEventListener('submit', async e => {
   } catch (x) { err.textContent = explain(x); }
 });
 $('#logout').onclick = attempt(async () => { await api('POST', '/api/logout', {}); location.href = '/'; });
+$('#logout-all').onclick = attempt(async () => { await api('POST', '/api/logout-all', {}); location.href = '/'; });
 
 // --- Find a work ---
 const plain = s => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/&/g, ' and ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
