@@ -58,6 +58,7 @@
     </div>
     <label><input type="checkbox" data-look="titleColor"> <span>{{t.look.titleColor}}</span></label>
     <label><input type="checkbox" data-look="titleSize"> <span>{{t.look.titleSize}}</span></label>
+    <label id="own-covers"><input type="checkbox" data-look="showPosters"> <span>{{t.look.showPosters}}</span></label>
     <label id="own-compact"><input type="checkbox" data-look="compact"> <span>{{t.look.compact}}</span></label>
     <label data-swedish><input type="checkbox" data-look="swedishTitles"> <span>{{t.look.swedishTitles}}</span></label>
     <label id="own-language" hidden>{{t.settings.language}} <select></select></label>
@@ -275,7 +276,7 @@
     <h2 id="settings-h">{{t.admin.settings}}</h2>
     <div class="tabs" role="tablist" aria-label="{{t.settings.tabs}}">
       <button type="button" role="tab" id="tab-brand" aria-controls="panel-brand">{{t.settings.look}}</button>
-      <button type="button" role="tab" id="tab-titles" aria-controls="panel-titles">{{t.settings.titles}}</button>
+      <button type="button" role="tab" id="tab-list" aria-controls="panel-list">{{t.settings.list}}</button>
       <button type="button" role="tab" id="tab-years" aria-controls="panel-years">{{t.settings.years}}</button>
       <button type="button" role="tab" id="tab-comments" aria-controls="panel-comments">{{t.settings.comments}}</button>
     </div>
@@ -296,12 +297,25 @@
       <label class="check"><input type="checkbox" name="showAdminLink" aria-describedby="show-admin-link-help"> <span>{{t.settings.showAdminLink}}</span></label>
       <p class="hint" id="show-admin-link-help">{{t.settings.adminLinkHint}}</p>
     </div>
-    <div class="tab-panel" role="tabpanel" id="panel-titles" aria-labelledby="tab-titles" hidden>
-      <p class="hint">{{t.settings.titlesHint}}</p>
+    <div class="tab-panel" role="tabpanel" id="panel-list" aria-labelledby="tab-list" hidden>
+      <p class="hint">{{t.settings.listHint}}</p>
+      <label>{{t.settings.defaultOrder}} <select name="defaultOrder">
+        <option value="rating desc">{{t.sort.rating.desc}}</option>
+        <option value="rating asc">{{t.sort.rating.asc}}</option>
+        <option value="date desc">{{t.sort.date.desc}}</option>
+        <option value="date asc">{{t.sort.date.asc}}</option>
+      </select></label>
+      <label class="check"><input type="checkbox" name="showPosters"> <span>{{t.look.showPosters}}</span></label>
       <label class="check"><input type="checkbox" name="titleColor"> <span>{{t.settings.titleColor}}</span></label>
       <label class="check"><input type="checkbox" name="titleSize"> <span>{{t.look.titleSize}}</span></label>
       <label class="check" id="site-compact"><input type="checkbox" name="compact"> <span>{{t.look.compact}}</span></label>
       <label class="check" data-swedish><input type="checkbox" name="swedishTitles"> <span>{{t.look.swedishTitles}}</span></label>
+      <fieldset>
+        <legend>{{t.settings.typeOrder}}</legend>
+        <p class="hint">{{t.settings.typeOrderHint}}</p>
+        <ol id="type-order" class="type-order"></ol>
+        <p id="type-moved" class="sr" role="status"></p>
+      </fieldset>
     </div>
     <div class="tab-panel" role="tabpanel" id="panel-years" aria-labelledby="tab-years" hidden>
       <label class="check"><input type="checkbox" name="showSummary"> <span>{{t.settings.showSummary}}</span></label>

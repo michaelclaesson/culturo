@@ -34,6 +34,7 @@ Requires Node 22 or later. There are no dependencies and no build step. Keep it 
 - `public/import.js`: reads export files in the browser.
 - `lib/share.js`, `public/share.js`: the image shown when a link is shared. The server decides what it contains, and the browser draws it on `/edit`.
 - `public/summary.js`: calculates the year in review.
+- `public/sort.js`: the order of the list in the address, and the site's default.
 
 ## Rules
 

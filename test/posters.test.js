@@ -75,10 +75,10 @@ test('hidden years never leave the server and cannot be the default', () => {
   s.configure({ defaultYear: '2025', hiddenYears: ['2024'] });
   const again = new Store(d);
   assert.deepEqual(again.public().map(i => i.title), ['Alien']);
-  assert.deepEqual(again.publicSettings(), { defaultYear: '2025', titleColor: true, titleSize: false, compact: false, swedishTitles: false, showSummary: true, showAdminLink: true });
+  assert.deepEqual(again.publicSettings(), { defaultYear: '2025', titleColor: true, titleSize: false, compact: false, swedishTitles: false, showSummary: true, showAdminLink: true, showPosters: true, defaultSort: 'rating', defaultOrder: 'desc', typeOrder: ['film', 'series', 'book', 'game'] });
   s.configure({ defaultYear: '2025', hiddenYears: ['2024'], titleColor: false, titleSize: true, compact: true, swedishTitles: true });
   s.configure({ defaultYear: '2025', hiddenYears: ['2024'] });
-  assert.deepEqual(new Store(d).publicSettings(), { defaultYear: '2025', titleColor: false, titleSize: true, compact: true, swedishTitles: true, showSummary: true, showAdminLink: true });
+  assert.deepEqual(new Store(d).publicSettings(), { defaultYear: '2025', titleColor: false, titleSize: true, compact: true, swedishTitles: true, showSummary: true, showAdminLink: true, showPosters: true, defaultSort: 'rating', defaultOrder: 'desc', typeOrder: ['film', 'series', 'book', 'game'] });
   assert.throws(() => s.configure({ defaultYear: '2025', hiddenYears: [], compact: 'ja' }));
   assert.throws(() => s.configure({ defaultYear: '2025', hiddenYears: [], titleColor: 'no' }));
   assert.throws(() => s.configure({ defaultYear: '2025', hiddenYears: [], swedishTitles: 'ja' }));

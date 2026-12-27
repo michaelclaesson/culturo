@@ -157,10 +157,13 @@ Log in with **Manage** under the cog at the top right of the page, or go to `/ed
 | Your own logo | Name and look | The book icon |
 | Show the name next to the logo | Name and look | On |
 | Show the link for managing the site (`/edit` always works) | Name and look | On |
-| Colour titles by type | Titles | On |
-| Larger titles for higher ratings | Titles | Off |
-| Compact list with small images (when larger titles are off) | Titles | Off |
-| Swedish titles when available | Titles | Off |
+| Sorting (the order shown first) | List | Highest rating first |
+| Show covers in the list | List | On |
+| Colour titles by type | List | On |
+| Larger titles for higher ratings | List | Off |
+| Compact list with small images (when larger titles are off) | List | Off |
+| Swedish titles when available | List | Off |
+| Order of the types, for visitors | List | Films, series, books, games |
 | Show the year in review | Years | On |
 | Show first (the year shown first) | Years | Latest year |
 | Years to choose from | Years | All |
@@ -168,7 +171,7 @@ Log in with **Manage** under the cog at the top right of the page, or go to `/ed
 
 These settings are saved in `data/`, which is outside git, so updating the code never overwrites them.
 
-Visitors can pick light or dark mode, choose another language and change how titles look with the cog on the page. Their choices are saved in their own browser.
+Visitors can pick light or dark mode, choose another language, turn off the covers and change how titles look with the cog on the page. Their choices are saved in their own browser.
 
 ### Use your own logo
 
