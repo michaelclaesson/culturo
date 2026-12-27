@@ -75,3 +75,18 @@ test('the year in review is shown until it is turned off, and visitors get the s
   assert.equal(s.publicSettings().showSummary, false);
   assert.throws(() => s.configure({ ...base, showSummary: 1 }));
 });
+
+test('the link for managing the site is shown until it is turned off, also after an older backup is restored', () => {
+  const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'link-')), s = new Store(dir()), base = { defaultYear: 'latest', hiddenYears: [] };
+  assert.equal(s.publicSettings().showAdminLink, true);
+  s.configure({ ...base, showAdminLink: false });
+  s.configure(base);
+  assert.equal(s.publicSettings().showAdminLink, false);
+  for (const wrong of ['', 0, null, 'false']) assert.throws(() => s.configure({ ...base, showAdminLink: wrong }));
+  const copy = JSON.parse(JSON.stringify(s.backup())), other = new Store(dir());
+  other.restore(copy);
+  assert.equal(other.publicSettings().showAdminLink, false);
+  delete copy.settings.showAdminLink;
+  other.restore(copy);
+  assert.equal(other.publicSettings().showAdminLink, true);
+});

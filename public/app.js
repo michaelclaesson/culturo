@@ -9,7 +9,6 @@ const onTmdb = type => type === 'film' || type === 'series';
 const refFits = (type, ref) => !!ref && (type === 'game' ? ref.startsWith('game/') : onTmdb(type) && !ref.startsWith('game/'));
 const SITE = document.title; // The server has filled in the name of the site.
 const editing = location.pathname === '/edit';
-$('#to-edit').hidden = editing;
 const collator = new Intl.Collator(lang, { numeric: true, sensitivity: 'base' });
 const decimals = new Intl.NumberFormat(lang, { maximumFractionDigits: 2 });
 const grade = n => decimals.format(n);
@@ -373,6 +372,8 @@ function render(fresh = false) {
   // Swedish titles are only useful on a Swedish page, or when they already exist.
   document.body.classList.toggle('no-swedish', !/^sv\b/.test(lang) && !state.items.some(i => i.titleSv));
   for (const id of ['#admin-tools', '#logout', '#status-filter']) $(id).hidden = !state.admin;
+  // Only hides the link. The editing page can always be opened by its address.
+  $('#to-edit').hidden = editing || state.settings.showAdminLink === false;
   const years = [...new Set(state.items.filter(alive).map(yearOf))].sort().reverse();
   const dated = years.filter(y => y !== 'none');
   const hidden = new Set(state.settings.hiddenYears ?? []), start = state.settings.defaultYear;
@@ -384,6 +385,9 @@ function render(fresh = false) {
   document.title = state.items.length ? `${heading}, ${SITE}` : SITE;
   // Only what visitors can see can be shared.
   $('#share').hidden = !state.items.some(i => !i.deleted && !i.hidden && i.date && !hidden.has(yearOf(i)) && (state.year === 'all' || yearOf(i) === state.year));
+  const share = t(state.year === 'all' ? 'share.all' : 'share.year', { year: state.year });
+  $('#share').setAttribute('aria-label', share);
+  $('#share').title = share;
   const nav = $('#years'), scroll = nav.scrollLeft;
   const options = [...dated.map(y => [y, y]), ...(years.includes('none') ? [['none', t('years.none')]] : []), ['all', t('years.all')]];
   nav.replaceChildren(...(state.items.length ? options : []).map(([v, name]) =>
@@ -406,13 +410,11 @@ function render(fresh = false) {
   $('#types').replaceChildren(...TYPES.filter(shown).map(v => el('button',
     { type: 'button', class: v, 'data-key': v || 'all', 'aria-pressed': String(state.type === v), onclick: () => go({ type: v }) },
     v && typeIcon(v), el('span', {}, t(`types.${v || 'all'}`)), ' ', el('small', {}, String(v ? inYear.filter(i => i.type === v).length : inYear.length)))));
-  $('#sorts').replaceChildren(...['rating', 'date'].map(v => {
-    const on = state.sort === v;
-    return el('button', { type: 'button', 'data-key': v, class: on && state.asc ? 'asc' : null, 'aria-pressed': String(on),
-      'aria-label': t(`sort.${v}.${on ? state.asc ? 'asc' : 'desc' : 'by'}`),
-      onclick: () => go(on ? { asc: !state.asc } : { sort: v, asc: false }) },
-    t(`sort.${v}`), on && svg('0 0 10 10', 'M4 0h2v6.2l2.3-2.3L9.7 5.300 5 10 .3 5.300 1.700 3.900 4 6.200z'));
-  }));
+  const sort = $('#sort'), order = `${state.sort} ${state.asc ? 'asc' : 'desc'}`;
+  sort.value = order;
+  $('#sort-now').textContent = sort.selectedOptions[0].textContent;
+  // On a phone only the icon is visible, so it is marked when the order is not the usual one.
+  sort.parentElement.classList.toggle('changed', order !== 'rating desc');
   $('.controls').hidden = !state.items.length;
 
   renderSummary();
@@ -464,7 +466,7 @@ function trackSearch() {
 
 function go(change) {
   // The list is redrawn, so return keyboard focus to the same button.
-  const parent = document.activeElement?.closest('#years, #types, #sorts')?.id, key = document.activeElement?.dataset.key;
+  const parent = document.activeElement?.closest('#years, #types')?.id, key = document.activeElement?.dataset.key;
   Object.assign(state, change);
   if ('year' in change) track('year', change.year);
   if ('type' in change) track('type', change.type || 'all');
@@ -521,6 +523,7 @@ function showLogin() { if (!$('#login').open) $('#login').showModal(); }
 $('#to-edit').onclick = e => {
   if (signedIn !== false || e.ctrlKey || e.metaKey || e.shiftKey) return;
   e.preventDefault();
+  $('#look').hidePopover(); // Focus then returns to the cog when the login is closed.
   showLogin();
 };
 // The server has answered with 403.
@@ -802,6 +805,7 @@ $('#editor-delete').onclick = attempt(async () => { await remove([editItem.id]);
 $('#editor-reset').onclick = attempt(async () => { await patch([editItem.id], { action: 'reset' }); $('#editor').close(); toast(t('editor.resetDone')); });
 
 $('#status').onchange = e => go({ status: e.target.value, ...(['undated', 'noImage'].includes(e.target.value) && { year: 'all' }) });
+$('#sort').onchange = e => { const [sort, order] = e.target.value.split(' '); go({ sort, asc: order === 'asc' }); };
 $('#search').oninput = e => {
   state.search = e.target.value;
   clearTimeout(searchTimer);
@@ -1078,7 +1082,7 @@ $('#open-settings').onclick = () => {
   newLogo = undefined;
   $('#logo-file').value = '';
   showLogo(state.settings.logo && `/brand/${state.settings.logo.file}`);
-  for (const k of ['showName', 'showComments', 'showSummary']) $('#settings-form').elements[k].checked = state.settings[k];
+  for (const k of ['showName', 'showAdminLink', 'showComments', 'showSummary']) $('#settings-form').elements[k].checked = state.settings[k];
   $('#settings-form').elements.language.replaceChildren(...languages.map(l => el('option', { value: l.code, lang: l.code }, l.name)));
   for (const k of BRAND) $('#settings-form').elements[k].value = state.settings[k] ?? '';
   // The language file may have been removed. The page is then shown in English.
@@ -1101,7 +1105,7 @@ $('#settings-form').onsubmit = async e => {
       hiddenYears: [...document.querySelectorAll('#year-boxes input:not(:checked)')].map(c => c.value),
       titleColor: e.target.elements.titleColor.checked, titleSize: e.target.elements.titleSize.checked,
       swedishTitles: e.target.elements.swedishTitles.checked, compact: e.target.elements.compact.checked,
-      showName: e.target.elements.showName.checked, showComments: e.target.elements.showComments.checked, showSummary: e.target.elements.showSummary.checked, logo: newLogo && newLogo.split(',')[1],
+      showName: e.target.elements.showName.checked, showAdminLink: e.target.elements.showAdminLink.checked, showComments: e.target.elements.showComments.checked, showSummary: e.target.elements.showSummary.checked, logo: newLogo && newLogo.split(',')[1],
       ...Object.fromEntries(BRAND.map(k => [k, e.target.elements[k].value])),
     });
     // Show what was just saved, even if something else was chosen with the cog.
