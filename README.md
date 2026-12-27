@@ -28,6 +28,7 @@ You need [Node 24](https://nodejs.org/), or Docker (see [Run with Docker](#run-w
    | `GOOGLE_BOOKS_KEY` | No | Adds matches from Google Books when you search for books, see [Google Books](#google-books). |
    | `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` | No | Search for games when you add them, and get covers, release years and developers from IGDB, see [Games and IGDB](#games-and-igdb). |
    | `AUTO_FETCH` | No | Set to `false` to stop images, links and details from being looked up by themselves, see [What is fetched, and when](#what-is-fetched-and-when). On by default. |
+   | `CONVERT_TMDB_IMAGES` | No | Set to `true` to also make small WebP images of posters from TMDB. Read [Small images](#small-images) first. Off by default. |
    | `MATOMO_URL`, `MATOMO_SITE_ID` | No | Turns on visitor statistics, see [Visitor statistics](#visitor-statistics). |
    | `PORT` | No | The port when running with Node, 3000 by default. |
 
@@ -274,6 +275,7 @@ Everything is in `data/`:
 | `data/brand` | Your logo, if you have added one |
 | `data/lang` | Your own translations, if you have added any |
 | `data/posters`, `data/posters.json` | Downloaded images and their index |
+| `data/posters-small` | Small WebP images made from those in `data/posters`. Made again if removed |
 | `data/sessions.json`, `data/secret` | The devices you are logged in on. Remove `sessions.json` and restart to log everyone out. |
 | `data/share` | Images for shared links. Made again when you open `/edit` |
 | `data/details.json` | Running times, directors and page counts. Fetched again if removed |
@@ -284,11 +286,13 @@ Everything is in `data/`:
 
 **Everything:** run this on your own computer, with your server's address and the path to the Culturo folder there:
 
-    ssh user@server 'tar -cz -C ~/culturo data .env' > ~/culturo-$(date +%F).tar.gz
+    ssh user@server 'tar -cz -C ~/culturo --exclude=data/posters-small data .env' > ~/culturo-$(date +%F).tar.gz
 
 If Culturo runs on the computer you are using, run this in its folder and then copy the file to another machine or drive:
 
-    tar -czf ~/culturo-$(date +%F).tar.gz data .env
+    tar -czf ~/culturo-$(date +%F).tar.gz --exclude=data/posters-small data .env
+
+The small images are left out, since they are made again by themselves.
 
 The file contains your password and API keys in plain text, so keep it private.
 
@@ -314,6 +318,14 @@ Neither `data/` nor `.env` is tracked by git. Keep it that way.
 - Game covers come from IGDB. They are saved on your server, so visitors never load anything from IGDB.
 - You can choose another image for any entry under **Edit**, with the button next to the current image.
 - To look up Swedish book titles, select books on `/edit` and choose **Get Swedish title**. Titles come from Libris and are only filled in when the original title matches exactly. Titles you have already filled in are never overwritten. The settings for Swedish titles are only shown when the site is in Swedish or the list already has Swedish titles.
+
+### Small images
+
+The list shows covers at most 90 pixels high. Culturo makes WebP images of at most 300 × 450 pixels for it (height × width), which is enough for the sharpest phones. This happens in the background, one image at a time, and nothing is downloaded for it. The originals are kept, and are used for the images of shared links. Images are never enlarged. The original is shown until the small image is ready, and also if it cannot be made or would not be smaller.
+
+This needs the program `cwebp`. It is included in the Docker image. Without Docker, install it with `brew install webp` or `apt install webp` and restart. Everything works without it, but the images are larger.
+
+Posters from TMDB are not converted unless you set `CONVERT_TMDB_IMAGES=true`. The [terms for its API](https://www.themoviedb.org/api-terms-of-use) say that you must not "make derivatives" of its content, and do not say whether a smaller copy in another format is one. Ask TMDB if you are unsure. If you turn it off again, the small images of its posters are removed at the next start.
 
 ## Development
 

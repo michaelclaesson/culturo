@@ -1,4 +1,6 @@
 FROM node:24-alpine
+# Makes small WebP images of the covers. The site works without it.
+RUN apk add --no-cache libwebp-tools
 WORKDIR /app
 COPY package.json server.js ./
 COPY lib ./lib
