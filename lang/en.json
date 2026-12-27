@@ -140,6 +140,7 @@
   "admin.refetch": "Refetch data",
   "admin.backup": "Backup",
   "admin.logout": "Log out",
+  "admin.logoutAll": "Log out all devices",
   "bulk.label": "Selected entries",
   "bulk.count.one": "{n} selected",
   "bulk.count.other": "{n} selected",

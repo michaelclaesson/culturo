@@ -3,7 +3,7 @@
 A small self-hosted site for the films, series, books and games you have finished, year by year, with ratings. Import from Letterboxd, Goodreads, Trakt and HowLongToBeat, edit what you like, and share the list.
 
 - `/` is the public list.
-- `/edit` is where you edit. Choose **Manage** under the cog to log in. Without logging in, `/edit` answers 403.
+- `/edit` is where you edit. Choose **Manage** under the cog to log in. Without logging in, `/edit` answers 403. A login lasts 90 days. Choose **Tools → Log out all devices** if you have lost one.
 
 Everyone runs their own instance with their own data. There are no accounts, no database and no npm dependencies. The interface is in English or Swedish, and you can [add other languages](#languages).
 
@@ -251,6 +251,7 @@ Everything is in `data/`:
 | `data/brand` | Your logo, if you have added one |
 | `data/lang` | Your own translations, if you have added any |
 | `data/posters`, `data/posters.json` | Downloaded images and their index |
+| `data/sessions.json`, `data/secret` | The devices you are logged in on. Remove `sessions.json` and restart to log everyone out. |
 | `data/share` | Images for shared links. Made again when you open `/edit` |
 | `data/details.json` | Running times, directors and page counts. Fetched again if removed |
 

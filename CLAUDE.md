@@ -25,8 +25,10 @@ Requires Node 22 or later. There are no dependencies and no build step. Keep it 
 
 ## Structure
 
-- `server.js`: routes, login and page rendering.
+- `server.js`: routes and page rendering.
 - `lib/store.js`: the list and settings in `data/anno.json`. Each entry has `src` (imported) and `edit` (the user's changes on top), so a new import never overwrites changes.
+- `lib/session.js`: login, and the devices that are logged in.
+- `lib/json-file.js`: reads and safely writes the files in `data/`.
 - `lib/posters.js`, `lib/links.js`, `lib/details.js`, `lib/igdb.js`: images, links and details, looked up in the background and cached in `data/`.
 - `lib/pace.js`: spaces out the requests to TMDB, Open Library and IGDB.
 - `lib/search.js`, `lib/libris.js`: search when adding by hand.
