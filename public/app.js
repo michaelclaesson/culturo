@@ -1061,9 +1061,35 @@ function openTab(tab) {
     t.tabIndex = t === tab ? 0 : -1;
     document.getElementById(t.getAttribute('aria-controls')).hidden = t !== tab;
   }
-  // On a phone, all tabs do not fit at once.
-  tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  document.getElementById(tab.getAttribute('aria-controls')).scrollTop = 0;
 }
+// Shadows and a button show that there is more to scroll to, since phones hide the scrollbar.
+const panels = [...document.querySelectorAll('#settings .tab-panel')], moreBelow = $('#more-below');
+const openPanel = () => panels.find(p => !p.hidden);
+function showScroll() {
+  const p = openPanel(), room = p.scrollHeight - p.clientHeight;
+  const below = room - p.scrollTop > 2;
+  $('#settings-form').classList.toggle('above', room > 2 && p.scrollTop > 0);
+  $('#settings-form').classList.toggle('below', below);
+  // Focus goes to what was scrolled, not to Save or Cancel, where another press would close the settings.
+  if (!below && document.activeElement === moreBelow) p.focus({ preventScroll: true });
+  moreBelow.hidden = !below;
+}
+// The fields are watched too, since some come and go without the panel changing size.
+const resized = new ResizeObserver(entries => {
+  const p = openPanel(), focused = document.activeElement;
+  // An error makes the panel lower, which must not hide the field being used.
+  if (focused !== p && p.contains(focused) && entries.some(e => e.target === p)) focused.scrollIntoView({ block: 'nearest' });
+  showScroll();
+});
+for (const p of panels) {
+  p.addEventListener('scroll', showScroll, { passive: true });
+  for (const part of [p, ...p.children]) resized.observe(part);
+}
+moreBelow.onclick = () => {
+  const p = openPanel();
+  p.scrollBy({ top: p.clientHeight * .85, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+};
 for (const [i, t] of tabs.entries()) {
   t.onclick = () => openTab(t);
   t.onkeydown = e => {
@@ -1143,6 +1169,7 @@ $('#open-settings').onclick = () => {
   $('#settings-form').elements.language.value = siteLanguage;
   $('#settings .error').textContent = '';
   $('#settings').showModal();
+  openPanel().scrollTop = 0; // Only possible once it is visible.
 };
 $('#settings-form').elements.titleSize.onchange = e => { $('#site-compact').hidden = e.target.checked; };
 $('#year-boxes').onchange = () => yearChoices($('#settings-form').elements.defaultYear.value);

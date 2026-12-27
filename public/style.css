@@ -275,7 +275,8 @@ body:has(.bulk:not([hidden])) .toasts { bottom: calc(5.75rem + env(safe-area-ins
 .btn.primary { border-color: var(--trigger); background: var(--trigger); color: var(--on-trigger); } .btn.primary:hover { background: color-mix(in srgb, var(--trigger) 85%, var(--ink)); }
 @media (max-width: 34rem) { .consent { inset-inline: .5rem; padding-inline: 1.25rem; } .consent .actions { margin-inline: -1.25rem; padding-inline: 1.25rem; } .consent dl div { grid-template-columns: 1fr; } .consent dt small { display: inline; margin-left: .35rem; } }
 body:has(.consent:not([hidden])) .panel { padding-bottom: 24rem; }
-.stats { margin-top: .4rem; padding-top: .4rem; border-top: 1px solid var(--line); }
+.stats, .own-text { margin-top: .4rem; padding-top: .4rem; border-top: 1px solid var(--line); }
+.no-swedish .own-text:has(> #own-language[hidden]) { display: none; }
 .stats button { min-height: 2.75rem; padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: .2em; }
 @media (max-width: 72rem) {
   .bulk { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
@@ -286,8 +287,8 @@ body:has(.consent:not([hidden])) .panel { padding-bottom: 24rem; }
 dialog { width: min(36rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow: auto; padding: clamp(1.1rem, 4vw, 2rem); border: 0; border-radius: 18px; background: var(--ground); color: var(--ink); }
 dialog::backdrop { background: rgb(23 25 29 / .6); }
 dialog h2 { margin: 0 0 1.1rem; font-size: 1.75rem; line-height: 1.1; letter-spacing: -.03em; }
-dialog form > label, .tab-panel > label, dialog .pair label, dialog .field { display: grid; gap: .3rem; margin-bottom: .9rem; font-weight: 600; align-content: end; }
-dialog > .check, dialog form > .check, .field .check, .tab-panel > .check { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; margin: 0; }
+dialog form > label, .tab-panel > label, .groups section > label, dialog .pair label, dialog .field { display: grid; gap: .3rem; margin-bottom: .9rem; font-weight: 600; align-content: end; }
+dialog > .check, dialog form > .check, .field .check, .tab-panel > .check, .groups section > .check { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; margin: 0; }
 dialog label input:not([type=checkbox]), dialog label select, dialog label textarea { width: 100%; font-weight: 400; }
 dialog label small { font-weight: 400; color: var(--soft); font-size: .9rem; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
@@ -298,16 +299,49 @@ dialog label small { font-weight: 400; color: var(--soft); font-size: .9rem; }
 .drop input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
 .drop:has(:focus-visible), .drop.over { border-color: var(--trigger); background: var(--raised); }
 /* Fixed height, so that the box does not jump between tabs. Only the tab scrolls, Save is always visible. */
-#settings { width: min(52rem, calc(100vw - 1.5rem)); overflow: hidden; }
-#settings form { display: flex; flex-direction: column; height: min(36rem, calc(100dvh - 1.5rem - 2 * clamp(1.1rem, 4vw, 2rem))); }
-.tabs { display: flex; flex: none; gap: .25rem; overflow-x: auto; border-bottom: 1px solid var(--line); }
+#settings { --inset: clamp(1.1rem, 4vw, 2rem); --shade: light-dark(rgb(23 25 29 / .16), rgb(0 0 0 / .4)); width: min(52rem, calc(100vw - 1.5rem)); padding: 0; overflow: hidden; }
+#settings form { display: flex; flex-direction: column; height: min(41rem, calc(100dvh - 1.5rem)); }
+#settings h2 { flex: none; margin: var(--inset) var(--inset) 1.1rem; }
+.tabs { position: relative; z-index: 1; display: flex; flex: none; flex-wrap: wrap; gap: 0 .25rem; margin: 0 var(--inset); border-bottom: 1px solid var(--line); }
 .tabs button { flex: none; min-width: 2.75rem; min-height: 2.75rem; padding: 0 .75rem; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--soft); white-space: nowrap; }
 .tabs button[aria-selected=true] { border-color: var(--ink); color: var(--ink); font-weight: 700; }
 .tabs :focus-visible { outline-offset: -3px; }
-.tab-panel { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -.5rem; padding: 1.1rem .5rem; }
+.tab-panel { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 1rem; padding: 1.25rem var(--inset); container-type: inline-size; }
+.tab-panel:focus-visible { outline-offset: -3px; }
+.foot { position: relative; z-index: 1; flex: none; padding: .9rem var(--inset); border-top: 1px solid var(--line); background: color-mix(in srgb, var(--ink) 3%, var(--ground)); }
+.foot .error { margin: 0 0 .6rem; }
+.foot .actions { flex-wrap: nowrap; align-items: center; margin: 0; }
+/* Over the edges of the tab, where the content continues. */
+.tabs::after, .foot::before { content: ""; position: absolute; height: .9rem; opacity: 0; pointer-events: none; }
+.tabs::after { inset: calc(100% + 1px) calc(-1 * var(--inset)) auto; background: linear-gradient(var(--shade), transparent); }
+.foot::before { inset: auto 0 calc(100% + 1px); background: linear-gradient(transparent, var(--shade)); }
+.above .tabs::after, .below .foot::before { opacity: 1; }
+.more-below { display: flex; align-items: center; gap: .5rem; min-width: 0; min-height: 2.75rem; margin-right: auto; padding: 0; border: 0; background: none; color: var(--soft); line-height: 1.2; text-align: left; }
+.more-below:hover { color: var(--ink); }
+.more-below svg { flex: none; width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* Two columns when each gets at least 320 px beside a gap of 30 px. */
+.groups { display: grid; gap: 1.25rem; }
+.groups section { min-width: 0; } .groups section + section { padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.groups h3 { margin: 0; font-size: 1.3rem; line-height: 1.2; letter-spacing: -.02em; } .groups .hint { margin: .25rem 0 1rem; }
+@container (min-width: 670px) {
+  .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px; }
+  .groups section + section { padding-top: 0; border-top: 0; }
+}
+/* The whole screen on phones, also when they are turned. */
+@media (max-width: 40rem), (max-height: 30rem) {
+  #settings { width: 100%; max-width: none; height: 100dvh; max-height: none; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); border-radius: 0; }
+  #settings form { height: 100%; }
+  .foot { padding-bottom: calc(.9rem + env(safe-area-inset-bottom)); }
+}
+@media (max-height: 30rem) {
+  #settings h2 { margin-block: .75rem .25rem; font-size: 1.35rem; }
+  .foot { padding-top: .5rem; padding-bottom: calc(.5rem + env(safe-area-inset-bottom)); }
+}
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0; font-weight: 600; } .hint { margin: .1rem 0 .3rem; color: var(--soft); }
-.type-order { list-style: none; margin: 0; padding: 0; max-width: 20rem; }
-.type-order li { display: flex; align-items: center; gap: .6rem; } .type-order li span { margin-right: auto; }
+.type-order { list-style: none; margin: 0; padding: 0 .4rem 0 .9rem; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--ink) 3%, var(--ground)); counter-reset: place; }
+.type-order li { counter-increment: place; display: flex; align-items: center; gap: .75rem; min-height: 3.5rem; font-weight: 600; } .type-order li + li { border-top: 1px solid var(--line); }
+.type-order li::before { content: counter(place); min-width: .6rem; color: var(--soft); font-variant-numeric: tabular-nums; }
+.type-order li .type-icon { flex: none; } .type-order li span { margin-right: auto; }
 .type-order button { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 99px; background: none; }
 .type-order button:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); } .type-order button:disabled { opacity: .3; background: none; cursor: default; }
 .type-order button svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -357,6 +391,12 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
   .types small { font-size: .875rem; line-height: 1.2; }
   .types .type-icon + span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .types button[aria-pressed=true]::after { inset: auto calc(50% - 1rem) 0; }
+  /* On the editing page, more filters follow, so only visitors get the rule and the round button. */
+  body:not(.admin) .controls { row-gap: .875rem; }
+  body:not(.admin) .types { border-bottom: 1px solid var(--line); }
+  body:not(.admin) .types button[aria-pressed=true]::after { inset: auto calc(50% - 1.3125rem) -1px; }
+  body:not(.admin) .tools { gap: .625rem; }
+  body:not(.admin) .sort { border: 1px solid var(--line); border-radius: 99px; background: var(--raised); }
 }
 @media (max-width: 46rem) {
   .controls { position: static; }

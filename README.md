@@ -161,9 +161,9 @@ Log in with **Manage** under the cog at the top right of the page, or go to `/ed
 | Show covers in the list | List | On |
 | Colour titles by type | List | On |
 | Larger titles for higher ratings | List | Off |
-| Compact list with small images (when larger titles are off) | List | Off |
+| Compact list (when larger titles are off) | List | Off |
 | Swedish titles when available | List | Off |
-| Order of the types, for visitors | List | Films, series, books, games |
+| Category order, for visitors | List | Films, series, books, games |
 | Show the year in review | Years | On |
 | Show first (the year shown first) | Years | Latest year |
 | Years to choose from | Years | All |
