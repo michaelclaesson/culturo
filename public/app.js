@@ -792,9 +792,8 @@ $('#editor-form').addEventListener('submit', async e => {
       const work = chosen && { isbn: set.type === 'book' ? chosen.isbn : null, ...(refFits(set.type, chosen.ref) && f.linked.checked && { ref: chosen.ref }),
         ...(chosen.cover && set.type === 'book' && { poster: `ol:${chosen.cover}` }) };
       if (set.type !== 'game') { delete set.platform; delete set.minutes; }
-      const made = await api('POST', '/api/items', { ...set, ...work });
+      const made = await api('POST', '/api/items', { ...set, ...work, hidden: !visible });
       state.items.push(made);
-      if (!visible) await patch([made.id], { action: 'hide' });
       watchPosters();
       go({ year: yearOf(made), type: '', status: $('#status').value = '', search: $('#search').value = '' });
     }

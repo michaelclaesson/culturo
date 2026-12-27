@@ -120,6 +120,14 @@ test('hidden titles are only visible to the owner, and stay hidden after a new i
   assert.throws(() => again.update(['letterboxd:a'], { action: 'madeup', set: { rating: 1 } }));
 });
 
+test('an entry added as hidden is never visible to visitors', () => {
+  const s = new Store(dir()), film = { type: 'film', title: 'A', date: '2024-01-01' };
+  assert.equal(s.create({ ...film, hidden: true }).hidden, true);
+  assert.deepEqual(s.public(), []);
+  assert.equal(s.create({ ...film, hidden: 'yes' }).hidden, false);
+  assert.equal(s.public().length, 1);
+});
+
 test('a removed date: not visible to visitors, kept on import until the source has a real one', () => {
   const s = new Store(dir()), b = { key: '1', type: 'book', title: 'B', date: '2021-04-10', unsure: true }, id = 'goodreads:1';
   s.import('goodreads', [b]);
