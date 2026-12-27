@@ -37,6 +37,12 @@ export function chooseYear(requested, { dated, hasUndated }, { defaultYear, hidd
   return dated.find(year => !hiddenYears.includes(year)) ?? dated[0] ?? ALL_YEARS;
 }
 
+// The largest text on the page. The server writes it too, so that it does not have to wait for the list.
+export function headingFor(year, hasEntries, t) {
+  if (!hasEntries) return String(new Date().getFullYear());
+  return [ALL_YEARS, NO_YEAR].includes(year) ? t(`years.${year}`) : year;
+}
+
 // Visitors only see categories that exist in the chosen year. The search does not count, so the buttons stay still while typing.
 export function typesIn(entries, year, order = TYPES) {
   const present = new Set(entries.filter(entry => isInYear(entry, year)).map(entry => entry.type));

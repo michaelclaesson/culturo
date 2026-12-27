@@ -43,12 +43,12 @@ The Docker image uses Node 24, so that is what to test with. The code still runs
 - `public/list.js`, `public/summary-view.js`, `public/look.js`, `public/sort-menu.js`, `public/login.js`: one part of the page each.
 - `public/format.js`: puts dates, numbers and titles into words.
 - `public/admin/`: everything for managing the site. Loaded by `page.js` only on `/edit` when logged in. Modules there may import the public ones, never the other way around. Each dialog has a module of its own.
-- `public/index.html`: both pages. What is between `<!--admin-->` and `<!--/admin-->` is only sent to the owner on `/edit`, so nothing outside `public/admin/` may count on it.
+- `public/index.html`: both pages. What is between `<!--admin-->` and `<!--/admin-->` is only sent to the owner on `/edit`, so nothing outside `public/admin/` may count on it. A new public module also needs a `modulepreload` line here, or it is found late on slow connections. `test/modules.test.js` checks it.
 - `public/style.css`, `public/admin/admin.css`: the look of the public page, and what is added on `/edit`.
 - `public/admin/read-exports.js`: reads export files in the browser.
 - `lib/share.js`, `public/admin/share.js`: the image shown when a link is shared. The server decides what it contains, and the browser draws it on `/edit`.
 - `public/works.js`: when two entries are the same work. Also used by the server.
-- `public/selection.js`: which entries are shown and in what order, and what visitors may see. Also used by the server.
+- `public/selection.js`: which entries are shown and in what order, the heading, and what visitors may see. Also used by the server.
 - `public/summary.js`: calculates the year in review.
 - `public/sort.js`: the order of the list in the address, and the site's default.
 

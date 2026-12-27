@@ -11,6 +11,7 @@ import { Languages } from './lib/languages.js';
 import { readMatomo } from './lib/matomo.js';
 import { Sessions } from './lib/session.js';
 import { SIZE } from './lib/share.js';
+import { chooseYear, headingFor, yearsIn } from './public/selection.js';
 
 const MAX_BODY = 15 * 1024 * 1024;
 const DAY = 86400, YEAR = 31536000; // In seconds.
@@ -122,6 +123,12 @@ export function createApp({ dataDir, password, posterOptions, autoFetch = true, 
     };
   }
 
+  // The same as the page will write when the list has loaded. Only from what visitors may see.
+  function visitorHeading(requestedYear, { t }) {
+    const entries = store.public();
+    return headingFor(chooseYear(requestedYear, yearsIn(entries), store.publicSettings()), entries.length > 0, t);
+  }
+
   // Visitors never load anything from elsewhere, except statistics after they have accepted.
   function contentSecurityPolicy({ showsTools, statistics }) {
     if (statistics) return CSP.replace(/(script|img|connect)-src 'self'/g, `$& ${statistics.origin}`);
@@ -140,6 +147,8 @@ export function createApp({ dataDir, password, posterOptions, autoFetch = true, 
     const html = fillPage(assets.read('/index.html').toString('utf8'), { ...store.settings, logo: logoFile() && store.settings.logo }, {
       admin: showsTools, matomo: statistics, google: !!googleKey, igdb: igdb.ready, assets: `/v-${assets.version()}`,
       language, siteLanguage: languages.get(store.settings.language).code, languages: languages.list(),
+      heading: isEditPage ? '' : visitorHeading(query.get('year'), language),
+      listAddress: isEditPage ? '/api/items?edit' : '/api/items',
       share: sharePreview(req, query.get('year'), language),
     });
     return {

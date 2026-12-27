@@ -7,7 +7,7 @@ import { typeIcon } from './icons.js';
 import { drawList, startListOver, visitorRow } from './list.js';
 import { showForbidden } from './login.js';
 import { applyLook } from './look.js';
-import { ALL_YEARS, NO_YEAR, chooseYear, findEntries, isInBin, isInYear, isPublic, sortEntries, typesIn, yearsIn } from './selection.js';
+import { ALL_YEARS, NO_YEAR, chooseYear, findEntries, headingFor, isInBin, isInYear, isPublic, sortEntries, typesIn, yearsIn } from './selection.js';
 import { readSort, usualSort, writeSort } from './sort.js';
 import { markChosenOrder, sortValue } from './sort-menu.js';
 import { editing, listSettings, query, siteName, state, typeOrder } from './state.js';
@@ -41,8 +41,8 @@ function correctChoices() {
 
 function drawHeading() {
   const hasEntries = state.items.length > 0;
-  const heading = [ALL_YEARS, NO_YEAR].includes(state.year) ? t(`years.${state.year}`) : state.year;
-  $('#heading').textContent = hasEntries ? heading : String(new Date().getFullYear());
+  const heading = headingFor(state.year, hasEntries, t);
+  $('#heading').textContent = heading;
   document.title = hasEntries ? `${heading}, ${siteName}` : siteName;
 
   // Only what visitors can see can be shared.
