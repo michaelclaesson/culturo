@@ -49,9 +49,10 @@ button, select, label:has(input[type=checkbox]) { cursor: pointer; }
 .names a:hover { text-decoration: underline; text-underline-offset: .2em; }
 .names { display: flex; flex-direction: column; align-items: flex-start; gap: .3rem; margin-right: auto; min-width: 0; }
 .tagline { color: color-mix(in srgb, var(--ink) 75%, transparent); line-height: 1.25; } .tagline:empty { display: none; }
-.gear { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-right: -.6rem; padding: 0; border: 0; border-radius: 99px; background: none; }
-.gear:hover, .gear[aria-expanded=true] { background: color-mix(in srgb, var(--ground) 45%, transparent); }
-.gear svg, .themes svg { flex: none; width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.gear, .share { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-right: -.6rem; padding: 0; border: 0; border-radius: 99px; background: none; }
+.share { margin-right: -.4rem; } .admin .gear { margin-right: 0; }
+.gear:hover, .share:hover, .gear[aria-expanded=true] { background: color-mix(in srgb, var(--ground) 45%, transparent); }
+.gear svg, .share svg, .themes svg { flex: none; width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .themes svg { width: 1.2rem; height: 1.2rem; }
 .themes .half { fill: currentColor; stroke: none; }
 .look { position: absolute; inset: calc(clamp(1rem, 2vw, 1.75rem) + 3rem) var(--gutter) auto auto; width: max-content; max-width: calc(100vw - 2rem); margin: 0; padding: 1rem 1.25rem .6rem; border: 1px solid var(--line); border-radius: 18px; background: var(--raised); color: var(--ink); box-shadow: 0 8px 30px rgb(23 25 29 / .2); }
@@ -68,10 +69,6 @@ button, select, label:has(input[type=checkbox]) { cursor: pointer; }
 .themes button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 2.75rem; padding: 0 clamp(.5rem, 3.3vw, .9rem); border: 0; border-radius: 99px; background: none; }
 .themes button:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); }
 .themes button[aria-pressed=true] { background: var(--trigger); color: var(--on-trigger); font-weight: 600; }
-.headline { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .75rem 1rem; }
-.share { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-right: -.6rem; padding: 0; border: 0; border-radius: 99px; background: none; color: var(--shell-ink); }
-.share:hover { background: color-mix(in srgb, var(--ground) 45%, transparent); }
-.share svg { display: block; width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 h1 { min-height: .82em; color: var(--shell-ink); margin: 0 0 0 -.04em; font-size: clamp(4rem, 19vw, 15rem); line-height: .82; font-weight: 700; letter-spacing: -.055em; font-variant-numeric: lining-nums; }
 /* Positioned, so that the texts for screen readers in hidden years scroll with the row and do not widen the page. */
 .years { position: relative; display: flex; gap: .25rem; overflow-x: auto; margin: clamp(1rem, 2.5vw, 2rem) calc(-1 * var(--gutter)) 0; padding: .25rem var(--gutter); scrollbar-width: none; }
@@ -90,6 +87,8 @@ h1 { min-height: .82em; color: var(--shell-ink); margin: 0 0 0 -.04em; font-size
 .types button[aria-pressed=true]::after { content: ""; position: absolute; inset: auto 0 .2rem; height: 3px; border-radius: 3px; background: currentColor; }
 .types small { font-size: .8em; font-weight: 400; font-variant-numeric: tabular-nums; }
 .types .type-icon { display: block; }
+/* The TV fills its square, and its antenna pushes the screen below the other icons. The gamepad is shallow. */
+.types .series .type-icon { scale: .93; translate: 0 -4%; } .types .game .type-icon { scale: 1.08; }
 .tools { gap: .5rem; flex: 1 1 auto; justify-content: flex-end; }
 .search { position: relative; width: 15.5rem; min-width: 0; }
 .search svg, .sort svg { display: block; flex: none; width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -335,20 +334,25 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 #preview label { display: flex; align-items: center; gap: .6rem; } #preview label input { width: 1.3rem; }
 .empty { padding: 3rem 0; font-size: 1.35rem; max-width: 34ch; } .empty p { margin: 0 0 1rem; }
 
+/* The buttons for managing the site get a row of their own before the row with the name wraps. */
+@media (max-width: 52rem) { .admin-tools { order: 1; flex: 0 0 100%; margin-top: .75rem; } }
+/* On the narrowest phones, the name does not fit beside three controls. */
+@media (max-width: 23rem) {
+  .admin .names { flex: 0 0 100%; margin-bottom: .25rem; }
+  .admin .share { margin-left: -.6rem; }
+  .admin #logout { margin-left: auto; }
+}
 /* Five words with counts do not fit on one line on a phone. The icon replaces the word there, which only screen readers get. */
 @media (max-width: 40rem) {
   .types { flex: 0 0 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; }
   .types button { flex-direction: column; justify-content: center; gap: .1rem; min-height: 3.5rem; padding-bottom: .4rem; font-size: 1rem; line-height: 1.4rem; }
   .types .type-icon { width: 1.375rem; height: 1.375rem; }
-  /* The TV fills its square and looks larger than the others, and the gamepad is shallow. */
-  .types .series .type-icon { scale: .93; } .types .game .type-icon { scale: 1.08; }
   .types small { font-size: .875rem; line-height: 1.2; }
   .types .type-icon + span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .types button[aria-pressed=true]::after { inset: auto calc(50% - 1rem) 0; }
 }
 @media (max-width: 46rem) {
   .controls { position: static; }
-  .admin-tools { order: 1; flex: 0 0 100%; margin-top: .75rem; }
   .admin .tools { flex-wrap: wrap; }
   #status-filter { flex: 0 0 100%; margin: 0; } #status { flex: 1; }
   .brand { column-gap: .4rem; } .names { flex: 1; } .tagline { font-size: .875rem; } .names a { font-size: clamp(1.05rem, 4.7vw, 1.625rem); } .brand > .btn { min-height: 2.5rem; padding: 0 .6rem; font-size: .9rem; }

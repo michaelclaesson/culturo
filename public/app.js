@@ -991,13 +991,19 @@ function applyLook() {
   for (const b of document.querySelectorAll('[data-theme-choice]')) b.setAttribute('aria-pressed', String(b.dataset.themeChoice === (look.theme ?? 'auto')));
   applyTheme(look.theme);
 }
-$('#look').addEventListener('toggle', e => $('#open-look').setAttribute('aria-expanded', String(e.newState === 'open')));
-// The menu opens below its button, which moves with the width of the screen.
-$('#tools').addEventListener('beforetoggle', e => {
-  $('#open-tools').setAttribute('aria-expanded', String(e.newState === 'open'));
-  const { bottom, left } = $('#open-tools').getBoundingClientRect();
-  $('#tools').style.inset = `${bottom + scrollY + 6}px auto auto ${left + scrollX}px`;
-});
+// The menus open below their buttons, which move with the width of the screen.
+function openBelow(menu, button, aligned = () => true) {
+  menu.addEventListener('beforetoggle', e => {
+    button.setAttribute('aria-expanded', String(e.newState === 'open'));
+    const { bottom, left } = button.getBoundingClientRect();
+    menu.style.top = `${bottom + scrollY + 6}px`;
+    menu.style.right = aligned() ? 'auto' : '';
+    menu.style.left = aligned() ? `${left + scrollX}px` : '';
+  });
+}
+openBelow($('#tools'), $('#open-tools'));
+// The settings for the look are wide. They stay at the right edge for visitors, and where the screen has no room to the right of the cog.
+openBelow($('#look'), $('#open-look'), () => state.admin && matchMedia('(min-width: 56rem)').matches);
 for (const b of document.querySelectorAll('#tools button')) b.addEventListener('click', () => $('#tools').hidePopover());
 for (const b of document.querySelectorAll('[data-look]')) b.onchange = () => {
   look[b.dataset.look] = b.checked;

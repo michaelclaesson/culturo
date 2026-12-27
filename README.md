@@ -122,7 +122,7 @@ If one of these answers that there are too many requests, all requests to it wai
 
 ### Share a year
 
-Choose the share icon next to the year to copy a link to it, or to open the share menu on a phone. Services such as Messenger and Slack then show the year, how many titles of each type it has, and an image with six of its top rated posters. A link to the whole list shows the name of the site instead. Hidden entries and years are never included.
+Choose a year and then the share icon next to the cog to copy a link to it, or to open the share menu on a phone. Services such as Messenger and Slack then show the year, how many titles of each type it has, and an image with six of its top rated posters. A link to the whole list shows the name of the site instead. Hidden entries and years are never included.
 
 The images are drawn by your browser while `/edit` is open, a few seconds after a change, and saved in `data/share`. After an update or a restore, open `/edit` once to make them. Until then, links are shown with the theme's icon. A service may keep an image it has already fetched, so a link you shared earlier can show an older one.
 
