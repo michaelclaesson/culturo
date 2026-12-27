@@ -386,6 +386,11 @@ function renderSummary() {
   ].filter(Boolean));
 }
 
+const sortValue = () => `${state.sort} ${state.asc ? 'asc' : 'desc'}`;
+const sortChoices = [...document.querySelectorAll('#sort-menu button')];
+$('#open-sort').hidden = editing;
+$('#edit-sort').hidden = !editing;
+
 function render(fresh = false) {
   document.body.classList.toggle('admin', state.admin);
   applyLook();
@@ -430,12 +435,14 @@ function render(fresh = false) {
   $('#types').replaceChildren(...['', ...typeOrder()].filter(shown).map(v => el('button',
     { type: 'button', class: v, 'data-key': v || 'all', 'aria-pressed': String(state.type === v), onclick: () => go({ type: v }) },
     v && typeIcon(v), el('span', {}, t(`types.${v || 'all'}`)), ' ', el('small', {}, String(v ? inYear.filter(i => i.type === v).length : inYear.length)))));
-  const sort = $('#sort'), order = `${state.sort} ${state.asc ? 'asc' : 'desc'}`;
-  sort.value = order;
-  $('#sort-now').textContent = sort.selectedOptions[0].textContent;
+  const order = sortValue(), orderName = t(`sort.${order.replace(' ', '.')}`);
+  $('#sort').value = order;
+  for (const n of document.querySelectorAll('.sort-now')) n.textContent = orderName;
+  $('#open-sort').setAttribute('aria-label', t('sort.current', { order: orderName }));
+  for (const b of sortChoices) b.setAttribute('aria-checked', String(b.dataset.order === order));
   // On a phone only the icon is visible, so it is marked when the order is not the usual one.
   const usual = usualSort(listSettings());
-  sort.parentElement.classList.toggle('changed', state.sort !== usual.sort || state.asc !== usual.asc);
+  for (const b of document.querySelectorAll('.sort')) b.classList.toggle('changed', state.sort !== usual.sort || state.asc !== usual.asc);
   $('.controls').hidden = !state.items.length;
 
   renderSummary();
@@ -491,7 +498,7 @@ function go(change) {
   Object.assign(state, change);
   if ('year' in change) track('year', change.year);
   if ('type' in change) track('type', change.type || 'all');
-  if ('sort' in change || 'asc' in change) track('sort', `${state.sort} ${state.asc ? 'asc' : 'desc'}`);
+  if ('sort' in change || 'asc' in change) track('sort', sortValue());
   renderFromTop('year' in change);
   if (parent && key) document.querySelector(`#${parent} [data-key="${key}"]`)?.focus({ preventScroll: true });
   const q = new URLSearchParams();
@@ -829,7 +836,52 @@ $('#editor-delete').onclick = attempt(async () => { await remove([editItem.id]);
 $('#editor-reset').onclick = attempt(async () => { await patch([editItem.id], { action: 'reset' }); $('#editor').close(); toast(t('editor.resetDone')); });
 
 $('#status').onchange = e => go({ status: e.target.value, ...(['undated', 'noImage'].includes(e.target.value) && { year: 'all' }) });
-$('#sort').onchange = e => { const [sort, order] = e.target.value.split(' '); go({ sort, asc: order === 'asc' }); };
+const chooseSort = value => { const [sort, order] = value.split(' '); go({ sort, asc: order === 'asc' }); };
+$('#sort').onchange = e => chooseSort(e.target.value);
+// The menu follows its button, since the filter stays at the top of wide screens while the page scrolls.
+function placeSort() {
+  const menu = $('#sort-menu'), { top, bottom, left, right } = $('#open-sort').getBoundingClientRect();
+  const { offsetWidth: w, offsetHeight: h } = menu, { clientWidth, clientHeight } = document.documentElement;
+  const below = bottom + 6, above = top - 6 - h;
+  const fits = below + h <= clientHeight - 8 || above >= 8;
+  menu.style.top = `${below + h <= clientHeight - 8 ? below : fits ? above : Math.max(8, clientHeight - 8 - h)}px`;
+  // In a low window it goes beside the button, so that a second press closes it instead of choosing what lies on top.
+  const edge = fits || left - 6 - w < 8 ? Math.min(right, clientWidth - 8) : left - 6;
+  menu.style.left = `${Math.max(8, edge - w)}px`;
+}
+function closeSort() {
+  $('#sort-menu').hidePopover();
+  // Safari does not focus a button that is clicked, so the browser would not know where to return.
+  $('#open-sort').focus({ preventScroll: true });
+}
+$('#sort-menu').addEventListener('beforetoggle', e => {
+  $('#open-sort').setAttribute('aria-expanded', String(e.newState === 'open'));
+  $('#sort-menu').classList.remove('placed');
+});
+$('#sort-menu').addEventListener('toggle', e => {
+  const change = e.newState === 'open' ? addEventListener : removeEventListener;
+  change('scroll', placeSort, { passive: true });
+  change('resize', placeSort);
+  if (e.newState !== 'open') return;
+  // The size is only known once it is open.
+  placeSort();
+  $('#sort-menu').classList.add('placed');
+  sortChoices.find(b => b.dataset.order === sortValue()).focus({ preventScroll: true });
+});
+$('#sort-menu').onkeydown = e => {
+  // Tab then continues from the button.
+  if (e.key === 'Tab') return closeSort();
+  if (e.key === 'Escape') { e.preventDefault(); return closeSort(); }
+  const n = sortChoices.indexOf(document.activeElement), last = sortChoices.length - 1;
+  const to = { ArrowDown: n === last ? 0 : n + 1, ArrowUp: n <= 0 ? last : n - 1, Home: 0, End: last }[e.key];
+  if (to === undefined) return;
+  e.preventDefault();
+  sortChoices[to].focus();
+};
+for (const b of sortChoices) b.onclick = () => {
+  closeSort();
+  if (b.dataset.order !== sortValue()) chooseSort(b.dataset.order);
+};
 $('#search').oninput = e => {
   state.search = e.target.value;
   clearTimeout(searchTimer);
