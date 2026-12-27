@@ -366,6 +366,19 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
   .compact .row { grid-template-columns: 2.5rem 1fr auto; gap: 0 .8rem; padding: .4rem 0; }
   .row > .text { grid-column: 2 / -1; align-self: end; }
   .row > .rate, .row > .date { margin-top: .25rem; align-self: start; }
+  /* The rows visitors see: a line for each kind of detail, with the rating and date at the bottom. */
+  .row.lines { grid-template-rows: 1fr auto; gap: 0 .875rem; min-height: 8.4rem; padding: .95rem 0; border-bottom: 1px solid var(--line); }
+  .lines .title { line-height: 1.08; } .lines .type { margin-right: .45rem; }
+  .lines .meta { display: block; margin-top: .25rem; line-height: 1.35; overflow-wrap: anywhere; } .lines .more { color: var(--ink); }
+  .lines .out { gap: .5rem; margin: .4rem 0 .1rem; } .lines .out a { padding: 0 .7rem; line-height: 1.5rem; }
+  .row.lines > .text { align-self: start; }
+  .row.lines > .rate, .row.lines > .date { margin-top: .4rem; align-self: end; }
+  /* 28 px for five stars down to 19 px, so that the lowest rated titles still stand out from the details below them. */
+  .lines.s10 { --size: 1.75rem; } .lines.s9-5 { --size: 1.703rem; } .lines.s9 { --size: 1.656rem; } .lines.s8-5 { --size: 1.609rem; }
+  .lines.s8 { --size: 1.5625rem; } .lines.s7-5 { --size: 1.516rem; } .lines.s7 { --size: 1.469rem; } .lines.s6-5 { --size: 1.422rem; }
+  .lines.s6 { --size: 1.375rem; } .lines.s5-5 { --size: 1.344rem; } .lines.s5 { --size: 1.3125rem; } .lines.s4-5 { --size: 1.281rem; }
+  .lines.s4 { --size: 1.25rem; } .lines.s3-5 { --size: 1.234rem; } .lines.s3 { --size: 1.219rem; } .lines.s2-5 { --size: 1.203rem; }
+  .lines:is(.s2, .s1-5, .s1, .s0-5, .s0) { --size: 1.1875rem; }
   .stars { width: 5rem; height: 1rem; }
   .picker .stars { width: 9rem; }
   .admin .row .poster { grid-row: auto; }

@@ -225,6 +225,21 @@ function commentEl(i, name) {
   return el('p', { class: 'comment' }, text, ' ', more);
 }
 
+// On phones, visitors get the details on lines of their own, so that every row reads the same way.
+const phone = matchMedia('(max-width: 46rem)');
+phone.addEventListener('change', () => state.items.length && render());
+const onLines = () => phone.matches && !state.admin && !document.body.classList.contains('compact');
+function metaLines(i, name, out) {
+  const other = i.titleSv && i.titleSv !== i.title && (name === i.title ? el('span', { lang: 'sv' }, i.titleSv) : i.title);
+  const detail = detailOf(i), season = i.type === 'series' && detail;
+  let first = [season || i.creator, i.released], more = [other, season ? i.creator : detail, ...(i.type === 'game' ? [i.platform, i.minutes && playTime(i.minutes)] : [])];
+  const line = (cls, parts, ...before) => parts.length || before.length ? el('p', { class: cls }, ...before, ...parts.flatMap((v, n) => n ? [' · ', v] : [v])) : null;
+  [first, more] = [first, more].map(parts => parts.filter(v => v != null && v !== false && v !== '').map(v => v instanceof Node ? v : String(v)));
+  if (!first.length) [first, more] = [more, []];
+  const icon = state.type ? [] : [el('span', { class: 'type', role: 'img', 'aria-label': type(i), title: type(i) }, typeIcon(i.type))];
+  return [line('meta', first, ...icon), line('meta more', more), out.length ? el('p', { class: 'out' }, ...out) : null];
+}
+
 function rowEl(i) {
   const meta = [i.creator, detailOf(i), i.released, ...(i.type === 'game' ? [i.platform, i.minutes && playTime(i.minutes)] : [])].filter(v => v != null && v !== '').map(v => el('span', {}, String(v)));
   // The other title is shown below, so that both can always be seen.
@@ -238,9 +253,10 @@ function rowEl(i) {
   if (state.admin && i.unsure) meta.push(el('span', { class: 'flag' }, t('item.unsure')));
   if (state.admin && i.hidden) meta.push(el('span', { class: 'flag' }, t('item.hidden')));
   const title = el('h2', { class: 'title' }, i.url ? el('a', { href: i.url, target: '_blank', rel: 'noopener' }, name) : name);
-  const text = el('div', { class: 'text' }, title, meta.length ? el('p', { class: 'meta' }, ...meta) : null, commentEl(i, name));
+  const lines = onLines();
+  const text = el('div', { class: 'text' }, title, ...(lines ? metaLines(i, name, out) : [meta.length ? el('p', { class: 'meta' }, ...meta) : null]), commentEl(i, name));
   const date = el('div', { class: 'date' }, dateText(i.date));
-  const cls = `row ${i.type} s${String((i.rating ?? 0) * 2).replace('.', '-')}${i.deleted ? ' gone' : ''}${i.hidden ? ' concealed' : ''}`;
+  const cls = `row ${i.type} s${String((i.rating ?? 0) * 2).replace('.', '-')}${i.deleted ? ' gone' : ''}${i.hidden ? ' concealed' : ''}${lines ? ' lines' : ''}`;
   if (!state.admin) return el('li', { class: cls }, posterEl(i), text, el('div', { class: 'rate' }, starsEl(i.rating)), date);
   return el('li', { class: cls },
     el('input', { type: 'checkbox', checked: state.selected.has(i.id), 'aria-label': t('list.select', { title: name }),
@@ -1008,8 +1024,8 @@ for (const b of document.querySelectorAll('#tools button')) b.addEventListener('
 for (const b of document.querySelectorAll('[data-look]')) b.onchange = () => {
   look[b.dataset.look] = b.checked;
   saveLook();
-  // The titles are switched in the list itself, and the order may change.
-  if (b.dataset.look === 'swedishTitles' && state.items.length) render();
+  // The titles are switched in the list itself, and the order may change. A compact list has other rows on phones.
+  if (b.dataset.look !== 'titleColor' && state.items.length) render();
 };
 for (const b of document.querySelectorAll('[data-theme-choice]')) b.onclick = () => {
   if (b.dataset.themeChoice === 'auto') delete look.theme; else look.theme = b.dataset.themeChoice;
