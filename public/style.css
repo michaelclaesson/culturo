@@ -72,6 +72,9 @@ button, select, label:has(input[type=checkbox]) { cursor: pointer; }
 h1 { min-height: .82em; color: var(--shell-ink); margin: 0 0 0 -.04em; font-size: clamp(4rem, 19vw, 15rem); line-height: .82; font-weight: 700; letter-spacing: -.055em; font-variant-numeric: lining-nums; }
 /* Positioned, so that the texts for screen readers in hidden years scroll with the row and do not widen the page. */
 .years { position: relative; display: flex; gap: .25rem; overflow-x: auto; margin: clamp(1rem, 2.5vw, 2rem) calc(-1 * var(--gutter)) 0; padding: .25rem var(--gutter); scrollbar-width: none; }
+/* Room for the buttons before the list has loaded, so that nothing below them moves when they arrive. */
+.years { min-height: 3.25rem; }
+.types { min-height: 2.75rem; }
 .years::-webkit-scrollbar { display: none; }
 .years button { flex: none; min-height: 2.75rem; padding: 0 .8rem; border: 0; border-radius: 99px; background: none; font-size: 1.125rem; font-variant-numeric: tabular-nums; }
 .years button:hover { background: color-mix(in srgb, var(--ground) 45%, transparent); }
@@ -112,6 +115,10 @@ h1 { min-height: .82em; color: var(--shell-ink); margin: 0 0 0 -.04em; font-size
 
 /* The list: the rating decides how large the title is */
 main { padding: .75rem var(--gutter) 0; }
+/* Until the list has loaded, the footer waits below the screen instead of jumping there. Without JavaScript the list never comes. */
+@media (scripting: enabled) {
+  main:has(> .list:empty):has(> .empty[hidden]) { min-height: 100dvh; }
+}
 .list { list-style: none; margin: 0; padding: 0; }
 .row { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) 7rem 6.5rem; gap: 0 1.5rem; align-items: center; padding: .5rem 0; }
 .row .title { margin: 0; color: var(--c); font-weight: 650; font-size: var(--size); line-height: 1.02; letter-spacing: -.03em; overflow-wrap: break-word; text-wrap: balance; }
@@ -393,7 +400,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
 }
 /* Five words with counts do not fit on one line on a phone. The icon replaces the word there, which only screen readers get. */
 @media (max-width: 40rem) {
-  .types { flex: 0 0 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; }
+  .types { flex: 0 0 100%; min-height: 3.5rem; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; }
   .types button { flex-direction: column; justify-content: center; gap: .1rem; min-height: 3.5rem; padding-bottom: .4rem; font-size: 1rem; line-height: 1.4rem; }
   .types .type-icon { width: 1.375rem; height: 1.375rem; }
   .types small { font-size: .875rem; line-height: 1.2; }
@@ -401,7 +408,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
   .types button[aria-pressed=true]::after { inset: auto calc(50% - 1rem) 0; }
   /* On the editing page, more filters follow, so only visitors get the rule and the round button. */
   body:not(.admin) .controls { row-gap: .875rem; }
-  body:not(.admin) .types { border-bottom: 1px solid var(--line); }
+  body:not(.admin) .types { min-height: calc(3.5rem + 1px); border-bottom: 1px solid var(--line); }
   body:not(.admin) .types button[aria-pressed=true]::after { inset: auto calc(50% - 1.3125rem) -1px; }
   body:not(.admin) .tools { gap: .625rem; }
   body:not(.admin) .sort { border: 1px solid var(--line); border-radius: 99px; background: var(--raised); }
