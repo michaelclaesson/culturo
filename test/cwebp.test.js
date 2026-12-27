@@ -67,6 +67,13 @@ test('images are made to fit, but never enlarged', () => {
   assert.deepEqual(fitSize({ width: 1, height: 9000 }), { width: 1, height: 300 });
 });
 
+test('the proportions are kept', () => {
+  for (const [width, height] of [[342, 513], [500, 750], [528, 704], [240, 392], [600, 600], [900, 500]]) {
+    const fitted = fitSize({ width, height });
+    assert.ok(Math.abs(fitted.width - fitted.height * width / height) <= 1, `${width} × ${height}`);
+  }
+});
+
 test('huge, turned and unknown images are never given to the program', async t => {
   const converter = new Cwebp({ program: program(t, 'exit 1') });
   for (const data of [jpegHeader(12000, 12000), jpegHeader(185, 278, 6), jpegHeader(0, 0), Buffer.from('RIFF....WEBP')]) assert.equal(await converter.convert(data), null);

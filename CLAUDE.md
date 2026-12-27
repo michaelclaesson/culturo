@@ -70,6 +70,6 @@ The Docker image uses Node 24, so that is what to test with. The code still runs
 - Better no match than the wrong one when looking up images, links and details.
 - Respect the limits of each service. Every request to TMDB, Open Library and IGDB waits for its turn in `lib/pace.js`, and nothing is looked up in the background when `AUTO_FETCH=false`.
 - The list shows small images (`shownFileFor`), and shared links the originals (`fileFor`). Never convert images while someone waits for an answer, and never convert those from TMDB unless `CONVERT_TMDB_IMAGES` is on.
-- A temporary error must not be saved as a missing result.
+- A temporary error must not be saved as a missing result. An image that cannot be fetched again never removes the one that is there, or the user's choice of it.
 - Comments explain why, not what.
 - Update `README.md` when something changes for those who use or run the site.

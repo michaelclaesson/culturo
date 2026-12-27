@@ -28,7 +28,7 @@ You need [Node 24](https://nodejs.org/), or Docker (see [Run with Docker](#run-w
    | `GOOGLE_BOOKS_KEY` | No | Adds matches from Google Books when you search for books, see [Google Books](#google-books). |
    | `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` | No | Search for games when you add them, and get covers, release years and developers from IGDB, see [Games and IGDB](#games-and-igdb). |
    | `AUTO_FETCH` | No | Set to `false` to stop images, links and details from being looked up by themselves, see [What is fetched, and when](#what-is-fetched-and-when). On by default. |
-   | `CONVERT_TMDB_IMAGES` | No | Set to `true` to also make small WebP images of posters from TMDB. Read [Small images](#small-images) first. Off by default. |
+   | `CONVERT_TMDB_IMAGES` | No | Set to `true` to also make small WebP images of posters from TMDB, which saves data for visitors. Recommended, and on in `.env.example`, but read [Small images](#small-images) first. Off if the line is missing. |
    | `MATOMO_URL`, `MATOMO_SITE_ID` | No | Turns on visitor statistics, see [Visitor statistics](#visitor-statistics). |
    | `PORT` | No | The port when running with Node, 3000 by default. |
 
@@ -256,7 +256,14 @@ and this inside it, with the same three lines as above and the same `proxy_pass`
         proxy_pass http://127.0.0.1:18090;
     }
 
-If another proxy such as Cloudflare is in front of nginx, all visitors seem to have its address. Set `set_real_ip_from` to its [address ranges](https://www.cloudflare.com/ips/) and `real_ip_header CF-Connecting-IP`, or everyone shares one limit.
+If Cloudflare is in front of nginx, all visitors seem to have its address and share one limit. Put this inside `server` too, with a line for each of its [address ranges](https://www.cloudflare.com/ips/), both IPv4 and IPv6. They change now and then.
+
+    set_real_ip_from 173.245.48.0/20;           # and the rest of the ranges
+    real_ip_header CF-Connecting-IP;
+
+Only list addresses that belong to the proxy, or anyone could pretend to be someone else. Then check the configuration and load it:
+
+    sudo nginx -t && sudo systemctl reload nginx
 
 ### Keep it updated
 
@@ -313,7 +320,7 @@ Neither `data/` nor `.env` is tracked by git. Keep it that way.
 
 ## Images and Swedish titles
 
-- Film and series posters come from TMDB. They are fetched again after 150 days, because TMDB allows images to be stored for at most six months.
+- Film and series posters come from TMDB. They are fetched again after 150 days, because TMDB allows images to be stored for at most six months. If one cannot be fetched again, the old one is kept and a new attempt is made after a week. Choose another image if it is gone for good.
 - Book covers come from Open Library, also for books found in Libris or Google Books.
 - Game covers come from IGDB. They are saved on your server, so visitors never load anything from IGDB.
 - You can choose another image for any entry under **Edit**, with the button next to the current image.
@@ -327,7 +334,13 @@ This needs the program `cwebp`. It is included in the Docker image. Without Dock
 
 With `cwebp`, new images are also downloaded in a larger size, so that there is room for larger covers later. Posters from TMDB you already have are replaced when they are fetched again after 150 days, and only if you have turned on `CONVERT_TMDB_IMAGES`. Covers of books and games you already have stay as they are. A poster from TMDB then takes about 60 KB instead of 17, so 2,000 of them take about 115 MB.
 
-Posters from TMDB are not converted unless you set `CONVERT_TMDB_IMAGES=true`. The [terms for its API](https://www.themoviedb.org/api-terms-of-use) say that you must not "make derivatives" of its content, and do not say whether a smaller copy in another format is one. Ask TMDB if you are unsure. If you turn it off again, the small images of its posters are removed at the next start.
+#### Posters from TMDB
+
+`CONVERT_TMDB_IMAGES` in `.env` decides whether this is also done with posters from TMDB. It is `true` in `.env.example`, which is recommended, since most covers usually come from there. If the line is missing, as in an installation from before the setting existed, they are not converted.
+
+The [terms for its API](https://www.themoviedb.org/api-terms-of-use) say that you must not "make derivatives" of its content. They do not say whether a smaller copy in another format is one, and we have not found an answer from TMDB. You decide for your own site. The posters keep their proportions, and the downloaded originals are kept unchanged.
+
+To turn it off, set `CONVERT_TMDB_IMAGES=false` and restart, with Docker by `docker compose up -d`. The small images of TMDB's posters are then removed, and the originals are shown.
 
 ## Development
 
