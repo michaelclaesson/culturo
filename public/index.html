@@ -78,10 +78,17 @@
 <div class="controls">
   <div id="types" class="types" role="group" aria-label="{{t.types.label}}"></div>
   <div class="tools">
-    <!-- Magnifying glass and arrows: Lucide, lucide.dev, ISC license, © Lucide Contributors -->
+    <!-- Magnifying glass, arrows and check mark: Lucide, lucide.dev, ISC license, © Lucide Contributors -->
     <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg><input id="search" type="search" placeholder="{{t.search.placeholder}}" aria-label="{{t.search.placeholder}}" autocomplete="off"></label>
-    <!-- The select lies invisibly on top, so that the phone's own menu opens from an icon. -->
-    <div class="sort"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4-4 4 4M7 4v16M21 16l-4 4-4-4M17 20V4"/></svg><span id="sort-now" aria-hidden="true"></span>
+    <button type="button" id="open-sort" class="sort sort-button" popovertarget="sort-menu" aria-haspopup="menu" aria-controls="sort-menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4-4 4 4M7 4v16M21 16l-4 4-4-4M17 20V4"/></svg><span class="sort-now"></span></button>
+    <div id="sort-menu" class="look menu sort-menu" popover role="menu" aria-label="{{t.sort.label}}">
+      <button type="button" role="menuitemradio" tabindex="-1" data-order="rating desc"><span>{{t.sort.rating.desc}}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></button>
+      <button type="button" role="menuitemradio" tabindex="-1" data-order="rating asc"><span>{{t.sort.rating.asc}}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></button>
+      <button type="button" role="menuitemradio" tabindex="-1" data-order="date desc"><span>{{t.sort.date.desc}}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></button>
+      <button type="button" role="menuitemradio" tabindex="-1" data-order="date asc"><span>{{t.sort.date.asc}}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></button>
+    </div>
+    <!-- Only when editing. The select lies invisibly on top, so that the phone's own menu opens from an icon. -->
+    <div id="edit-sort" class="sort" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4-4 4 4M7 4v16M21 16l-4 4-4-4M17 20V4"/></svg><span class="sort-now" aria-hidden="true"></span>
       <select id="sort" aria-label="{{t.sort.label}}">
         <option value="rating desc">{{t.sort.rating.desc}}</option>
         <option value="rating asc">{{t.sort.rating.asc}}</option>

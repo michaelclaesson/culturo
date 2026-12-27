@@ -54,6 +54,7 @@
   "type.book": "Bok",
   "type.game": "Spel",
   "sort.label": "Sortering",
+  "sort.current": "Sortering: {order}",
   "sort.rating": "Betyg",
   "sort.rating.desc": "Högst betyg först",
   "sort.rating.asc": "Lägst betyg först",

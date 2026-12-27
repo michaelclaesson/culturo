@@ -54,6 +54,7 @@
   "type.book": "Book",
   "type.game": "Game",
   "sort.label": "Sorting",
+  "sort.current": "Sorting: {order}",
   "sort.rating": "Rating",
   "sort.rating.desc": "Highest rating first",
   "sort.rating.asc": "Lowest rating first",
