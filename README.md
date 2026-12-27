@@ -319,6 +319,7 @@ Neither `data/` nor `.env` is tracked by git. Keep it that way.
 
     npm run dev   # restarts when files change
     npm test
+    npm run test:browser   # the most important steps in a real browser, needs Chrome
 
 The server is `server.js` and `lib/`, the page is `public/` and the texts are in `lang/`. There is no build step.
 

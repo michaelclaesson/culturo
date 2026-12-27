@@ -20,6 +20,7 @@ Never write texts for users directly in the code. Add a key to both `lang/en.jso
 
 - `npm run dev` starts the site on http://localhost:3000 and restarts on changes. It needs a `.env`, see `.env.example`.
 - `npm test` runs all tests. `node --test test/links.test.js` runs one file.
+- `npm run test:browser` tries the most important steps in the Chrome that is installed, with temporary data. Run it after changes in `public/`. Keep it to what people do on the site. Rules are tested without a browser.
 
 The Docker image uses Node 24, so that is what to test with. The code still runs on Node 22. There are no dependencies and no build step. Keep it that way unless there is a strong reason.
 
@@ -41,7 +42,7 @@ The Docker image uses Node 24, so that is what to test with. The code still runs
 ## Rules
 
 - `data/` holds the user's real list. Never change it when testing. Use a temporary `DATA_DIR`.
-- Always run the site on port 3000, also when testing, so that there is only one server to keep track of. If the port is taken by an older server from this project, stop that one first. Check what it is before stopping it (`lsof -nP -iTCP:3000 -sTCP:LISTEN`), and ask if it is something else. Tell the user which `DATA_DIR` the running server uses, and stop servers that are no longer needed.
+- Always run the site on port 3000, also when testing, so that there is only one server to keep track of. The tests are the exception: they start and stop their own on a free port. If the port is taken by an older server from this project, stop that one first. Check what it is before stopping it (`lsof -nP -iTCP:3000 -sTCP:LISTEN`), and ask if it is something else. Tell the user which `DATA_DIR` the running server uses, and stop servers that are no longer needed.
 - Tests never contact real services. Pass in a fake `fetch`.
 - Visitors must never load anything from other sites, except Matomo after they have accepted. Keys, hidden entries and hidden years must never leave the server.
 - Better no match than the wrong one when looking up images, links and details.
