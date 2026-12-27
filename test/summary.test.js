@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Store } from '../lib/store.js';
-import { summarize } from '../public/summary.js';
+import { highlights, summarize } from '../public/summary.js';
 
 const item = (date, rating = null, more = {}) => ({ type: 'film', title: `${date}${rating}`, date, rating, ...more });
 
@@ -47,6 +47,19 @@ test('a type filter applies to the whole summary, and too few titles give none',
   assert.equal(summarize(list, '2026', 'book'), null);
 });
 
+test('the highlights count fives like the chart, and what is missing is replaced', () => {
+  const names = list => highlights(summarize(list, '2026')).map(h => h.name);
+  const again = [1, 2, 3].map(n => item(`2026-01-0${n}`, 5, { title: 'Same', released: 2000 })), s = summarize(again, '2026');
+  assert.equal(s.favourites.length, 1);
+  assert.deepEqual(highlights(s), [{ name: 'fives', n: 3 }, { name: 'average', value: 5 }]);
+  const films = [1, 2, 3].map(n => item(`2026-01-0${n}`));
+  assert.deepEqual(names([...films, item('2026-02-01', 4.75)]), ['average', 'month']);
+  assert.deepEqual(names(films.map(i => ({ ...i, runtime: 90 }))), ['month', 'total']);
+  // Two months that share the first place are not one busiest month.
+  assert.deepEqual(names([...films.slice(1), item('2026-02-01'), item('2026-02-02')]), []);
+  assert.deepEqual(names([1, 2, 3].map(() => item('2026'))), []);
+});
+
 test('time, pages and longest only count what is known', () => {
   const film = (n, runtime) => item(`2026-01-0${n}`, null, { runtime }), book = (n, pages) => item(`2026-02-0${n}`, null, { type: 'book', pages });
   const s = summarize([film(1, 90), film(2, 201), film(3), book(1, 300), item('2026-03-01', null, { type: 'series', runtime: 500 })], '2026');
@@ -61,4 +74,19 @@ test('the year in review is shown until it is turned off, and visitors get the s
   s.configure(base);
   assert.equal(s.publicSettings().showSummary, false);
   assert.throws(() => s.configure({ ...base, showSummary: 1 }));
+});
+
+test('the link for managing the site is shown until it is turned off, also after an older backup is restored', () => {
+  const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'link-')), s = new Store(dir()), base = { defaultYear: 'latest', hiddenYears: [] };
+  assert.equal(s.publicSettings().showAdminLink, true);
+  s.configure({ ...base, showAdminLink: false });
+  s.configure(base);
+  assert.equal(s.publicSettings().showAdminLink, false);
+  for (const wrong of ['', 0, null, 'false']) assert.throws(() => s.configure({ ...base, showAdminLink: wrong }));
+  const copy = JSON.parse(JSON.stringify(s.backup())), other = new Store(dir());
+  other.restore(copy);
+  assert.equal(other.publicSettings().showAdminLink, false);
+  delete copy.settings.showAdminLink;
+  other.restore(copy);
+  assert.equal(other.publicSettings().showAdminLink, true);
 });

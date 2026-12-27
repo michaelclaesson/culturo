@@ -3,7 +3,7 @@
 A small self-hosted site for the films, series, books and games you have finished, year by year, with ratings. Import from Letterboxd, Goodreads, Trakt and HowLongToBeat, edit what you like, and share the list.
 
 - `/` is the public list.
-- `/edit` is where you edit. Choose **Manage** on the list to log in. Without logging in, `/edit` answers 403.
+- `/edit` is where you edit. Choose **Manage** under the cog to log in. Without logging in, `/edit` answers 403.
 
 Everyone runs their own instance with their own data. There are no accounts, no database and no npm dependencies. The interface is in English or Swedish, and you can [add other languages](#languages).
 
@@ -32,7 +32,7 @@ You need [Node 22 or later](https://nodejs.org/), or Docker (see [Run with Docke
 
        npm start
 
-5. Open http://localhost:3000, choose **Manage**, log in and choose **Tools → Import data**.
+5. Open http://localhost:3000, choose **Manage** under the cog, log in and choose **Tools → Import data**.
 
 ## Import your lists
 
@@ -96,7 +96,7 @@ With a `TMDB_TOKEN`, films and series get links to TMDB and IMDb under the title
 
 ### Year in review
 
-Visitors see a summary at the top of each year with at least three titles: how many of each type compared to the year before, the average rating and how the ratings are spread, the busiest month, names that come back, the top rated and longest titles, and time watched, pages read and hours played. Choose a type to see the summary for that type alone. Hidden entries and entries with an uncertain date are not counted, so the numbers can be lower than those in the filter. When you are logged in, the summary tells you how many were left out. To leave the summary out, turn off **Site settings → Years → Show the year in review**.
+Each year with at least three titles has a summary above the list. It starts closed, showing the number of five-star ratings and the average, and opens with a click. Inside is the top rated titles, how the ratings are spread, the busiest month, how many of each type compared to the year before, time watched, pages read and hours played, the longest titles, and names that come back. Every rewatch and season counts in the number of ratings, while the top rated titles are shown once each. Choose a type to see the summary for that type alone. Hidden entries and entries with an uncertain date are not counted, so the numbers can be lower than those in the filter. When you are logged in, the summary tells you how many were left out. To leave the summary out, turn off **Site settings → Years → Show the year in review**.
 
 Running times, directors and creators come from TMDB and page counts from Open Library. They are looked up in the background. A page count is the median of the editions of a book. A series only counts with the seasons you have noted, such as `Season 2`. If something is unknown, the summary shows how many titles the total is based on. To get everything again, choose **Tools → Refetch data** and pick a year and a type. What you have filled in yourself is kept.
 
@@ -122,7 +122,7 @@ If one of these answers that there are too many requests, all requests to it wai
 
 ### Share a year
 
-Choose **Share** next to the year to copy a link to it, or to open the share menu on a phone. Services such as Messenger and Slack then show the year, how many titles of each type it has, and an image with six of its top rated posters. A link to the whole list shows the name of the site instead. Hidden entries and years are never included.
+Choose a year and then the share icon next to the cog to copy a link to it, or to open the share menu on a phone. Services such as Messenger and Slack then show the year, how many titles of each type it has, and an image with six of its top rated posters. A link to the whole list shows the name of the site instead. Hidden entries and years are never included.
 
 The images are drawn by your browser while `/edit` is open, a few seconds after a change, and saved in `data/share`. After an update or a restore, open `/edit` once to make them. Until then, links are shown with the theme's icon. A service may keep an image it has already fetched, so a link you shared earlier can show an older one.
 
@@ -146,7 +146,7 @@ Planned, but not supported yet:
 
 ## Make it yours
 
-Log in with **Manage** at the top right of the page, and open **Tools → Site settings**.
+Log in with **Manage** under the cog at the top right of the page, or go to `/edit`, and open **Tools → Site settings**.
 
 | Setting | Tab | Default |
 |---|---|---|
@@ -156,10 +156,14 @@ Log in with **Manage** at the top right of the page, and open **Tools → Site s
 | Language | Name and look | English |
 | Your own logo | Name and look | The book icon |
 | Show the name next to the logo | Name and look | On |
-| Colour titles by type | Titles | On |
-| Larger titles for higher ratings | Titles | Off |
-| Compact list with small images (when larger titles are off) | Titles | Off |
-| Swedish titles when available | Titles | Off |
+| Show the link for managing the site (`/edit` always works) | Name and look | On |
+| Sorting (the order shown first) | List | Highest rating first |
+| Show covers in the list | List | On |
+| Colour titles by type | List | On |
+| Larger titles for higher ratings | List | Off |
+| Compact list (when larger titles are off) | List | Off |
+| Swedish titles when available | List | Off |
+| Category order, for visitors | List | Films, series, books, games |
 | Show the year in review | Years | On |
 | Show first (the year shown first) | Years | Latest year |
 | Years to choose from | Years | All |
@@ -167,7 +171,7 @@ Log in with **Manage** at the top right of the page, and open **Tools → Site s
 
 These settings are saved in `data/`, which is outside git, so updating the code never overwrites them.
 
-Visitors can pick light or dark mode, choose another language and change how titles look with the cog on the page. Their choices are saved in their own browser.
+Visitors can pick light or dark mode, choose another language, turn off the covers and change how titles look with the cog on the page. Their choices are saved in their own browser.
 
 ### Use your own logo
 

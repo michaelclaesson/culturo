@@ -34,13 +34,14 @@
     <a href="/"><!--logo--><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 8.5C12 5 7 4.5 2.5 6V24C7 22.5 12 23 16 26.5C20 23 25 22.5 29.5 24V6C25 4.5 20 5 16 8.5Z M16 8.5V26.5 M6.5 12.5H11.5 M6.5 17H11.5"/><path class="play" d="M19.5 10.8L26.5 15.5L19.5 20.2Z"/></svg><!--/logo--><span class="{{nameClass}}">{{name}}</span></a>
     <span class="tagline">{{tagline}}</span>
     </div>
+    <!-- Share: Lucide, lucide.dev, ISC license, © Lucide Contributors -->
+    <button type="button" id="share" class="share" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13M16 6l-4-4-4 4M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg></button>
+    <button type="button" id="open-look" class="gear" popovertarget="look" aria-label="{{t.look.label}}" title="{{t.look.label}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
     <div id="admin-tools" class="admin-tools" role="group" aria-label="{{t.admin.label}}" hidden>
       <button type="button" id="open-new" class="btn solid">{{t.admin.add}}</button>
       <button type="button" id="open-tools" class="btn" popovertarget="tools" aria-expanded="false">{{t.admin.tools}}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
     </div>
-    <a id="to-edit" class="btn" href="/edit">{{t.admin.open}}</a>
     <button type="button" id="logout" class="btn" hidden>{{t.admin.logout}}</button>
-    <button type="button" id="open-look" class="gear" popovertarget="look" aria-label="{{t.look.label}}" title="{{t.look.label}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
   </div>
   <div id="tools" class="look menu" popover role="group" aria-label="{{t.admin.tools}}">
     <button type="button" id="open-import">{{t.admin.import}}</button>
@@ -57,19 +58,19 @@
     </div>
     <label><input type="checkbox" data-look="titleColor"> <span>{{t.look.titleColor}}</span></label>
     <label><input type="checkbox" data-look="titleSize"> <span>{{t.look.titleSize}}</span></label>
+    <label id="own-covers"><input type="checkbox" data-look="showPosters"> <span>{{t.look.showPosters}}</span></label>
     <label id="own-compact"><input type="checkbox" data-look="compact"> <span>{{t.look.compact}}</span></label>
-    <label data-swedish><input type="checkbox" data-look="swedishTitles"> <span>{{t.look.swedishTitles}}</span></label>
-    <label id="own-language" hidden>{{t.settings.language}} <select></select></label>
+    <div class="own-text">
+      <label data-swedish><input type="checkbox" data-look="swedishTitles"> <span>{{t.look.swedishTitles}}</span></label>
+      <label id="own-language" hidden>{{t.settings.language}} <select></select></label>
+    </div>
     <!--matomo--><div class="stats">
       <label><input type="checkbox" id="allow-statistics"> <span>{{t.look.statistics}}</span></label>
       <button type="button" id="open-consent">{{t.look.stored}}</button>
     </div><!--/matomo-->
+    <a id="to-edit" class="to-edit" href="/edit" hidden>{{t.admin.open}}</a>
   </div>
-  <div class="headline">
-    <h1 id="heading"></h1>
-    <!-- Share: Lucide, lucide.dev, ISC license, © Lucide Contributors -->
-    <button type="button" id="share" class="btn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13M16 6l-4-4-4 4M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg><span>{{t.share.button}}</span></button>
-  </div>
+  <h1 id="heading"></h1>
   <nav id="years" class="years" aria-label="{{t.years.label}}"></nav>
 </header>
 
@@ -77,8 +78,24 @@
 <div class="controls">
   <div id="types" class="types" role="group" aria-label="{{t.types.label}}"></div>
   <div class="tools">
-    <div id="sorts" class="sorts" role="group" aria-label="{{t.sort.label}}"></div>
-    <input id="search" type="search" placeholder="{{t.search.placeholder}}" aria-label="{{t.search.placeholder}}" autocomplete="off">
+    <!-- Magnifying glass, arrows and check mark: Lucide, lucide.dev, ISC license, © Lucide Contributors -->
+    <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg><input id="search" type="search" placeholder="{{t.search.placeholder}}" aria-label="{{t.search.placeholder}}" autocomplete="off"></label>
+    <button type="button" id="open-sort" class="sort sort-button" popovertarget="sort-menu" aria-haspopup="menu" aria-controls="sort-menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4-4 4 4M7 4v16M21 16l-4 4-4-4M17 20V4"/></svg><span class="sort-now"></span></button>
+    <div id="sort-menu" class="look menu sort-menu" popover role="menu" aria-label="{{t.sort.label}}">
+      <button type="button" role="menuitemradio" tabindex="-1" data-order="rating desc"><span>{{t.sort.rating.desc}}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></button>
+      <button type="button" role="menuitemradio" tabindex="-1" data-order="rating asc"><span>{{t.sort.rating.asc}}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></button>
+      <button type="button" role="menuitemradio" tabindex="-1" data-order="date desc"><span>{{t.sort.date.desc}}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></button>
+      <button type="button" role="menuitemradio" tabindex="-1" data-order="date asc"><span>{{t.sort.date.asc}}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></button>
+    </div>
+    <!-- Only when editing. The select lies invisibly on top, so that the phone's own menu opens from an icon. -->
+    <div id="edit-sort" class="sort" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4-4 4 4M7 4v16M21 16l-4 4-4-4M17 20V4"/></svg><span class="sort-now" aria-hidden="true"></span>
+      <select id="sort" aria-label="{{t.sort.label}}">
+        <option value="rating desc">{{t.sort.rating.desc}}</option>
+        <option value="rating asc">{{t.sort.rating.asc}}</option>
+        <option value="date desc">{{t.sort.date.desc}}</option>
+        <option value="date asc">{{t.sort.date.asc}}</option>
+      </select>
+    </div>
     <label id="status-filter" class="field-inline" hidden>{{t.admin.show}}
       <select id="status">
         <option value="">{{t.admin.showAll}}</option>
@@ -268,11 +285,11 @@
     <h2 id="settings-h">{{t.admin.settings}}</h2>
     <div class="tabs" role="tablist" aria-label="{{t.settings.tabs}}">
       <button type="button" role="tab" id="tab-brand" aria-controls="panel-brand">{{t.settings.look}}</button>
-      <button type="button" role="tab" id="tab-titles" aria-controls="panel-titles">{{t.settings.titles}}</button>
+      <button type="button" role="tab" id="tab-list" aria-controls="panel-list">{{t.settings.list}}</button>
       <button type="button" role="tab" id="tab-years" aria-controls="panel-years">{{t.settings.years}}</button>
       <button type="button" role="tab" id="tab-comments" aria-controls="panel-comments">{{t.settings.comments}}</button>
     </div>
-    <div class="tab-panel" role="tabpanel" id="panel-brand" aria-labelledby="tab-brand">
+    <div class="tab-panel" role="tabpanel" tabindex="-1" id="panel-brand" aria-labelledby="tab-brand">
       <div class="pair">
         <label>{{t.settings.siteName}} <input name="siteName" maxlength="60" placeholder="{{tool}}"></label>
         <label>{{t.settings.tagline}} <input name="tagline" maxlength="120"></label>
@@ -286,15 +303,35 @@
       </label>
       <div class="logo-now" id="logo-now" hidden><img id="logo-preview" alt="{{t.settings.logoAlt}}"><button type="button" class="btn" id="logo-remove">{{t.settings.logoRemove}}</button></div>
       <label class="check"><input type="checkbox" name="showName"> <span>{{t.settings.showName}}</span></label>
+      <label class="check"><input type="checkbox" name="showAdminLink" aria-describedby="show-admin-link-help"> <span>{{t.settings.showAdminLink}}</span></label>
+      <p class="hint" id="show-admin-link-help">{{t.settings.adminLinkHint}}</p>
     </div>
-    <div class="tab-panel" role="tabpanel" id="panel-titles" aria-labelledby="tab-titles" hidden>
-      <p class="hint">{{t.settings.titlesHint}}</p>
-      <label class="check"><input type="checkbox" name="titleColor"> <span>{{t.settings.titleColor}}</span></label>
-      <label class="check"><input type="checkbox" name="titleSize"> <span>{{t.look.titleSize}}</span></label>
-      <label class="check" id="site-compact"><input type="checkbox" name="compact"> <span>{{t.look.compact}}</span></label>
-      <label class="check" data-swedish><input type="checkbox" name="swedishTitles"> <span>{{t.look.swedishTitles}}</span></label>
+    <div class="tab-panel" role="tabpanel" tabindex="-1" id="panel-list" aria-labelledby="tab-list" hidden>
+      <div class="groups">
+        <section role="group" aria-labelledby="default-view-h" aria-describedby="default-view-help">
+          <h3 id="default-view-h">{{t.settings.defaultView}}</h3>
+          <p class="hint" id="default-view-help">{{t.settings.listHint}}</p>
+          <label>{{t.settings.defaultOrder}} <select name="defaultOrder">
+            <option value="rating desc">{{t.sort.rating.desc}}</option>
+            <option value="rating asc">{{t.sort.rating.asc}}</option>
+            <option value="date desc">{{t.sort.date.desc}}</option>
+            <option value="date asc">{{t.sort.date.asc}}</option>
+          </select></label>
+          <label class="check"><input type="checkbox" name="showPosters"> <span>{{t.look.showPosters}}</span></label>
+          <label class="check"><input type="checkbox" name="titleColor"> <span>{{t.settings.titleColor}}</span></label>
+          <label class="check"><input type="checkbox" name="titleSize"> <span>{{t.look.titleSize}}</span></label>
+          <label class="check" id="site-compact"><input type="checkbox" name="compact"> <span>{{t.look.compact}}</span></label>
+          <label class="check" data-swedish><input type="checkbox" name="swedishTitles"> <span>{{t.look.swedishTitles}}</span></label>
+        </section>
+        <section role="group" aria-labelledby="type-order-h" aria-describedby="type-order-help">
+          <h3 id="type-order-h">{{t.settings.typeOrder}}</h3>
+          <p class="hint" id="type-order-help">{{t.settings.typeOrderHint}}</p>
+          <ol id="type-order" class="type-order"></ol>
+          <p id="type-moved" class="sr" role="status"></p>
+        </section>
+      </div>
     </div>
-    <div class="tab-panel" role="tabpanel" id="panel-years" aria-labelledby="tab-years" hidden>
+    <div class="tab-panel" role="tabpanel" tabindex="-1" id="panel-years" aria-labelledby="tab-years" hidden>
       <label class="check"><input type="checkbox" name="showSummary"> <span>{{t.settings.showSummary}}</span></label>
       <label>{{t.settings.defaultYear}} <select name="defaultYear"></select></label>
       <fieldset>
@@ -304,12 +341,14 @@
         <div id="year-boxes" class="year-boxes"></div>
       </fieldset>
     </div>
-    <div class="tab-panel" role="tabpanel" id="panel-comments" aria-labelledby="tab-comments" hidden>
+    <div class="tab-panel" role="tabpanel" tabindex="-1" id="panel-comments" aria-labelledby="tab-comments" hidden>
       <label class="check"><input type="checkbox" name="showComments" aria-describedby="show-comments-help"> <span>{{t.settings.showComments}}</span></label>
       <p class="hint" id="show-comments-help">{{t.settings.commentsHint}}</p>
     </div>
-    <p class="error" role="alert"></p>
-    <div class="actions"><button type="button" class="btn quiet" data-close>{{t.action.cancel}}</button><button class="btn solid">{{t.action.save}}</button></div>
+    <div class="foot">
+      <p class="error" role="alert"></p>
+      <div class="actions"><button type="button" id="more-below" class="more-below" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M19 12l-7 7-7-7"/></svg><span>{{t.settings.more}}</span></button><button type="button" class="btn quiet" data-close>{{t.action.cancel}}</button><button class="btn solid">{{t.action.save}}</button></div>
+    </div>
   </form>
 </dialog>
 

@@ -1,6 +1,7 @@
 import { t, lang, siteLanguage, languages, explain } from './i18n.js';
 import { Problem } from './translate.js';
-import { summarize } from './summary.js';
+import { highlights, summarize } from './summary.js';
+import { readSort, usualSort, writeSort } from './sort.js';
 
 const $ = s => document.querySelector(s);
 const TYPES = ['', 'film', 'series', 'book', 'game'];
@@ -9,7 +10,6 @@ const onTmdb = type => type === 'film' || type === 'series';
 const refFits = (type, ref) => !!ref && (type === 'game' ? ref.startsWith('game/') : onTmdb(type) && !ref.startsWith('game/'));
 const SITE = document.title; // The server has filled in the name of the site.
 const editing = location.pathname === '/edit';
-$('#to-edit').hidden = editing;
 const collator = new Intl.Collator(lang, { numeric: true, sensitivity: 'base' });
 const decimals = new Intl.NumberFormat(lang, { maximumFractionDigits: 2 });
 const grade = n => decimals.format(n);
@@ -19,9 +19,12 @@ const state = {
   items: [], settings: { defaultYear: 'latest', hiddenYears: [] }, admin: false, selected: new Set(), status: '', search: '',
   year: query.get('year'),
   type: TYPES.includes(query.get('type')) ? query.get('type') : '',
-  sort: query.get('sort') === 'date' ? 'date' : 'rating',
-  asc: query.get('order') === 'asc',
+  ...readSort(query),
 };
+
+// The order of the list and the types is chosen for visitors. The editing page always works the same way.
+const listSettings = () => editing ? {} : state.settings;
+const typeOrder = () => listSettings().typeOrder ?? TYPES.slice(1);
 
 function el(tag, props = {}, ...kids) {
   const n = document.createElement(tag);
@@ -226,6 +229,21 @@ function commentEl(i, name) {
   return el('p', { class: 'comment' }, text, ' ', more);
 }
 
+// On phones, visitors get the details on lines of their own, so that every row reads the same way.
+const phone = matchMedia('(max-width: 46rem)');
+phone.addEventListener('change', () => state.items.length && render());
+const onLines = () => phone.matches && !state.admin && !document.body.classList.contains('compact');
+function metaLines(i, name, out) {
+  const other = i.titleSv && i.titleSv !== i.title && (name === i.title ? el('span', { lang: 'sv' }, i.titleSv) : i.title);
+  const detail = detailOf(i), season = i.type === 'series' && detail;
+  let first = [season || i.creator, i.released], more = [other, season ? i.creator : detail, ...(i.type === 'game' ? [i.platform, i.minutes && playTime(i.minutes)] : [])];
+  const line = (cls, parts, ...before) => parts.length || before.length ? el('p', { class: cls }, ...before, ...parts.flatMap((v, n) => n ? [' · ', v] : [v])) : null;
+  [first, more] = [first, more].map(parts => parts.filter(v => v != null && v !== false && v !== '').map(v => v instanceof Node ? v : String(v)));
+  if (!first.length) [first, more] = [more, []];
+  const icon = state.type ? [] : [el('span', { class: 'type', role: 'img', 'aria-label': type(i), title: type(i) }, typeIcon(i.type))];
+  return [line('meta', first, ...icon), line('meta more', more), out.length ? el('p', { class: 'out' }, ...out) : null];
+}
+
 function rowEl(i) {
   const meta = [i.creator, detailOf(i), i.released, ...(i.type === 'game' ? [i.platform, i.minutes && playTime(i.minutes)] : [])].filter(v => v != null && v !== '').map(v => el('span', {}, String(v)));
   // The other title is shown below, so that both can always be seen.
@@ -239,10 +257,11 @@ function rowEl(i) {
   if (state.admin && i.unsure) meta.push(el('span', { class: 'flag' }, t('item.unsure')));
   if (state.admin && i.hidden) meta.push(el('span', { class: 'flag' }, t('item.hidden')));
   const title = el('h2', { class: 'title' }, i.url ? el('a', { href: i.url, target: '_blank', rel: 'noopener' }, name) : name);
-  const text = el('div', { class: 'text' }, title, meta.length ? el('p', { class: 'meta' }, ...meta) : null, commentEl(i, name));
+  const lines = onLines();
+  const text = el('div', { class: 'text' }, title, ...(lines ? metaLines(i, name, out) : [meta.length ? el('p', { class: 'meta' }, ...meta) : null]), commentEl(i, name));
   const date = el('div', { class: 'date' }, dateText(i.date));
-  const cls = `row ${i.type} s${String((i.rating ?? 0) * 2).replace('.', '-')}${i.deleted ? ' gone' : ''}${i.hidden ? ' concealed' : ''}`;
-  if (!state.admin) return el('li', { class: cls }, posterEl(i), text, el('div', { class: 'rate' }, starsEl(i.rating)), date);
+  const cls = `row ${i.type} s${String((i.rating ?? 0) * 2).replace('.', '-')}${i.deleted ? ' gone' : ''}${i.hidden ? ' concealed' : ''}${lines ? ' lines' : ''}`;
+  if (!state.admin) return el('li', { class: cls }, lookOn('showPosters') && posterEl(i), text, el('div', { class: 'rate' }, starsEl(i.rating)), date);
   return el('li', { class: cls },
     el('input', { type: 'checkbox', checked: state.selected.has(i.id), 'aria-label': t('list.select', { title: name }),
       onchange: e => { state.selected[e.target.checked ? 'add' : 'delete'](i.id); renderBulk(); } }),
@@ -287,8 +306,7 @@ function renderFromTop(fresh) {
 }
 
 // The year in numbers, for visitors. It follows the chosen type, but is not shown while searching.
-$('#summary').open = matchMedia('(min-width: 46rem)').matches; // On a phone it would push the list too far down.
-const FAVOURITES = 6;
+const FAVOURITES = 4;
 // A touch screen cannot hover over a bar. There the number is shown on tap, and disappears on the next tap.
 let tip = null;
 addEventListener('click', e => {
@@ -297,14 +315,37 @@ addEventListener('click', e => {
   tip = bar === tip ? null : bar;
   tip?.classList.add('tip');
 });
-function bars(values, names, label, strong = () => false, cls = 'bars') {
+function bars(values, names, label, strong = () => false, cls = 'bars', counted = false) {
   const max = Math.max(...values, 1);
   return el('div', { class: cls, role: 'img', 'aria-label': `${label}: ${values.map((n, i) => `${names[i].long} ${n}`).join(', ')}` },
     ...values.map((n, i) => {
       const bar = el('i');
       bar.style.height = `${n / max * 100}%`;
-      return el('span', { class: strong(i) ? 'strong' : null }, el('b', {}, bar), el('small', {}, names[i].short), el('em', {}, `${names[i].long}: ${t('list.count', { n })}`));
+      return el('span', { class: strong(i) ? 'strong' : null }, el('b', {}, counted && el('span', {}, String(n)), bar), el('small', {}, names[i].short), el('em', {}, `${names[i].long}: ${t('list.count', { n })}`));
     }));
+}
+// A text where one of the values gets an element of its own, wherever the language places it.
+function marked(key, name, value, tag = 'strong', params = {}) {
+  const [before, after = ''] = t(key, { ...params, [name]: '\0' }).split('\0');
+  return [before, el(tag, {}, value), after];
+}
+const average = v => decimals.format(Math.round(v * 10) / 10);
+const totalText = ({ name, sum }) => name === 'pages' ? decimals.format(sum) : playTime(sum);
+function highlightEl(h, months) {
+  if (h.name === 'fives') return el('span', { class: 'fives' }, ...marked('summary.fives', 'value', String(h.n), 'strong', { n: h.n }));
+  if (h.name === 'average') return el('span', {}, ...marked('summary.average', 'value', average(h.value)));
+  if (h.name === 'month') return el('span', {}, ...marked('summary.mostIn', 'month', months[h.month].long));
+  const { name, known, n } = h.total;
+  return el('span', {}, ...marked(`summary.total.${name}`, 'value', totalText(h.total)), known < n && ` (${t('summary.known', { known, n })})`);
+}
+// The months in small, as a hint of what is inside. The same numbers are described in the full chart.
+function previewEl(s) {
+  const max = Math.max(...s.months);
+  return el('span', { class: 'preview', 'aria-hidden': 'true' }, max > 0 && el('span', {}, ...s.months.map((n, m) => {
+    const bar = el('i', { class: s.busiest.includes(m) ? 'strong' : null });
+    bar.style.height = `${n / max * 100}%`;
+    return bar;
+  })));
 }
 function renderSummary() {
   const box = $('#summary'), s = state.settings.showSummary !== false && !state.admin && !state.search.trim() && /^\d{4}$/.test(state.year) ? summarize(state.items, state.year, state.type) : null;
@@ -315,30 +356,40 @@ function renderSummary() {
   const month = (m, style) => new Date(2024, m, 15).toLocaleDateString(lang, { month: style });
   const months = s.months.map((_, m) => ({ short: month(m, 'narrow'), long: month(m, 'long') }));
   // Quarter ratings are in the same bar as the half below.
-  const steps = s.ratings.map((_, i) => { const r = (i + 1) / 2; return { short: i % 2 ? grade(r) : '', long: s.quarters[i] ? `${grade(r)}–${grade(r + .25)}` : grade(r) }; });
+  const steps = s.ratings.map((_, i) => { const r = (i + 1) / 2; return { short: grade(r), long: s.quarters[i] ? `${grade(r)}–${grade(r + .25)}` : grade(r) }; });
   const total = (name, value, { known, n }) => el('li', {}, el('span', {}, name), el('strong', {}, value), known < n && el('small', {}, t('summary.known', { known, n })));
   const { now, before } = s.unsure, leftOut = now && before ? t('summary.unsureBoth', { now, year: state.year, before, last: s.compared })
     : now || before ? t('summary.unsure', { n: now || before, year: now ? state.year : s.compared }) : null;
   const left = s.favourites.length - FAVOURITES;
-  box.querySelector('summary').textContent = t('summary.title', { year: state.year });
+  const quarter = s.quarters.indexOf(true), told = highlights(s).map(h => highlightEl(h, months));
+  box.querySelector('summary').replaceChildren(
+    el('span', { class: 'intro' }, el('h2', {}, ...marked('summary.title', 'year', state.year, 'span')),
+      told.length > 0 && el('span', { class: 'highlights' }, ...told.flatMap((h, i) => i ? [' · ', h] : [h]))),
+    previewEl(s), el('span', { class: 'chevron' }, svg('0 0 24 24', 'M6 9l6 6 6-6')));
   box.querySelector('div').replaceChildren(...[
+    s.favourites.length && el('section', { class: 'favourites' }, el('h3', {}, s.top === 5 ? t('summary.favouritesFive') : t('summary.favourites', { rating: grade(s.top) })),
+      el('ul', {}, ...s.favourites.slice(0, FAVOURITES).map(i => el('li', { class: i.type, title: titleOf(i) }, posterEl(i), el('span', { class: 'sr' }, titleOf(i)))),
+        left > 0 && el('li', { class: 'left' }, el('span', { 'aria-hidden': 'true' }, `+${left}`), el('span', { class: 'sr' }, t('summary.left', { n: left }))))),
+    s.average != null && part(t('summary.ratings'), bars(s.ratings, steps, t('sort.rating'), undefined, 'bars rated', true),
+      quarter >= 0 && el('p', { class: 'hint' }, t('summary.quarters', { rating: grade((quarter + 1) / 2 + .25), bar: grade((quarter + 1) / 2) }))),
+    s.months.some(Boolean) && part(s.busiest.length ? t('summary.busiest', { month: new Intl.ListFormat(lang).format(s.busiest.map(m => months[m].long)) }) : t('summary.months'),
+      bars(s.months, months, t('summary.months'), m => s.busiest.includes(m))),
     part(s.compared ? t('summary.compared', { year: s.compared }) : t('summary.count'), el('ul', {},
-      ...s.kinds.map(k => el('li', { class: k.type }, typeIcon(k.type), el('span', {}, t(`types.${k.type}`)), el('strong', {}, String(k.n)), s.compared && el('small', {}, change(k.n - k.before)))),
+      ...typeOrder().flatMap(v => s.kinds.filter(k => k.type === v)).map(k => el('li', { class: k.type }, typeIcon(k.type), el('span', {}, t(`types.${k.type}`)), el('strong', {}, String(k.n)), s.compared && el('small', {}, change(k.n - k.before)))),
       ),
       // Tells the owner why the numbers differ from those in the filter. Visitors have no use for it.
       signedIn && leftOut && el('p', { class: 'hint' }, leftOut)),
-    s.totals.length && part(t('summary.time'), el('ul', {}, ...s.totals.map(k => total(t(`summary.${k.name}`), k.name === 'pages' ? decimals.format(k.sum) : playTime(k.sum), k)))),
+    s.totals.length && part(t('summary.time'), el('ul', {}, ...s.totals.map(k => total(t(`summary.${k.name}`), totalText(k), k)))),
     s.longest.length && part(t('summary.longest'), el('ul', {}, ...s.longest.map(({ item: i, value }) => el('li', { class: i.type }, typeIcon(i.type), el('span', {}, titleOf(i)),
       el('small', {}, i.type === 'book' ? t('summary.pageCount', { n: value, pages: decimals.format(value) }) : i.type === 'film' ? duration(value) : playTime(value)))))),
-    s.average != null && part(t('summary.average', { rating: decimals.format(Math.round(s.average * 10) / 10) }), bars(s.ratings, steps, t('sort.rating'), undefined, 'bars rated')),
-    s.months.some(Boolean) && part(s.busiest.length ? t('summary.busiest', { month: new Intl.ListFormat(lang).format(s.busiest.map(m => months[m].long)) }) : t('summary.months'),
-      bars(s.months, months, t('summary.months'), m => s.busiest.includes(m))),
     s.names.length && part(t('summary.names'), el('ul', {}, ...s.names.map(c => el('li', { class: c.type }, typeIcon(c.type), el('span', {}, c.name), el('strong', {}, String(c.n)))))),
-    s.favourites.length && el('section', { class: 'favourites' }, el('h3', {}, t('summary.favourites', { rating: grade(s.top) })),
-      el('ul', {}, ...s.favourites.slice(0, FAVOURITES).map(i => el('li', { class: i.type, title: titleOf(i) }, posterEl(i), el('span', { class: 'sr' }, titleOf(i)))),
-        left > 0 && el('li', { class: 'left' }, t('summary.left', { n: left })))),
   ].filter(Boolean));
 }
+
+const sortValue = () => `${state.sort} ${state.asc ? 'asc' : 'desc'}`;
+const sortChoices = [...document.querySelectorAll('#sort-menu button')];
+$('#open-sort').hidden = editing;
+$('#edit-sort').hidden = !editing;
 
 function render(fresh = false) {
   document.body.classList.toggle('admin', state.admin);
@@ -346,6 +397,8 @@ function render(fresh = false) {
   // Swedish titles are only useful on a Swedish page, or when they already exist.
   document.body.classList.toggle('no-swedish', !/^sv\b/.test(lang) && !state.items.some(i => i.titleSv));
   for (const id of ['#admin-tools', '#logout', '#status-filter']) $(id).hidden = !state.admin;
+  // Only hides the link. The editing page can always be opened by its address.
+  $('#to-edit').hidden = editing || state.settings.showAdminLink === false;
   const years = [...new Set(state.items.filter(alive).map(yearOf))].sort().reverse();
   const dated = years.filter(y => y !== 'none');
   const hidden = new Set(state.settings.hiddenYears ?? []), start = state.settings.defaultYear;
@@ -357,6 +410,9 @@ function render(fresh = false) {
   document.title = state.items.length ? `${heading}, ${SITE}` : SITE;
   // Only what visitors can see can be shared.
   $('#share').hidden = !state.items.some(i => !i.deleted && !i.hidden && i.date && !hidden.has(yearOf(i)) && (state.year === 'all' || yearOf(i) === state.year));
+  const share = t(state.year === 'all' ? 'share.all' : 'share.year', { year: state.year });
+  $('#share').setAttribute('aria-label', share);
+  $('#share').title = share;
   const nav = $('#years'), scroll = nav.scrollLeft;
   const options = [...dated.map(y => [y, y]), ...(years.includes('none') ? [['none', t('years.none')]] : []), ['all', t('years.all')]];
   nav.replaceChildren(...(state.items.length ? options : []).map(([v, name]) =>
@@ -376,16 +432,17 @@ function render(fresh = false) {
   const shown = v => state.admin || !v || present.has(v);
   if (!shown(state.type)) state.type = '';
   const { inYear, rows } = current();
-  $('#types').replaceChildren(...TYPES.filter(shown).map(v => el('button',
+  $('#types').replaceChildren(...['', ...typeOrder()].filter(shown).map(v => el('button',
     { type: 'button', class: v, 'data-key': v || 'all', 'aria-pressed': String(state.type === v), onclick: () => go({ type: v }) },
     v && typeIcon(v), el('span', {}, t(`types.${v || 'all'}`)), ' ', el('small', {}, String(v ? inYear.filter(i => i.type === v).length : inYear.length)))));
-  $('#sorts').replaceChildren(...['rating', 'date'].map(v => {
-    const on = state.sort === v;
-    return el('button', { type: 'button', 'data-key': v, class: on && state.asc ? 'asc' : null, 'aria-pressed': String(on),
-      'aria-label': t(`sort.${v}.${on ? state.asc ? 'asc' : 'desc' : 'by'}`),
-      onclick: () => go(on ? { asc: !state.asc } : { sort: v, asc: false }) },
-    t(`sort.${v}`), on && svg('0 0 10 10', 'M4 0h2v6.2l2.3-2.3L9.7 5.300 5 10 .3 5.300 1.700 3.900 4 6.200z'));
-  }));
+  const order = sortValue(), orderName = t(`sort.${order.replace(' ', '.')}`);
+  $('#sort').value = order;
+  for (const n of document.querySelectorAll('.sort-now')) n.textContent = orderName;
+  $('#open-sort').setAttribute('aria-label', t('sort.current', { order: orderName }));
+  for (const b of sortChoices) b.setAttribute('aria-checked', String(b.dataset.order === order));
+  // On a phone only the icon is visible, so it is marked when the order is not the usual one.
+  const usual = usualSort(listSettings());
+  for (const b of document.querySelectorAll('.sort')) b.classList.toggle('changed', state.sort !== usual.sort || state.asc !== usual.asc);
   $('.controls').hidden = !state.items.length;
 
   renderSummary();
@@ -437,18 +494,17 @@ function trackSearch() {
 
 function go(change) {
   // The list is redrawn, so return keyboard focus to the same button.
-  const parent = document.activeElement?.closest('#years, #types, #sorts')?.id, key = document.activeElement?.dataset.key;
+  const parent = document.activeElement?.closest('#years, #types')?.id, key = document.activeElement?.dataset.key;
   Object.assign(state, change);
   if ('year' in change) track('year', change.year);
   if ('type' in change) track('type', change.type || 'all');
-  if ('sort' in change || 'asc' in change) track('sort', `${state.sort} ${state.asc ? 'asc' : 'desc'}`);
+  if ('sort' in change || 'asc' in change) track('sort', sortValue());
   renderFromTop('year' in change);
   if (parent && key) document.querySelector(`#${parent} [data-key="${key}"]`)?.focus({ preventScroll: true });
   const q = new URLSearchParams();
   if (state.year) q.set('year', state.year);
   if (state.type) q.set('type', state.type);
-  if (state.sort === 'date') q.set('sort', 'date');
-  if (state.asc) q.set('order', 'asc');
+  writeSort(q, state, listSettings());
   history.replaceState(null, '', `?${q}`);
 }
 
@@ -462,10 +518,14 @@ $('#share').onclick = async () => {
   try { await navigator.clipboard.writeText(url); toast(t('share.copied')); } catch { toast(url); }
 };
 
+let sorted = false;
 async function load(fresh) {
   const data = await api('GET', '/api/items');
   state.items = data.items;
   state.settings = data.settings;
+  // The site's order is known first now. Later, what the visitor has chosen is kept.
+  if (!sorted) Object.assign(state, readSort(query, listSettings()));
+  sorted = true;
   state.admin = editing && data.admin;
   signedIn = data.admin;
   if (editing && !data.admin) return showForbidden();
@@ -494,6 +554,7 @@ function showLogin() { if (!$('#login').open) $('#login').showModal(); }
 $('#to-edit').onclick = e => {
   if (signedIn !== false || e.ctrlKey || e.metaKey || e.shiftKey) return;
   e.preventDefault();
+  $('#look').hidePopover(); // Focus then returns to the cog when the login is closed.
   showLogin();
 };
 // The server has answered with 403.
@@ -775,6 +836,52 @@ $('#editor-delete').onclick = attempt(async () => { await remove([editItem.id]);
 $('#editor-reset').onclick = attempt(async () => { await patch([editItem.id], { action: 'reset' }); $('#editor').close(); toast(t('editor.resetDone')); });
 
 $('#status').onchange = e => go({ status: e.target.value, ...(['undated', 'noImage'].includes(e.target.value) && { year: 'all' }) });
+const chooseSort = value => { const [sort, order] = value.split(' '); go({ sort, asc: order === 'asc' }); };
+$('#sort').onchange = e => chooseSort(e.target.value);
+// The menu follows its button, since the filter stays at the top of wide screens while the page scrolls.
+function placeSort() {
+  const menu = $('#sort-menu'), { top, bottom, left, right } = $('#open-sort').getBoundingClientRect();
+  const { offsetWidth: w, offsetHeight: h } = menu, { clientWidth, clientHeight } = document.documentElement;
+  const below = bottom + 6, above = top - 6 - h;
+  const fits = below + h <= clientHeight - 8 || above >= 8;
+  menu.style.top = `${below + h <= clientHeight - 8 ? below : fits ? above : Math.max(8, clientHeight - 8 - h)}px`;
+  // In a low window it goes beside the button, so that a second press closes it instead of choosing what lies on top.
+  const edge = fits || left - 6 - w < 8 ? Math.min(right, clientWidth - 8) : left - 6;
+  menu.style.left = `${Math.max(8, edge - w)}px`;
+}
+function closeSort() {
+  $('#sort-menu').hidePopover();
+  // Safari does not focus a button that is clicked, so the browser would not know where to return.
+  $('#open-sort').focus({ preventScroll: true });
+}
+$('#sort-menu').addEventListener('beforetoggle', e => {
+  $('#open-sort').setAttribute('aria-expanded', String(e.newState === 'open'));
+  $('#sort-menu').classList.remove('placed');
+});
+$('#sort-menu').addEventListener('toggle', e => {
+  const change = e.newState === 'open' ? addEventListener : removeEventListener;
+  change('scroll', placeSort, { passive: true });
+  change('resize', placeSort);
+  if (e.newState !== 'open') return;
+  // The size is only known once it is open.
+  placeSort();
+  $('#sort-menu').classList.add('placed');
+  sortChoices.find(b => b.dataset.order === sortValue()).focus({ preventScroll: true });
+});
+$('#sort-menu').onkeydown = e => {
+  // Tab then continues from the button.
+  if (e.key === 'Tab') return closeSort();
+  if (e.key === 'Escape') { e.preventDefault(); return closeSort(); }
+  const n = sortChoices.indexOf(document.activeElement), last = sortChoices.length - 1;
+  const to = { ArrowDown: n === last ? 0 : n + 1, ArrowUp: n <= 0 ? last : n - 1, Home: 0, End: last }[e.key];
+  if (to === undefined) return;
+  e.preventDefault();
+  sortChoices[to].focus();
+};
+for (const b of sortChoices) b.onclick = () => {
+  closeSort();
+  if (b.dataset.order !== sortValue()) chooseSort(b.dataset.order);
+};
 $('#search').oninput = e => {
   state.search = e.target.value;
   clearTimeout(searchTimer);
@@ -939,7 +1046,7 @@ $('#poster-auto').onclick = () => choosePoster('auto');
 // The visitor's choices are saved in the browser. Only what differs from the site's settings is saved.
 const BRAND = ['siteName', 'tagline', 'palette', 'language'];
 let newLogo; // undefined: unchanged, null: remove, otherwise a new PNG as a data URL
-const LOOK = { titleColor: true, titleSize: false, compact: false, swedishTitles: false };
+const LOOK = { titleColor: true, titleSize: false, compact: false, swedishTitles: false, showPosters: true };
 let look = {};
 try { look = JSON.parse(localStorage.getItem('look')) ?? {}; } catch { /* saved choices cannot be read */ }
 // Someone who has switched to another language than the site's gets original titles, unless Swedish was chosen.
@@ -955,24 +1062,33 @@ function applyLook() {
   document.body.classList.toggle('one-size', !lookOn('titleSize'));
   // Large titles need room, so the list can only be compact when they are off.
   document.body.classList.toggle('compact', !lookOn('titleSize') && lookOn('compact'));
+  // The editing page always has covers, as a missing one is something to fix.
+  document.body.classList.toggle('no-covers', !state.admin && !lookOn('showPosters'));
+  $('#own-covers').hidden = state.admin;
   $('#own-compact').hidden = lookOn('titleSize');
   for (const b of document.querySelectorAll('[data-look]')) b.checked = lookOn(b.dataset.look);
   for (const b of document.querySelectorAll('[data-theme-choice]')) b.setAttribute('aria-pressed', String(b.dataset.themeChoice === (look.theme ?? 'auto')));
   applyTheme(look.theme);
 }
-$('#look').addEventListener('toggle', e => $('#open-look').setAttribute('aria-expanded', String(e.newState === 'open')));
-// The menu opens below its button, which moves with the width of the screen.
-$('#tools').addEventListener('beforetoggle', e => {
-  $('#open-tools').setAttribute('aria-expanded', String(e.newState === 'open'));
-  const { bottom, left } = $('#open-tools').getBoundingClientRect();
-  $('#tools').style.inset = `${bottom + scrollY + 6}px auto auto ${left + scrollX}px`;
-});
+// The menus open below their buttons, which move with the width of the screen.
+function openBelow(menu, button, aligned = () => true) {
+  menu.addEventListener('beforetoggle', e => {
+    button.setAttribute('aria-expanded', String(e.newState === 'open'));
+    const { bottom, left } = button.getBoundingClientRect();
+    menu.style.top = `${bottom + scrollY + 6}px`;
+    menu.style.right = aligned() ? 'auto' : '';
+    menu.style.left = aligned() ? `${left + scrollX}px` : '';
+  });
+}
+openBelow($('#tools'), $('#open-tools'));
+// The settings for the look are wide. They stay at the right edge for visitors, and where the screen has no room to the right of the cog.
+openBelow($('#look'), $('#open-look'), () => state.admin && matchMedia('(min-width: 56rem)').matches);
 for (const b of document.querySelectorAll('#tools button')) b.addEventListener('click', () => $('#tools').hidePopover());
 for (const b of document.querySelectorAll('[data-look]')) b.onchange = () => {
   look[b.dataset.look] = b.checked;
   saveLook();
-  // The titles are switched in the list itself, and the order may change.
-  if (b.dataset.look === 'swedishTitles' && state.items.length) render();
+  // The titles are switched in the list itself, and the order may change. A compact list has other rows on phones.
+  if (b.dataset.look !== 'titleColor' && state.items.length) render();
 };
 for (const b of document.querySelectorAll('[data-theme-choice]')) b.onclick = () => {
   if (b.dataset.themeChoice === 'auto') delete look.theme; else look.theme = b.dataset.themeChoice;
@@ -997,9 +1113,35 @@ function openTab(tab) {
     t.tabIndex = t === tab ? 0 : -1;
     document.getElementById(t.getAttribute('aria-controls')).hidden = t !== tab;
   }
-  // On a phone, all tabs do not fit at once.
-  tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  document.getElementById(tab.getAttribute('aria-controls')).scrollTop = 0;
 }
+// Shadows and a button show that there is more to scroll to, since phones hide the scrollbar.
+const panels = [...document.querySelectorAll('#settings .tab-panel')], moreBelow = $('#more-below');
+const openPanel = () => panels.find(p => !p.hidden);
+function showScroll() {
+  const p = openPanel(), room = p.scrollHeight - p.clientHeight;
+  const below = room - p.scrollTop > 2;
+  $('#settings-form').classList.toggle('above', room > 2 && p.scrollTop > 0);
+  $('#settings-form').classList.toggle('below', below);
+  // Focus goes to what was scrolled, not to Save or Cancel, where another press would close the settings.
+  if (!below && document.activeElement === moreBelow) p.focus({ preventScroll: true });
+  moreBelow.hidden = !below;
+}
+// The fields are watched too, since some come and go without the panel changing size.
+const resized = new ResizeObserver(entries => {
+  const p = openPanel(), focused = document.activeElement;
+  // An error makes the panel lower, which must not hide the field being used.
+  if (focused !== p && p.contains(focused) && entries.some(e => e.target === p)) focused.scrollIntoView({ block: 'nearest' });
+  showScroll();
+});
+for (const p of panels) {
+  p.addEventListener('scroll', showScroll, { passive: true });
+  for (const part of [p, ...p.children]) resized.observe(part);
+}
+moreBelow.onclick = () => {
+  const p = openPanel();
+  p.scrollBy({ top: p.clientHeight * .85, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+};
 for (const [i, t] of tabs.entries()) {
   t.onclick = () => openTab(t);
   t.onkeydown = e => {
@@ -1039,6 +1181,24 @@ function yearChoices(selected) {
   s.replaceChildren(el('option', { value: 'latest' }, t('settings.latest')), ...shown.map(y => el('option', { value: y }, y)), el('option', { value: 'all' }, t('years.all')));
   s.value = [...s.options].some(o => o.value === selected) ? selected : 'latest';
 }
+// The order of the types is changed one step at a time, which also works with a keyboard.
+function limitMoves() {
+  const rows = [...$('#type-order').children];
+  rows.forEach((row, n) => { row.querySelector('.up').disabled = n === 0; row.querySelector('.down').disabled = n === rows.length - 1; });
+}
+function typeRow(kind) {
+  const name = t(`types.${kind}`);
+  const move = (way, path) => el('button', { type: 'button', class: way, 'aria-label': t(`settings.${way}`, { type: name }), title: t(`settings.${way}`, { type: name }), onclick: e => {
+    const button = e.currentTarget;
+    if (way === 'up') row.previousElementSibling.before(row); else row.nextElementSibling.after(row);
+    limitMoves();
+    // A button that can no longer be used loses focus, so the other one gets it.
+    (button.disabled ? row.querySelector('button:not(:disabled)') : button).focus();
+    $('#type-moved').textContent = t('settings.moved', { type: name, n: [...row.parentElement.children].indexOf(row) + 1 });
+  } }, svg('0 0 24 24', path));
+  const row = el('li', { class: kind, 'data-type': kind }, typeIcon(kind), el('span', {}, name), move('up', 'M6 15l6-6 6 6'), move('down', 'M6 9l6 6 6-6'));
+  return row;
+}
 $('#open-settings').onclick = () => {
   const counts = {};
   for (const i of state.items) if (!i.deleted && i.date) counts[yearOf(i)] = (counts[yearOf(i)] ?? 0) + 1;
@@ -1047,17 +1207,21 @@ $('#open-settings').onclick = () => {
   yearChoices(state.settings.defaultYear);
   for (const k of Object.keys(LOOK)) $('#settings-form').elements[k].checked = state.settings[k] ?? LOOK[k];
   $('#site-compact').hidden = $('#settings-form').elements.titleSize.checked;
+  $('#settings-form').elements.defaultOrder.value = `${state.settings.defaultSort} ${state.settings.defaultOrder}`;
+  $('#type-order').replaceChildren(...state.settings.typeOrder.map(typeRow));
+  limitMoves();
   openTab(tabs[0]);
   newLogo = undefined;
   $('#logo-file').value = '';
   showLogo(state.settings.logo && `/brand/${state.settings.logo.file}`);
-  for (const k of ['showName', 'showComments', 'showSummary']) $('#settings-form').elements[k].checked = state.settings[k];
+  for (const k of ['showName', 'showAdminLink', 'showComments', 'showSummary']) $('#settings-form').elements[k].checked = state.settings[k];
   $('#settings-form').elements.language.replaceChildren(...languages.map(l => el('option', { value: l.code, lang: l.code }, l.name)));
   for (const k of BRAND) $('#settings-form').elements[k].value = state.settings[k] ?? '';
   // The language file may have been removed. The page is then shown in English.
   $('#settings-form').elements.language.value = siteLanguage;
   $('#settings .error').textContent = '';
   $('#settings').showModal();
+  openPanel().scrollTop = 0; // Only possible once it is visible.
 };
 $('#settings-form').elements.titleSize.onchange = e => { $('#site-compact').hidden = e.target.checked; };
 $('#year-boxes').onchange = () => yearChoices($('#settings-form').elements.defaultYear.value);
@@ -1073,8 +1237,10 @@ $('#settings-form').onsubmit = async e => {
       defaultYear: e.target.elements.defaultYear.value,
       hiddenYears: [...document.querySelectorAll('#year-boxes input:not(:checked)')].map(c => c.value),
       titleColor: e.target.elements.titleColor.checked, titleSize: e.target.elements.titleSize.checked,
-      swedishTitles: e.target.elements.swedishTitles.checked, compact: e.target.elements.compact.checked,
-      showName: e.target.elements.showName.checked, showComments: e.target.elements.showComments.checked, showSummary: e.target.elements.showSummary.checked, logo: newLogo && newLogo.split(',')[1],
+      swedishTitles: e.target.elements.swedishTitles.checked, compact: e.target.elements.compact.checked, showPosters: e.target.elements.showPosters.checked,
+      ...Object.fromEntries(e.target.elements.defaultOrder.value.split(' ').map((v, n) => [n ? 'defaultOrder' : 'defaultSort', v])),
+      typeOrder: [...$('#type-order').children].map(row => row.dataset.type),
+      showName: e.target.elements.showName.checked, showAdminLink: e.target.elements.showAdminLink.checked, showComments: e.target.elements.showComments.checked, showSummary: e.target.elements.showSummary.checked, logo: newLogo && newLogo.split(',')[1],
       ...Object.fromEntries(BRAND.map(k => [k, e.target.elements[k].value])),
     });
     // Show what was just saved, even if something else was chosen with the cog.
