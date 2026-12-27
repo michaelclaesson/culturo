@@ -46,6 +46,10 @@ test('a shared year gets its own text and image, and nothing hidden is shown', a
   assert.equal((await meta('/?year=2025', { cookie: 'language=sv' })).description, '2 filmer och 1 bok.');
   // A hidden, empty or invalid year reveals nothing.
   for (const y of ['2020', '1999', 'all', '%3Cb%3E']) assert.deepEqual([(await meta(`/?year=${y}`)).title, (await meta(`/?year=${y}`)).url], ['My list', `${base}/`]);
+  // The same goes for the heading, which is sent with the page.
+  const heading = async url => /<h1 id="heading">([^<]*)</.exec(await (await fetch(base + url)).text())[1];
+  for (const y of ['2020', '1999', '%3Cb%3E']) assert.equal(await heading(`/?year=${y}`), '2025');
+  assert.equal(await heading('/edit?year=2020'), '');
 
   const { images } = await (await call('GET', '/api/share')).json();
   assert.deepEqual(images.map(p => p.year), ['all', '2025']);

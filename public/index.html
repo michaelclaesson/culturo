@@ -24,7 +24,28 @@
 <link rel="preload" href="/fonts/familjen-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{assets}}/style.css">
 <!--admin--><link rel="stylesheet" href="{{assets}}/admin/admin.css"><!--/admin-->
+<!-- Everything app.js needs, and the list, are asked for at once. Otherwise the browser finds them one after the other. -->
 <script type="module" src="{{assets}}/app.js"></script>
+<link rel="modulepreload" href="{{assets}}/api.js">
+<link rel="modulepreload" href="{{assets}}/dom.js">
+<link rel="modulepreload" href="{{assets}}/feedback.js">
+<link rel="modulepreload" href="{{assets}}/format.js">
+<link rel="modulepreload" href="{{assets}}/i18n.js">
+<link rel="modulepreload" href="{{assets}}/icons.js">
+<link rel="modulepreload" href="{{assets}}/list.js">
+<link rel="modulepreload" href="{{assets}}/login.js">
+<link rel="modulepreload" href="{{assets}}/look.js">
+<link rel="modulepreload" href="{{assets}}/page.js">
+<link rel="modulepreload" href="{{assets}}/selection.js">
+<link rel="modulepreload" href="{{assets}}/sort.js">
+<link rel="modulepreload" href="{{assets}}/sort-menu.js">
+<link rel="modulepreload" href="{{assets}}/state.js">
+<link rel="modulepreload" href="{{assets}}/statistics.js">
+<link rel="modulepreload" href="{{assets}}/summary.js">
+<link rel="modulepreload" href="{{assets}}/summary-view.js">
+<link rel="modulepreload" href="{{assets}}/translate.js">
+<link rel="modulepreload" href="{{assets}}/works.js">
+<link rel="preload" href="{{listAddress}}" as="fetch" crossorigin>
 <!--matomo--><meta name="matomo" content="{{matomoUrl}}" data-site="{{matomoSite}}">
 <script type="module" src="{{assets}}/consent.js"></script><!--/matomo-->
 </head>
@@ -72,7 +93,7 @@
     </div><!--/matomo-->
     <a id="to-edit" class="to-edit" href="/edit" hidden>{{t.admin.open}}</a>
   </div>
-  <h1 id="heading"></h1>
+  <h1 id="heading">{{heading}}</h1>
   <nav id="years" class="years" aria-label="{{t.years.label}}"></nav>
 </header>
 

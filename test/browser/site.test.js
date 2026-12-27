@@ -220,3 +220,13 @@ test('the pages for managing the site open, and logging out leads back to the li
   await owner.waitFor(() => document.querySelector('#heading').textContent === '403');
   assert.deepEqual(owner.errors, []);
 });
+
+test('the heading is there before the list, and the list is only fetched once', async t => {
+  const site = await startSite(t);
+  for (const address of ['/', '/?year=2022', '/?year=all', '/?year=1950']) {
+    const html = await (await fetch(site + address)).text(), page = await openAsVisitor(site, address);
+    const [, fromServer] = /<h1 id="heading">([^<]+)<\/h1>/.exec(html);
+    assert.equal(await page.run(() => document.querySelector('#heading').textContent), fromServer, address);
+    assert.equal(await page.run(() => performance.getEntriesByType('resource').filter(({ name }) => name.includes('/api/items')).length), 1, address);
+  }
+});
