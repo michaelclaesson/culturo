@@ -5,7 +5,8 @@ import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { Store, InputError, clean } from './lib/store.js';
 import { Languages } from './lib/languages.js';
-import { Posters, refOf, titleKey, workKey } from './lib/posters.js';
+import { Posters } from './lib/posters.js';
+import { chosenMatch, titleKey, workKey } from './public/works.js';
 import { Links } from './lib/links.js';
 import { Details } from './lib/details.js';
 import { Games, Igdb } from './lib/igdb.js';
@@ -74,7 +75,7 @@ export function createApp({ dataDir, password, posterOptions, autoFetch: auto = 
   // Rewatches and replays shared the image with the entry, so they are tied too.
   async function chooseWork(item, ref, work) {
     const linked = { ...item, ...clean({ ref: work }) };
-    if (!refOf(linked)) throw new InputError('error.image');
+    if (!chosenMatch(linked)) throw new InputError('error.image');
     await posters.choose(linked, ref);
     if (!Object.hasOwn(store.items, item.id)) throw new InputError('error.gone');
     const same = store.all().filter(i => i.id === item.id || (workKey(i) === workKey(item) && titleKey(i) === titleKey(item)));
@@ -90,7 +91,7 @@ export function createApp({ dataDir, password, posterOptions, autoFetch: auto = 
   // A rewatch imported later gets the work already chosen for the entry with the same title and year.
   function linkImported(before) {
     const chosen = new Map(), found = new Map();
-    for (const i of store.all()) if (store.items[i.id].edit.ref && refOf(i)) chosen.set(titleKey(i), (chosen.get(titleKey(i)) ?? new Set()).add(i.ref));
+    for (const i of store.all()) if (store.items[i.id].edit.ref && chosenMatch(i)) chosen.set(titleKey(i), (chosen.get(titleKey(i)) ?? new Set()).add(i.ref));
     for (const i of store.all()) {
       const refs = !before.has(i.id) && !i.ref && chosen.get(titleKey(i));
       if (refs?.size === 1) { const [ref] = refs; found.set(ref, [...found.get(ref) ?? [], i.id]); }
@@ -161,11 +162,14 @@ export function createApp({ dataDir, password, posterOptions, autoFetch: auto = 
     const admin = sessions.isLoggedIn(req), language = languageFor(req), { t } = language;
     const noStore = { 'Cache-Control': 'private, no-store' };
 
-    if (route === 'GET /api/items')
+    // The owner sees the same as everyone else on the public page. Everything is only sent to /edit.
+    if (route === 'GET /api/items') {
+      const everything = admin && searchParams.has('edit');
       return send(req, res, 200, {
-        admin, settings: admin ? store.settings : store.publicSettings(),
-        items: admin ? store.all().map(withExtras) : store.public().map(forVisitors),
+        admin, settings: everything ? store.settings : store.publicSettings(),
+        items: everything ? store.all().map(withExtras) : store.public().map(forVisitors),
       }, noStore);
+    }
 
     if (route === 'POST /api/login') {
       const { password: given } = await body(req);
@@ -311,7 +315,7 @@ export function createApp({ dataDir, password, posterOptions, autoFetch: auto = 
         'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=31536000',
       });
     }
-    const asset = /^\/v-([a-f0-9]{12})(\/[\w-]+\.(?:js|css))$/.exec(pathname);
+    const asset = /^\/v-([a-f0-9]{12})((?:\/[\w-]+)+\.(?:js|css))$/.exec(pathname);
     const wanted = pathname === '/' || pathname === '/edit' ? '/index.html' : asset ? asset[2] : pathname;
     if (!files.has(wanted)) scan(); // The file may have been added since the server started.
     const file = files.get(wanted);

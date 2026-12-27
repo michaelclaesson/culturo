@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Posters, workKey } from '../lib/posters.js';
+import { Posters } from '../lib/posters.js';
+import { workKey } from '../public/works.js';
 import { Search, isbn13, splitYear } from '../lib/search.js';
 import { Store } from '../lib/store.js';
 import { createApp } from '../server.js';
@@ -181,7 +182,7 @@ test('the server: a chosen match gives the right image and link, also after a ba
   await a.call('POST', '/api/items', { ...book, title: 'Other', poster: 'url:https://example.com/a.jpg' });
   await a.ready();
   assert.ok(calls.includes('/b/id/12587785-M.jpg') && !calls.includes('/3/search/movie'));
-  const seen = async s => (await s.call('GET', '/api/items')).data.items.map(i => [i.title, i.ref, i.links?.imdb, i.poster]);
+  const seen = async s => (await s.call('GET', '/api/items?edit')).data.items.map(i => [i.title, i.ref, i.links?.imdb, i.poster]);
   const before = await seen(a);
   assert.deepEqual(before.slice(0, 2).map(i => i[2]), ['https://www.imdb.com/title/tt7399742/', 'https://www.imdb.com/title/tt29674516/']);
   assert.equal(new Set(before.map(i => i[3])).size, 4, 'custom images, and none for the book without a cover');

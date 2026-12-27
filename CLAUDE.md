@@ -36,6 +36,8 @@ The Docker image uses Node 24, so that is what to test with. The code still runs
 - `public/app.js`: both the public page and `/edit`.
 - `public/import.js`: reads export files in the browser.
 - `lib/share.js`, `public/share.js`: the image shown when a link is shared. The server decides what it contains, and the browser draws it on `/edit`.
+- `public/works.js`: when two entries are the same work. Also used by the server.
+- `public/selection.js`: which entries are shown and in what order, and what visitors may see. Also used by the server.
 - `public/summary.js`: calculates the year in review.
 - `public/sort.js`: the order of the list in the address, and the site's default.
 
@@ -44,6 +46,7 @@ The Docker image uses Node 24, so that is what to test with. The code still runs
 - `data/` holds the user's real list. Never change it when testing. Use a temporary `DATA_DIR`.
 - Always run the site on port 3000, also when testing, so that there is only one server to keep track of. The tests are the exception: they start and stop their own on a free port. If the port is taken by an older server from this project, stop that one first. Check what it is before stopping it (`lsof -nP -iTCP:3000 -sTCP:LISTEN`), and ask if it is something else. Tell the user which `DATA_DIR` the running server uses, and stop servers that are no longer needed.
 - Tests never contact real services. Pass in a fake `fetch`.
+- `isPublic` in `public/selection.js` is the only definition of what visitors may see. Do not write the rule again somewhere else.
 - Visitors must never load anything from other sites, except Matomo after they have accepted. Keys, hidden entries and hidden years must never leave the server.
 - Better no match than the wrong one when looking up images, links and details.
 - Respect the limits of each service. Every request to TMDB, Open Library and IGDB waits for its turn in `lib/pace.js`, and nothing is looked up in the background when `AUTO_FETCH=false`.

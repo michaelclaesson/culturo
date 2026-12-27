@@ -1,5 +1,6 @@
 // Calculates the year in review. Used in the browser, but does not touch the page, so that it can be tested.
-const KINDS = ['film', 'series', 'book', 'game'];
+import { TYPES } from './works.js';
+
 const count = (list, key) => {
   const out = new Map();
   for (const i of list) { const k = key(i); if (k != null) out.set(k, (out.get(k) ?? 0) + 1); }
@@ -25,7 +26,7 @@ export function summarize(items, year, type = '') {
   const left = y => items.filter(i => i.unsure && i.date?.startsWith(y) && (!type || i.type === type)).length;
 
   const have = count(now, i => i.type), had = count(before, i => i.type);
-  const kinds = KINDS.filter(k => have.has(k) || had.has(k)).map(k => ({ type: k, n: have.get(k) ?? 0, before: had.get(k) ?? 0 }));
+  const kinds = TYPES.filter(k => have.has(k) || had.has(k)).map(k => ({ type: k, n: have.get(k) ?? 0, before: had.get(k) ?? 0 }));
 
   // Ten bars, one per half star. Quarter ratings count towards the half they have passed.
   const rated = now.filter(i => i.rating != null);
