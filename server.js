@@ -137,7 +137,7 @@ export function createApp({ dataDir, password, posterOptions, autoFetch = true, 
     const isEditPage = pathname === '/edit', showsTools = isEditPage && isOwner;
     // Only visits to the public list are counted, never the owner's editing.
     const statistics = isEditPage ? null : matomo;
-    const html = fillPage(fs.readFileSync(assets.find('/index.html'), 'utf8'), { ...store.settings, logo: logoFile() && store.settings.logo }, {
+    const html = fillPage(assets.read('/index.html').toString('utf8'), { ...store.settings, logo: logoFile() && store.settings.logo }, {
       admin: showsTools, matomo: statistics, google: !!googleKey, igdb: igdb.ready, assets: `/v-${assets.version()}`,
       language, siteLanguage: languages.get(store.settings.language).code, languages: languages.list(),
       share: sharePreview(req, query.get('year'), language),
@@ -150,14 +150,14 @@ export function createApp({ dataDir, password, posterOptions, autoFetch = true, 
 
   function answerFile(pathname, language) {
     const [, version, versionedName] = /^\/v-([a-f0-9]{12})((?:\/[\w-]+)+\.(?:js|css))$/.exec(pathname) ?? [];
-    const file = assets.find(versionedName ?? pathname);
-    if (!file) return { status: 404, body: language.t('notFound'), headers: { 'Content-Type': CONTENT_TYPES['.txt'] } };
-    const extension = path.extname(file);
+    const name = versionedName ?? pathname, body = assets.read(name);
+    if (!body) return { status: 404, body: language.t('notFound'), headers: { 'Content-Type': CONTENT_TYPES['.txt'] } };
+    const extension = path.extname(name);
     const headers = { 'Content-Type': CONTENT_TYPES[extension] ?? 'application/octet-stream' };
     if (extension === '.woff2') headers['Cache-Control'] = `public, max-age=${YEAR}`;
     // A page left open during an update may ask for an old version. That response must not be cached.
-    if (version) headers['Cache-Control'] = version === assets.version() ? `public, max-age=${YEAR}, immutable` : 'no-store';
-    return { body: fs.readFileSync(file), headers };
+    if (version) headers['Cache-Control'] = assets.isCurrent(version) ? `public, max-age=${YEAR}, immutable` : 'no-store';
+    return { body, headers };
   }
 
   async function answer(req) {
