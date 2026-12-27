@@ -39,6 +39,8 @@ The Docker image uses Node 24, so that is what to test with. The code still runs
 - `public/list.js`, `public/summary-view.js`, `public/look.js`, `public/sort-menu.js`, `public/login.js`: one part of the page each.
 - `public/format.js`: puts dates, numbers and titles into words.
 - `public/admin/`: everything for managing the site. Loaded by `page.js` only on `/edit` when logged in. Modules there may import the public ones, never the other way around. Each dialog has a module of its own.
+- `public/index.html`: both pages. What is between `<!--admin-->` and `<!--/admin-->` is only sent to the owner on `/edit`, so nothing outside `public/admin/` may count on it.
+- `public/style.css`, `public/admin/admin.css`: the look of the public page, and what is added on `/edit`.
 - `public/admin/read-exports.js`: reads export files in the browser.
 - `lib/share.js`, `public/admin/share.js`: the image shown when a link is shared. The server decides what it contains, and the browser draws it on `/edit`.
 - `public/works.js`: when two entries are the same work. Also used by the server.
