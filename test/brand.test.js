@@ -99,7 +99,7 @@ test('CSS and JavaScript have a URL that changes with the content', async t => {
   const get = u => fetch(`http://127.0.0.1:${app.address().port}${u}`);
   const html = await (await get('/')).text(), [, version] = /\/v-([a-f0-9]{12})\/style\.css/.exec(html);
   assert.ok(!/(src|href)="\/\w+\.(js|css)"/.test(html));
-  for (const f of ['style.css', 'app.js', 'i18n.js', 'import.js']) {
+  for (const f of ['style.css', 'app.js', 'i18n.js', 'admin/read-exports.js']) {
     const res = await get(`/v-${version}/${f}`);
     assert.match(res.headers.get('cache-control'), /immutable/);
     assert.equal(await res.text(), fs.readFileSync(pub(f), 'utf8'));
@@ -119,8 +119,13 @@ test('/edit answers 403 without login and lets in someone who is logged in', asy
   assert.ok((await out.text()).includes('id="login"') && !out.headers.get('content-security-policy').includes('image.tmdb.org'));
   assert.equal((await get('/edit', 'anno=9999999999999.wrong')).status, 403);
   assert.equal((await get('/')).status, 200);
+  // The tools are only sent to the owner, and only on /edit.
+  const hasTools = html => /id="(settings|editor|bulk|admin-tools)"|admin\.css/.test(html);
+  assert.ok(!hasTools(await (await get('/edit')).text()));
   const login = await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'a-long-password' }) });
   const ok = await get('/edit', login.headers.get('set-cookie').split(';')[0]);
   assert.equal(ok.status, 200);
   assert.ok(ok.headers.get('content-security-policy').includes('image.tmdb.org'));
+  assert.ok(hasTools(await ok.text()));
+  assert.ok(!hasTools(await (await get('/', login.headers.get('set-cookie').split(';')[0])).text()));
 });

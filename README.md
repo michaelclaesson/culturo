@@ -3,18 +3,21 @@
 A small self-hosted site for the films, series, books and games you have finished, year by year, with ratings. Import from Letterboxd, Goodreads, Trakt and HowLongToBeat, edit what you like, and share the list.
 
 - `/` is the public list.
-- `/edit` is where you edit. Choose **Manage** under the cog to log in. Without logging in, `/edit` answers 403.
+- `/edit` is where you edit. Choose **Manage** under the cog to log in. Without logging in, `/edit` answers 403. A login lasts 90 days. Choose **Tools → Log out all devices** if you have lost one.
 
 Everyone runs their own instance with their own data. There are no accounts, no database and no npm dependencies. The interface is in English or Swedish, and you can [add other languages](#languages).
 
 ## Get started
 
-You need [Node 22 or later](https://nodejs.org/), or Docker (see [Run with Docker](#run-with-docker)).
+You need [Node 24](https://nodejs.org/), or Docker (see [Run with Docker](#run-with-docker)).
 
 1. Clone this repository and open its folder.
 2. Create your settings file:
 
        cp .env.example .env
+       chmod 600 .env
+
+   The second line keeps other users of the computer from reading your password and keys.
 
 3. Open `.env` and fill it in:
 
@@ -240,6 +243,26 @@ Use HTTPS, and add these to the `location` that proxies to the site:
     proxy_set_header X-Forwarded-Proto https;   # marks the login cookie as secure
     client_max_body_size 16m;                   # leaves room for large imports
 
+Limit how often each visitor can try to log in. Culturo pauses all logins for a minute after ten wrong passwords, so without this a stranger could keep you out. Put this outside `server`:
+
+    limit_req_zone $binary_remote_addr zone=culturo_login:1m rate=6r/m;
+
+and this inside it, with the same three lines as above and the same `proxy_pass` as your other `location`:
+
+    location = /api/login {
+        limit_req zone=culturo_login burst=3 nodelay;
+        limit_req_status 429;
+        proxy_pass http://127.0.0.1:18090;
+    }
+
+If another proxy such as Cloudflare is in front of nginx, all visitors seem to have its address. Set `set_real_ip_from` to its [address ranges](https://www.cloudflare.com/ips/) and `real_ip_header CF-Connecting-IP`, or everyone shares one limit.
+
+### Keep it updated
+
+Run this now and then, also when Culturo itself has not changed. It gets security updates for Node and the system it runs on. A restart alone does not.
+
+    docker compose build --pull && docker compose up -d
+
 ## Your data
 
 Everything is in `data/`:
@@ -251,6 +274,7 @@ Everything is in `data/`:
 | `data/brand` | Your logo, if you have added one |
 | `data/lang` | Your own translations, if you have added any |
 | `data/posters`, `data/posters.json` | Downloaded images and their index |
+| `data/sessions.json`, `data/secret` | The devices you are logged in on. Remove `sessions.json` and restart to log everyone out. |
 | `data/share` | Images for shared links. Made again when you open `/edit` |
 | `data/details.json` | Running times, directors and page counts. Fetched again if removed |
 
@@ -295,6 +319,7 @@ Neither `data/` nor `.env` is tracked by git. Keep it that way.
 
     npm run dev   # restarts when files change
     npm test
+    npm run test:browser   # the most important steps in a real browser, needs Chrome
 
 The server is `server.js` and `lib/`, the page is `public/` and the texts are in `lang/`. There is no build step.
 

@@ -5,10 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { Store } from '../lib/store.js';
 import { Igdb, Games, pickGame, readGame } from '../lib/igdb.js';
-import { Posters, refOf, workKey } from '../lib/posters.js';
+import { Posters } from '../lib/posters.js';
+import { chosenMatch, workKey } from '../public/works.js';
 import { Links } from '../lib/links.js';
 import { createApp } from '../server.js';
-import { detect } from '../public/import.js';
+import { detect } from '../public/admin/read-exports.js';
 
 // All games here are made up, and IGDB never answers for real.
 const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'games-'));
@@ -78,7 +79,7 @@ test('a game is never looked up on TMDB, even if a film has the same title', asy
     assert.equal(links.for(i), null);
   }
   assert.deepEqual(calls, []);
-  assert.deepEqual([refOf(stale), refOf({ type: 'film', ref: 'game/1' }), refOf({ type: 'game', ref: 'game/1' })], [null, null, 'game/1']);
+  assert.deepEqual([chosenMatch(stale), chosenMatch({ type: 'film', ref: 'game/1' }), chosenMatch({ type: 'game', ref: 'game/1' })], [null, null, 'game/1']);
   assert.notEqual(workKey(stale), workKey({ type: 'film', title: 'Heat', ref: 'movie/949' }));
   assert.notEqual(workKey({ ...game, platform: 'PC' }), workKey({ ...game, platform: 'PlayStation 5' }));
 });
@@ -230,7 +231,7 @@ test('the chosen match gives the game its details, for replays too, but the user
   const game = (key, o) => ({ key, type: 'game', title: 'Moss Realm', platform: 'PC', date: '2024-01-01', ...o });
   const rows = [game('a'), game('b', { date: '2024-02-01' }), game('c', { platform: 'Xbox One' })];
   const load = async items => (await call('POST', '/api/import', { source: 'howlongtobeat', items, full: true })).data;
-  const seen = async () => (await call('GET', '/api/items')).data.items.map(i => [i.released, i.creator, i.ref ?? null, !!i.poster]);
+  const seen = async () => (await call('GET', '/api/items?edit')).data.items.map(i => [i.released, i.creator, i.ref ?? null, !!i.poster]);
   const pick = (n, work) => call('PUT', '/api/posters', { id: 'howlongtobeat:a', ref: `igdb:co${n}`, work });
   await load(rows);
   const { results } = (await call('POST', '/api/posters/search', { id: 'howlongtobeat:a', q: 'Moss Realm' })).data;
@@ -260,6 +261,6 @@ test('a film gets the right links when another match is chosen', async t => {
   const { id } = (await call('POST', '/api/items', { type: 'film', title: 'Made Up', date: '2024-01-01', ref: 'movie/5' })).data;
   const [r] = (await call('POST', '/api/posters/search', { id, q: 'Made Up' })).data.results;
   assert.equal((await call('PUT', '/api/posters', { id, ref: r.ref, work: r.work })).status, 200);
-  const [item] = (await call('GET', '/api/items')).data.items;
+  const [item] = (await call('GET', '/api/items?edit')).data.items;
   assert.deepEqual([item.links, !!item.poster], [{ tmdb: 'https://www.themoviedb.org/movie/6', imdb: 'https://www.imdb.com/title/tt6/' }, true]);
 });

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Store } from '../lib/store.js';
 import { createApp } from '../server.js';
-import { parseCSV, detect, trakt, unzip } from '../public/import.js';
+import { parseCSV, detect, trakt, unzip } from '../public/admin/read-exports.js';
 import { deflateRawSync } from 'node:zlib';
 
 const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'anno-'));
@@ -102,6 +102,10 @@ test('the server: writing requires login, and public responses lack internal fie
   assert.equal(pub.admin, false);
   assert.equal(pub.items.length, 1);
   assert.ok(!('source' in pub.items[0]) && !('deleted' in pub.items[0]));
+  // The owner sees the same on the public page. Only /edit gets everything, and only when logged in.
+  assert.deepEqual(await (await call('GET', '/api/items', undefined, cookie)).json(), { ...pub, admin: true });
+  assert.deepEqual(await (await call('GET', '/api/items?edit')).json(), pub);
+  assert.equal((await (await call('GET', '/api/items?edit', undefined, cookie)).json()).items.length, 2);
   assert.equal((await fetch(base + '/..%2fserver.js')).status, 404);
 });
 
@@ -118,6 +122,14 @@ test('hidden titles are only visible to the owner, and stay hidden after a new i
   again.update(['letterboxd:a'], { action: 'show' });
   assert.equal(again.public().length, 2);
   assert.throws(() => again.update(['letterboxd:a'], { action: 'madeup', set: { rating: 1 } }));
+});
+
+test('an entry added as hidden is never visible to visitors', () => {
+  const s = new Store(dir()), film = { type: 'film', title: 'A', date: '2024-01-01' };
+  assert.equal(s.create({ ...film, hidden: true }).hidden, true);
+  assert.deepEqual(s.public(), []);
+  assert.equal(s.create({ ...film, hidden: 'yes' }).hidden, false);
+  assert.equal(s.public().length, 1);
 });
 
 test('a removed date: not visible to visitors, kept on import until the source has a real one', () => {
@@ -206,22 +218,22 @@ test('backup: everything moves to a new installation, and broken backups change 
   await a.call('PUT', '/api/settings', { defaultYear: 'all', hiddenYears: ['2020'], siteName: 'My list', palette: 'pink', logo: png });
   const { data: copy } = await a.call('GET', '/api/backup');
   await b.call('POST', '/api/items', { type: 'film', title: 'Old', date: '2020' });
-  const before = (await b.call('GET', '/api/items')).data;
+  const before = (await b.call('GET', '/api/items?edit')).data;
 
   const [id, item] = Object.entries(copy.items)[0];
   for (const bad of [null, [], { ...copy, version: 2 }, { ...copy, items: { 'madeup:1': item } }, { ...copy, posters: { x: { ref: 'file:/etc/passwd' } } },
     { ...copy, items: { ...copy.items, [id]: { ...item, src: { ...item.src, url: 'javascript:alert(1)' } } } }, { ...copy, settings: { ...copy.settings, palette: 'x' } }, { ...copy, logo: 'PHN2Zz4=' }])
     assert.equal((await b.call('POST', '/api/restore', { copy: bad })).status, 400);
   assert.deepEqual((await b.call('POST', '/api/restore', { copy, dry: true })).data, { items: 3, replaced: 1 });
-  assert.deepEqual((await b.call('GET', '/api/items')).data, before, 'nothing changed yet');
+  assert.deepEqual((await b.call('GET', '/api/items?edit')).data, before, 'nothing changed yet');
 
   assert.equal((await b.call('POST', '/api/restore', { copy })).status, 200);
   assert.deepEqual((await b.call('GET', '/api/backup')).data, copy);
-  assert.deepEqual((await b.call('GET', '/api/items')).data, (await a.call('GET', '/api/items')).data);
+  assert.deepEqual((await b.call('GET', '/api/items?edit')).data, (await a.call('GET', '/api/items?edit')).data);
   // What was there before can be restored from data/backup.
   const saved = fs.readdirSync(path.join(b.d, 'backup')).sort().at(-1);
   assert.equal((await b.call('POST', '/api/restore', { copy: JSON.parse(fs.readFileSync(path.join(b.d, 'backup', saved), 'utf8')) })).status, 200);
-  assert.deepEqual((await b.call('GET', '/api/items')).data.items, before.items);
+  assert.deepEqual((await b.call('GET', '/api/items?edit')).data.items, before.items);
 });
 
 test('older files and backups with Swedish values are translated, without duplicates on the next import', () => {

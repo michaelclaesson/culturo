@@ -140,6 +140,7 @@
   "admin.refetch": "Hämta om data",
   "admin.backup": "Säkerhetskopia",
   "admin.logout": "Logga ut",
+  "admin.logoutAll": "Logga ut alla enheter",
   "bulk.label": "Markerade poster",
   "bulk.count.one": "{n} markerad",
   "bulk.count.other": "{n} markerade",
