@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Store } from '../lib/store.js';
-import { summarize } from '../public/summary.js';
+import { highlights, summarize } from '../public/summary.js';
 
 const item = (date, rating = null, more = {}) => ({ type: 'film', title: `${date}${rating}`, date, rating, ...more });
 
@@ -45,6 +45,19 @@ test('a type filter applies to the whole summary, and too few titles give none',
   const s = summarize(list, '2026', 'film');
   assert.deepEqual([s.kinds.length, s.compared, s.average, s.top, s.favourites], [1, null, null, null, []]);
   assert.equal(summarize(list, '2026', 'book'), null);
+});
+
+test('the highlights count fives like the chart, and what is missing is replaced', () => {
+  const names = list => highlights(summarize(list, '2026')).map(h => h.name);
+  const again = [1, 2, 3].map(n => item(`2026-01-0${n}`, 5, { title: 'Same', released: 2000 })), s = summarize(again, '2026');
+  assert.equal(s.favourites.length, 1);
+  assert.deepEqual(highlights(s), [{ name: 'fives', n: 3 }, { name: 'average', value: 5 }]);
+  const films = [1, 2, 3].map(n => item(`2026-01-0${n}`));
+  assert.deepEqual(names([...films, item('2026-02-01', 4.75)]), ['average', 'month']);
+  assert.deepEqual(names(films.map(i => ({ ...i, runtime: 90 }))), ['month', 'total']);
+  // Two months that share the first place are not one busiest month.
+  assert.deepEqual(names([...films.slice(1), item('2026-02-01'), item('2026-02-02')]), []);
+  assert.deepEqual(names([1, 2, 3].map(() => item('2026'))), []);
 });
 
 test('time, pages and longest only count what is known', () => {

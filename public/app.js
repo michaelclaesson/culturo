@@ -1,6 +1,6 @@
 import { t, lang, siteLanguage, languages, explain } from './i18n.js';
 import { Problem } from './translate.js';
-import { summarize } from './summary.js';
+import { highlights, summarize } from './summary.js';
 
 const $ = s => document.querySelector(s);
 const TYPES = ['', 'film', 'series', 'book', 'game'];
@@ -287,8 +287,7 @@ function renderFromTop(fresh) {
 }
 
 // The year in numbers, for visitors. It follows the chosen type, but is not shown while searching.
-$('#summary').open = matchMedia('(min-width: 46rem)').matches; // On a phone it would push the list too far down.
-const FAVOURITES = 6;
+const FAVOURITES = 4;
 // A touch screen cannot hover over a bar. There the number is shown on tap, and disappears on the next tap.
 let tip = null;
 addEventListener('click', e => {
@@ -297,14 +296,37 @@ addEventListener('click', e => {
   tip = bar === tip ? null : bar;
   tip?.classList.add('tip');
 });
-function bars(values, names, label, strong = () => false, cls = 'bars') {
+function bars(values, names, label, strong = () => false, cls = 'bars', counted = false) {
   const max = Math.max(...values, 1);
   return el('div', { class: cls, role: 'img', 'aria-label': `${label}: ${values.map((n, i) => `${names[i].long} ${n}`).join(', ')}` },
     ...values.map((n, i) => {
       const bar = el('i');
       bar.style.height = `${n / max * 100}%`;
-      return el('span', { class: strong(i) ? 'strong' : null }, el('b', {}, bar), el('small', {}, names[i].short), el('em', {}, `${names[i].long}: ${t('list.count', { n })}`));
+      return el('span', { class: strong(i) ? 'strong' : null }, el('b', {}, counted && el('span', {}, String(n)), bar), el('small', {}, names[i].short), el('em', {}, `${names[i].long}: ${t('list.count', { n })}`));
     }));
+}
+// A text where one of the values gets an element of its own, wherever the language places it.
+function marked(key, name, value, tag = 'strong', params = {}) {
+  const [before, after = ''] = t(key, { ...params, [name]: '\0' }).split('\0');
+  return [before, el(tag, {}, value), after];
+}
+const average = v => decimals.format(Math.round(v * 10) / 10);
+const totalText = ({ name, sum }) => name === 'pages' ? decimals.format(sum) : playTime(sum);
+function highlightEl(h, months) {
+  if (h.name === 'fives') return el('span', { class: 'fives' }, ...marked('summary.fives', 'value', String(h.n), 'strong', { n: h.n }));
+  if (h.name === 'average') return el('span', {}, ...marked('summary.average', 'value', average(h.value)));
+  if (h.name === 'month') return el('span', {}, ...marked('summary.mostIn', 'month', months[h.month].long));
+  const { name, known, n } = h.total;
+  return el('span', {}, ...marked(`summary.total.${name}`, 'value', totalText(h.total)), known < n && ` (${t('summary.known', { known, n })})`);
+}
+// The months in small, as a hint of what is inside. The same numbers are described in the full chart.
+function previewEl(s) {
+  const max = Math.max(...s.months);
+  return el('span', { class: 'preview', 'aria-hidden': 'true' }, max > 0 && el('span', {}, ...s.months.map((n, m) => {
+    const bar = el('i', { class: s.busiest.includes(m) ? 'strong' : null });
+    bar.style.height = `${n / max * 100}%`;
+    return bar;
+  })));
 }
 function renderSummary() {
   const box = $('#summary'), s = state.settings.showSummary !== false && !state.admin && !state.search.trim() && /^\d{4}$/.test(state.year) ? summarize(state.items, state.year, state.type) : null;
@@ -315,28 +337,33 @@ function renderSummary() {
   const month = (m, style) => new Date(2024, m, 15).toLocaleDateString(lang, { month: style });
   const months = s.months.map((_, m) => ({ short: month(m, 'narrow'), long: month(m, 'long') }));
   // Quarter ratings are in the same bar as the half below.
-  const steps = s.ratings.map((_, i) => { const r = (i + 1) / 2; return { short: i % 2 ? grade(r) : '', long: s.quarters[i] ? `${grade(r)}–${grade(r + .25)}` : grade(r) }; });
+  const steps = s.ratings.map((_, i) => { const r = (i + 1) / 2; return { short: grade(r), long: s.quarters[i] ? `${grade(r)}–${grade(r + .25)}` : grade(r) }; });
   const total = (name, value, { known, n }) => el('li', {}, el('span', {}, name), el('strong', {}, value), known < n && el('small', {}, t('summary.known', { known, n })));
   const { now, before } = s.unsure, leftOut = now && before ? t('summary.unsureBoth', { now, year: state.year, before, last: s.compared })
     : now || before ? t('summary.unsure', { n: now || before, year: now ? state.year : s.compared }) : null;
   const left = s.favourites.length - FAVOURITES;
-  box.querySelector('summary').textContent = t('summary.title', { year: state.year });
+  const quarter = s.quarters.indexOf(true), told = highlights(s).map(h => highlightEl(h, months));
+  box.querySelector('summary').replaceChildren(
+    el('span', { class: 'intro' }, el('h2', {}, ...marked('summary.title', 'year', state.year, 'span')),
+      told.length > 0 && el('span', { class: 'highlights' }, ...told.flatMap((h, i) => i ? [' · ', h] : [h]))),
+    previewEl(s), el('span', { class: 'chevron' }, svg('0 0 24 24', 'M6 9l6 6 6-6')));
   box.querySelector('div').replaceChildren(...[
+    s.favourites.length && el('section', { class: 'favourites' }, el('h3', {}, s.top === 5 ? t('summary.favouritesFive') : t('summary.favourites', { rating: grade(s.top) })),
+      el('ul', {}, ...s.favourites.slice(0, FAVOURITES).map(i => el('li', { class: i.type, title: titleOf(i) }, posterEl(i), el('span', { class: 'sr' }, titleOf(i)))),
+        left > 0 && el('li', { class: 'left' }, el('span', { 'aria-hidden': 'true' }, `+${left}`), el('span', { class: 'sr' }, t('summary.left', { n: left }))))),
+    s.average != null && part(t('summary.ratings'), bars(s.ratings, steps, t('sort.rating'), undefined, 'bars rated', true),
+      quarter >= 0 && el('p', { class: 'hint' }, t('summary.quarters', { rating: grade((quarter + 1) / 2 + .25), bar: grade((quarter + 1) / 2) }))),
+    s.months.some(Boolean) && part(s.busiest.length ? t('summary.busiest', { month: new Intl.ListFormat(lang).format(s.busiest.map(m => months[m].long)) }) : t('summary.months'),
+      bars(s.months, months, t('summary.months'), m => s.busiest.includes(m))),
     part(s.compared ? t('summary.compared', { year: s.compared }) : t('summary.count'), el('ul', {},
       ...s.kinds.map(k => el('li', { class: k.type }, typeIcon(k.type), el('span', {}, t(`types.${k.type}`)), el('strong', {}, String(k.n)), s.compared && el('small', {}, change(k.n - k.before)))),
       ),
       // Tells the owner why the numbers differ from those in the filter. Visitors have no use for it.
       signedIn && leftOut && el('p', { class: 'hint' }, leftOut)),
-    s.totals.length && part(t('summary.time'), el('ul', {}, ...s.totals.map(k => total(t(`summary.${k.name}`), k.name === 'pages' ? decimals.format(k.sum) : playTime(k.sum), k)))),
+    s.totals.length && part(t('summary.time'), el('ul', {}, ...s.totals.map(k => total(t(`summary.${k.name}`), totalText(k), k)))),
     s.longest.length && part(t('summary.longest'), el('ul', {}, ...s.longest.map(({ item: i, value }) => el('li', { class: i.type }, typeIcon(i.type), el('span', {}, titleOf(i)),
       el('small', {}, i.type === 'book' ? t('summary.pageCount', { n: value, pages: decimals.format(value) }) : i.type === 'film' ? duration(value) : playTime(value)))))),
-    s.average != null && part(t('summary.average', { rating: decimals.format(Math.round(s.average * 10) / 10) }), bars(s.ratings, steps, t('sort.rating'), undefined, 'bars rated')),
-    s.months.some(Boolean) && part(s.busiest.length ? t('summary.busiest', { month: new Intl.ListFormat(lang).format(s.busiest.map(m => months[m].long)) }) : t('summary.months'),
-      bars(s.months, months, t('summary.months'), m => s.busiest.includes(m))),
     s.names.length && part(t('summary.names'), el('ul', {}, ...s.names.map(c => el('li', { class: c.type }, typeIcon(c.type), el('span', {}, c.name), el('strong', {}, String(c.n)))))),
-    s.favourites.length && el('section', { class: 'favourites' }, el('h3', {}, t('summary.favourites', { rating: grade(s.top) })),
-      el('ul', {}, ...s.favourites.slice(0, FAVOURITES).map(i => el('li', { class: i.type, title: titleOf(i) }, posterEl(i), el('span', { class: 'sr' }, titleOf(i)))),
-        left > 0 && el('li', { class: 'left' }, t('summary.left', { n: left })))),
   ].filter(Boolean));
 }
 

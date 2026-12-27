@@ -6,6 +6,17 @@ const count = (list, key) => {
   return out;
 };
 
+// The one or two things worth telling before the summary is opened. What is missing is replaced by the next in turn.
+export function highlights(s) {
+  return [
+    // Counted like the bar in the chart, so that the two never disagree.
+    s.ratings[9] > 0 && { name: 'fives', n: s.ratings[9] },
+    s.average != null && { name: 'average', value: s.average },
+    s.busiest.length === 1 && { name: 'month', month: s.busiest[0] },
+    s.totals.length > 0 && { name: 'total', total: s.totals[0] },
+  ].filter(Boolean).slice(0, 2);
+}
+
 export function summarize(items, year, type = '') {
   // An uncertain date is often the day something was entered, not when it was watched. Such entries are left out entirely.
   const inYear = y => items.filter(i => !i.unsure && i.date?.startsWith(y) && (!type || i.type === type));
