@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Pace } from '../lib/pace.js';
 import { Posters } from '../lib/posters.js';
-import { createApp, readAuto } from '../server.js';
+import { createApp, readSwitch } from '../server.js';
 
 const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'pace-'));
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -31,8 +31,8 @@ test('after 429 everyone waits as long as the service asks for, but at most a mi
 });
 
 test('AUTO_FETCH is on unless it is false, and a typo stops the start', () => {
-  assert.deepEqual([undefined, '', 'true', ' FALSE '].map(readAuto), [true, true, true, false]);
-  for (const bad of ['no', '0', 'flase']) assert.throws(() => readAuto(bad));
+  assert.deepEqual([undefined, '', 'true', ' FALSE '].map(value => readSwitch('AUTO_FETCH', value, true)), [true, true, true, false]);
+  for (const bad of ['no', '0', 'flase']) assert.throws(() => readSwitch('AUTO_FETCH', bad, true), /AUTO_FETCH/);
 });
 
 test('without automatic fetching, only what the user asks for is looked up', async t => {

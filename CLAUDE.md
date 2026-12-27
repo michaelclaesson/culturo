@@ -22,7 +22,7 @@ Never write texts for users directly in the code. Add a key to both `lang/en.jso
 - `npm test` runs all tests. `node --test test/links.test.js` runs one file.
 - `npm run test:browser` tries the most important steps in the Chrome that is installed, with temporary data. Run it after changes in `public/`. Keep it to what people do on the site. Rules are tested without a browser.
 
-The Docker image uses Node 24, so that is what to test with. The code still runs on Node 22. There are no dependencies and no build step. Keep it that way unless there is a strong reason.
+The Docker image uses Node 24, so that is what to test with. The code still runs on Node 22. There are no dependencies and no build step. Keep it that way unless there is a strong reason. `cwebp` is optional: everything must work without it.
 
 ## Structure
 
@@ -35,6 +35,7 @@ The Docker image uses Node 24, so that is what to test with. The code still runs
 - `lib/session.js`: login, and the devices that are logged in.
 - `lib/json-file.js`: reads and safely writes the files in `data/`.
 - `lib/posters.js`, `lib/links.js`, `lib/details.js`, `lib/igdb.js`: images, links and details, looked up in the background and cached in `data/`.
+- `lib/cwebp.js`: makes a small WebP image with the program `cwebp`, within limits for size and time. When and for which images is decided in `lib/posters.js`.
 - `lib/pace.js`: spaces out the requests to TMDB, Open Library and IGDB.
 - `lib/search.js`, `lib/libris.js`: search when adding by hand.
 - `public/app.js`: starts the page, both the public one and `/edit`.
@@ -68,6 +69,7 @@ The Docker image uses Node 24, so that is what to test with. The code still runs
 - Visitors must never load anything from other sites, except Matomo after they have accepted. Keys, hidden entries and hidden years must never leave the server.
 - Better no match than the wrong one when looking up images, links and details.
 - Respect the limits of each service. Every request to TMDB, Open Library and IGDB waits for its turn in `lib/pace.js`, and nothing is looked up in the background when `AUTO_FETCH=false`.
-- A temporary error must not be saved as a missing result.
+- The list shows small images (`shownFileFor`), and shared links the originals (`fileFor`). Never convert images while someone waits for an answer, and never convert those from TMDB unless `CONVERT_TMDB_IMAGES` is on.
+- A temporary error must not be saved as a missing result. An image that cannot be fetched again never removes the one that is there, or the user's choice of it.
 - Comments explain why, not what.
 - Update `README.md` when something changes for those who use or run the site.

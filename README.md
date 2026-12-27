@@ -28,6 +28,7 @@ You need [Node 24](https://nodejs.org/), or Docker (see [Run with Docker](#run-w
    | `GOOGLE_BOOKS_KEY` | No | Adds matches from Google Books when you search for books, see [Google Books](#google-books). |
    | `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` | No | Search for games when you add them, and get covers, release years and developers from IGDB, see [Games and IGDB](#games-and-igdb). |
    | `AUTO_FETCH` | No | Set to `false` to stop images, links and details from being looked up by themselves, see [What is fetched, and when](#what-is-fetched-and-when). On by default. |
+   | `CONVERT_TMDB_IMAGES` | No | Set to `true` to also make small WebP images of posters from TMDB, which saves data for visitors. Recommended, and on in `.env.example`, but read [Small images](#small-images) first. Off if the line is missing. |
    | `MATOMO_URL`, `MATOMO_SITE_ID` | No | Turns on visitor statistics, see [Visitor statistics](#visitor-statistics). |
    | `PORT` | No | The port when running with Node, 3000 by default. |
 
@@ -255,7 +256,14 @@ and this inside it, with the same three lines as above and the same `proxy_pass`
         proxy_pass http://127.0.0.1:18090;
     }
 
-If another proxy such as Cloudflare is in front of nginx, all visitors seem to have its address. Set `set_real_ip_from` to its [address ranges](https://www.cloudflare.com/ips/) and `real_ip_header CF-Connecting-IP`, or everyone shares one limit.
+If Cloudflare is in front of nginx, all visitors seem to have its address and share one limit. Put this inside `server` too, with a line for each of its [address ranges](https://www.cloudflare.com/ips/), both IPv4 and IPv6. They change now and then.
+
+    set_real_ip_from 173.245.48.0/20;           # and the rest of the ranges
+    real_ip_header CF-Connecting-IP;
+
+Only list addresses that belong to the proxy, or anyone could pretend to be someone else. Then check the configuration and load it:
+
+    sudo nginx -t && sudo systemctl reload nginx
 
 ### Keep it updated
 
@@ -274,6 +282,7 @@ Everything is in `data/`:
 | `data/brand` | Your logo, if you have added one |
 | `data/lang` | Your own translations, if you have added any |
 | `data/posters`, `data/posters.json` | Downloaded images and their index |
+| `data/posters-small` | Small WebP images made from those in `data/posters`. Made again if removed |
 | `data/sessions.json`, `data/secret` | The devices you are logged in on. Remove `sessions.json` and restart to log everyone out. |
 | `data/share` | Images for shared links. Made again when you open `/edit` |
 | `data/details.json` | Running times, directors and page counts. Fetched again if removed |
@@ -284,11 +293,13 @@ Everything is in `data/`:
 
 **Everything:** run this on your own computer, with your server's address and the path to the Culturo folder there:
 
-    ssh user@server 'tar -cz -C ~/culturo data .env' > ~/culturo-$(date +%F).tar.gz
+    ssh user@server 'tar -cz -C ~/culturo --exclude=data/posters-small data .env' > ~/culturo-$(date +%F).tar.gz
 
 If Culturo runs on the computer you are using, run this in its folder and then copy the file to another machine or drive:
 
-    tar -czf ~/culturo-$(date +%F).tar.gz data .env
+    tar -czf ~/culturo-$(date +%F).tar.gz --exclude=data/posters-small data .env
+
+The small images are left out, since they are made again by themselves.
 
 The file contains your password and API keys in plain text, so keep it private.
 
@@ -309,11 +320,27 @@ Neither `data/` nor `.env` is tracked by git. Keep it that way.
 
 ## Images and Swedish titles
 
-- Film and series posters come from TMDB. They are fetched again after 150 days, because TMDB allows images to be stored for at most six months.
+- Film and series posters come from TMDB. They are fetched again after 150 days, because TMDB allows images to be stored for at most six months. If one cannot be fetched again, the old one is kept and a new attempt is made after a week. Choose another image if it is gone for good.
 - Book covers come from Open Library, also for books found in Libris or Google Books.
 - Game covers come from IGDB. They are saved on your server, so visitors never load anything from IGDB.
 - You can choose another image for any entry under **Edit**, with the button next to the current image.
 - To look up Swedish book titles, select books on `/edit` and choose **Get Swedish title**. Titles come from Libris and are only filled in when the original title matches exactly. Titles you have already filled in are never overwritten. The settings for Swedish titles are only shown when the site is in Swedish or the list already has Swedish titles.
+
+### Small images
+
+The list shows covers at most 90 pixels high. Culturo makes WebP images of at most 300 × 450 pixels for it (height × width), which is enough for the sharpest phones. This happens in the background, one image at a time, and nothing is downloaded for it. The originals are kept, and are used for the images of shared links. Images are never enlarged. The original is shown until the small image is ready, and also if it cannot be made or would not be smaller.
+
+This needs the program `cwebp`. It is included in the Docker image. Without Docker, install it with `brew install webp` or `apt install webp` and restart. Everything works without it, but the images are larger.
+
+With `cwebp`, new images are also downloaded in a larger size, so that there is room for larger covers later. Posters from TMDB you already have are replaced when they are fetched again after 150 days, and only if you have turned on `CONVERT_TMDB_IMAGES`. Covers of books and games you already have stay as they are. A poster from TMDB then takes about 60 KB instead of 17, so 2,000 of them take about 115 MB.
+
+#### Posters from TMDB
+
+`CONVERT_TMDB_IMAGES` in `.env` decides whether this is also done with posters from TMDB. It is `true` in `.env.example`, which is recommended, since most covers usually come from there. If the line is missing, as in an installation from before the setting existed, they are not converted.
+
+The [terms for its API](https://www.themoviedb.org/api-terms-of-use) say that you must not "make derivatives" of its content. They do not say whether a smaller copy in another format is one, and we have not found an answer from TMDB. You decide for your own site. The posters keep their proportions, and the downloaded originals are kept unchanged.
+
+To turn it off, set `CONVERT_TMDB_IMAGES=false` and restart, with Docker by `docker compose up -d`. The small images of TMDB's posters are then removed, and the originals are shown.
 
 ## Development
 
