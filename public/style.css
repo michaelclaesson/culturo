@@ -381,23 +381,26 @@ main { padding: .75rem var(--gutter) 0; }
 .comment button::after { content: ""; position: absolute; inset: -.6rem -.5rem; }
 .row:has(.comment [aria-expanded=true]) { align-items: start; }
 .out { display: flex; gap: .4rem; }
-/* The sources' own colours, the same in all themes. The area to press is larger than the button. */
+/* The sources' own colours, the same in all themes. The area to press is larger than the button.
+   The invisible border makes the link itself at least 24 px high, which is what accessibility tools measure. */
 .out a {
   position: relative;
   display: block;
-  margin: .1rem 0;
+  margin: calc(.1rem - 1px) -1px;
   padding: 0 .6rem;
+  border: 1px solid transparent;
   border-radius: 99px;
+  background-clip: padding-box;
   font-size: .8125rem;
   font-weight: 700;
   line-height: 1.4rem;
   text-decoration: none;
 }
 .out a::after { content: ""; position: absolute; inset: -.5rem -.2rem; }
-.out .imdb { background: #F5C518; color: #17191D; }
-.out .tmdb { background: #01B4E4; color: #0D1B2A; }
+.out .imdb { background-color: #F5C518; color: #17191D; }
+.out .tmdb { background-color: #01B4E4; color: #0D1B2A; }
 .out a:hover { filter: brightness(1.12); text-decoration: underline; }
-.out a:focus-visible { border-radius: 99px; }
+.out a:focus-visible { border-radius: 99px; outline-offset: 1px; }
 .row .meta .swedish { color: var(--ink); }
 .type-icon {
   width: 1.15em;
