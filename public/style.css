@@ -73,7 +73,8 @@ button, select, label:has(input[type=checkbox]) { cursor: pointer; }
 .share:hover { background: color-mix(in srgb, var(--ground) 45%, transparent); }
 .share svg { display: block; width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 h1 { min-height: .82em; color: var(--shell-ink); margin: 0 0 0 -.04em; font-size: clamp(4rem, 19vw, 15rem); line-height: .82; font-weight: 700; letter-spacing: -.055em; font-variant-numeric: lining-nums; }
-.years { display: flex; gap: .25rem; overflow-x: auto; margin: clamp(1rem, 2.5vw, 2rem) calc(-1 * var(--gutter)) 0; padding: .25rem var(--gutter); scrollbar-width: none; }
+/* Positioned, so that the texts for screen readers in hidden years scroll with the row and do not widen the page. */
+.years { position: relative; display: flex; gap: .25rem; overflow-x: auto; margin: clamp(1rem, 2.5vw, 2rem) calc(-1 * var(--gutter)) 0; padding: .25rem var(--gutter); scrollbar-width: none; }
 .years::-webkit-scrollbar { display: none; }
 .years button { flex: none; min-height: 2.75rem; padding: 0 .8rem; border: 0; border-radius: 99px; background: none; font-size: 1.125rem; font-variant-numeric: tabular-nums; }
 .years button:hover { background: color-mix(in srgb, var(--ground) 45%, transparent); }
