@@ -21,7 +21,7 @@ Never write texts for users directly in the code. Add a key to both `lang/en.jso
 - `npm run dev` starts the site on http://localhost:3000 and restarts on changes. It needs a `.env`, see `.env.example`.
 - `npm test` runs all tests. `node --test test/links.test.js` runs one file.
 
-Requires Node 22 or later. There are no dependencies and no build step. Keep it that way unless there is a strong reason.
+The Docker image uses Node 24, so that is what to test with. The code still runs on Node 22. There are no dependencies and no build step. Keep it that way unless there is a strong reason.
 
 ## Structure
 
