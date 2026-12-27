@@ -3,7 +3,7 @@
 A small self-hosted site for the films, series, books and games you have finished, year by year, with ratings. Import from Letterboxd, Goodreads, Trakt and HowLongToBeat, edit what you like, and share the list.
 
 - `/` is the public list.
-- `/edit` is where you edit. Choose **Manage** on the list to log in. Without logging in, `/edit` answers 403.
+- `/edit` is where you edit. Choose **Manage** under the cog to log in. Without logging in, `/edit` answers 403.
 
 Everyone runs their own instance with their own data. There are no accounts, no database and no npm dependencies. The interface is in English or Swedish, and you can [add other languages](#languages).
 
@@ -32,7 +32,7 @@ You need [Node 22 or later](https://nodejs.org/), or Docker (see [Run with Docke
 
        npm start
 
-5. Open http://localhost:3000, choose **Manage**, log in and choose **Tools → Import data**.
+5. Open http://localhost:3000, choose **Manage** under the cog, log in and choose **Tools → Import data**.
 
 ## Import your lists
 
@@ -122,7 +122,7 @@ If one of these answers that there are too many requests, all requests to it wai
 
 ### Share a year
 
-Choose **Share** next to the year to copy a link to it, or to open the share menu on a phone. Services such as Messenger and Slack then show the year, how many titles of each type it has, and an image with six of its top rated posters. A link to the whole list shows the name of the site instead. Hidden entries and years are never included.
+Choose the share icon next to the year to copy a link to it, or to open the share menu on a phone. Services such as Messenger and Slack then show the year, how many titles of each type it has, and an image with six of its top rated posters. A link to the whole list shows the name of the site instead. Hidden entries and years are never included.
 
 The images are drawn by your browser while `/edit` is open, a few seconds after a change, and saved in `data/share`. After an update or a restore, open `/edit` once to make them. Until then, links are shown with the theme's icon. A service may keep an image it has already fetched, so a link you shared earlier can show an older one.
 
@@ -146,7 +146,7 @@ Planned, but not supported yet:
 
 ## Make it yours
 
-Log in with **Manage** at the top right of the page, and open **Tools → Site settings**.
+Log in with **Manage** under the cog at the top right of the page, or go to `/edit`, and open **Tools → Site settings**.
 
 | Setting | Tab | Default |
 |---|---|---|
@@ -156,6 +156,7 @@ Log in with **Manage** at the top right of the page, and open **Tools → Site s
 | Language | Name and look | English |
 | Your own logo | Name and look | The book icon |
 | Show the name next to the logo | Name and look | On |
+| Show the link for managing the site (`/edit` always works) | Name and look | On |
 | Colour titles by type | Titles | On |
 | Larger titles for higher ratings | Titles | Off |
 | Compact list with small images (when larger titles are off) | Titles | Off |

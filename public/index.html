@@ -38,7 +38,6 @@
       <button type="button" id="open-new" class="btn solid">{{t.admin.add}}</button>
       <button type="button" id="open-tools" class="btn" popovertarget="tools" aria-expanded="false">{{t.admin.tools}}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
     </div>
-    <a id="to-edit" class="btn" href="/edit">{{t.admin.open}}</a>
     <button type="button" id="logout" class="btn" hidden>{{t.admin.logout}}</button>
     <button type="button" id="open-look" class="gear" popovertarget="look" aria-label="{{t.look.label}}" title="{{t.look.label}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
   </div>
@@ -64,11 +63,12 @@
       <label><input type="checkbox" id="allow-statistics"> <span>{{t.look.statistics}}</span></label>
       <button type="button" id="open-consent">{{t.look.stored}}</button>
     </div><!--/matomo-->
+    <a id="to-edit" class="to-edit" href="/edit" hidden>{{t.admin.open}}</a>
   </div>
   <div class="headline">
     <h1 id="heading"></h1>
     <!-- Share: Lucide, lucide.dev, ISC license, © Lucide Contributors -->
-    <button type="button" id="share" class="btn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13M16 6l-4-4-4 4M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg><span>{{t.share.button}}</span></button>
+    <button type="button" id="share" class="share" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13M16 6l-4-4-4 4M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg></button>
   </div>
   <nav id="years" class="years" aria-label="{{t.years.label}}"></nav>
 </header>
@@ -77,8 +77,17 @@
 <div class="controls">
   <div id="types" class="types" role="group" aria-label="{{t.types.label}}"></div>
   <div class="tools">
-    <div id="sorts" class="sorts" role="group" aria-label="{{t.sort.label}}"></div>
-    <input id="search" type="search" placeholder="{{t.search.placeholder}}" aria-label="{{t.search.placeholder}}" autocomplete="off">
+    <!-- Magnifying glass and arrows: Lucide, lucide.dev, ISC license, © Lucide Contributors -->
+    <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg><input id="search" type="search" placeholder="{{t.search.placeholder}}" aria-label="{{t.search.placeholder}}" autocomplete="off"></label>
+    <!-- The select lies invisibly on top, so that the phone's own menu opens from an icon. -->
+    <div class="sort"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4-4 4 4M7 4v16M21 16l-4 4-4-4M17 20V4"/></svg><span id="sort-now" aria-hidden="true"></span>
+      <select id="sort" aria-label="{{t.sort.label}}">
+        <option value="rating desc">{{t.sort.rating.desc}}</option>
+        <option value="rating asc">{{t.sort.rating.asc}}</option>
+        <option value="date desc">{{t.sort.date.desc}}</option>
+        <option value="date asc">{{t.sort.date.asc}}</option>
+      </select>
+    </div>
     <label id="status-filter" class="field-inline" hidden>{{t.admin.show}}
       <select id="status">
         <option value="">{{t.admin.showAll}}</option>
@@ -286,6 +295,8 @@
       </label>
       <div class="logo-now" id="logo-now" hidden><img id="logo-preview" alt="{{t.settings.logoAlt}}"><button type="button" class="btn" id="logo-remove">{{t.settings.logoRemove}}</button></div>
       <label class="check"><input type="checkbox" name="showName"> <span>{{t.settings.showName}}</span></label>
+      <label class="check"><input type="checkbox" name="showAdminLink" aria-describedby="show-admin-link-help"> <span>{{t.settings.showAdminLink}}</span></label>
+      <p class="hint" id="show-admin-link-help">{{t.settings.adminLinkHint}}</p>
     </div>
     <div class="tab-panel" role="tabpanel" id="panel-titles" aria-labelledby="tab-titles" hidden>
       <p class="hint">{{t.settings.titlesHint}}</p>
