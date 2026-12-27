@@ -373,9 +373,12 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
   .lines .out { gap: .5rem; margin: .4rem 0 .1rem; } .lines .out a { padding: 0 .7rem; line-height: 1.5rem; }
   .row.lines > .text { align-self: start; }
   .row.lines > .rate, .row.lines > .date { margin-top: .4rem; align-self: end; }
-  body:not(.one-size) .lines { --size: calc(1.125rem + var(--step, 0) * (min(var(--largest), 8.3vw) - 1.125rem)); --largest: 1.75rem; }
-  .s10 { --step: 1; } .s9-5 { --step: .9; } .s9 { --step: .8; } .s8-5 { --step: .7; } .s8 { --step: .6; }
-  .s7-5 { --step: .5; } .s7 { --step: .4; } .s6-5 { --step: .3; } .s6 { --step: .2; } .s5-5 { --step: .1; }
+  /* 28 px for five stars down to 19 px, so that the lowest rated titles still stand out from the details below them. */
+  .lines.s10 { --size: 1.75rem; } .lines.s9-5 { --size: 1.703rem; } .lines.s9 { --size: 1.656rem; } .lines.s8-5 { --size: 1.609rem; }
+  .lines.s8 { --size: 1.5625rem; } .lines.s7-5 { --size: 1.516rem; } .lines.s7 { --size: 1.469rem; } .lines.s6-5 { --size: 1.422rem; }
+  .lines.s6 { --size: 1.375rem; } .lines.s5-5 { --size: 1.344rem; } .lines.s5 { --size: 1.3125rem; } .lines.s4-5 { --size: 1.281rem; }
+  .lines.s4 { --size: 1.25rem; } .lines.s3-5 { --size: 1.234rem; } .lines.s3 { --size: 1.219rem; } .lines.s2-5 { --size: 1.203rem; }
+  .lines:is(.s2, .s1-5, .s1, .s0-5, .s0) { --size: 1.1875rem; }
   .stars { width: 5rem; height: 1rem; }
   .picker .stars { width: 9rem; }
   .admin .row .poster { grid-row: auto; }
