@@ -23,6 +23,7 @@
 <link rel="apple-touch-icon" href="/icons/{{palette}}.png">
 <link rel="preload" href="/fonts/familjen-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{assets}}/style.css">
+<!--admin--><link rel="stylesheet" href="{{assets}}/admin/admin.css"><!--/admin-->
 <script type="module" src="{{assets}}/app.js"></script>
 <!--matomo--><meta name="matomo" content="{{matomoUrl}}" data-site="{{matomoSite}}">
 <script type="module" src="{{assets}}/consent.js"></script><!--/matomo-->
@@ -37,19 +38,19 @@
     <!-- Share: Lucide, lucide.dev, ISC license, © Lucide Contributors -->
     <button type="button" id="share" class="share" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13M16 6l-4-4-4 4M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg></button>
     <button type="button" id="open-look" class="gear" popovertarget="look" aria-label="{{t.look.label}}" title="{{t.look.label}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
-    <div id="admin-tools" class="admin-tools" role="group" aria-label="{{t.admin.label}}" hidden>
+    <!--admin--><div id="admin-tools" class="admin-tools" role="group" aria-label="{{t.admin.label}}">
       <button type="button" id="open-new" class="btn solid">{{t.admin.add}}</button>
       <button type="button" id="open-tools" class="btn" popovertarget="tools" aria-expanded="false">{{t.admin.tools}}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
     </div>
-    <button type="button" id="logout" class="btn" hidden>{{t.admin.logout}}</button>
+    <button type="button" id="logout" class="btn">{{t.admin.logout}}</button><!--/admin-->
   </div>
-  <div id="tools" class="look menu" popover role="group" aria-label="{{t.admin.tools}}">
+  <!--admin--><div id="tools" class="look menu" popover role="group" aria-label="{{t.admin.tools}}">
     <button type="button" id="open-import">{{t.admin.import}}</button>
     <button type="button" id="open-refetch">{{t.admin.refetch}}</button>
     <button type="button" id="open-backup">{{t.admin.backup}}</button>
     <button type="button" id="open-settings">{{t.admin.settings}}</button>
     <button type="button" id="logout-all">{{t.admin.logoutAll}}</button>
-  </div>
+  </div><!--/admin-->
   <div id="look" class="look" popover role="group" aria-label="{{t.look.label}}">
     <!-- Cog, sun and moon: Lucide, lucide.dev, ISC license, © Lucide Contributors -->
     <div id="themes" class="themes" role="group" aria-label="{{t.look.theme}}">
@@ -88,8 +89,8 @@
       <button type="button" role="menuitemradio" tabindex="-1" data-order="date desc"><span>{{t.sort.date.desc}}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></button>
       <button type="button" role="menuitemradio" tabindex="-1" data-order="date asc"><span>{{t.sort.date.asc}}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></button>
     </div>
-    <!-- Only when editing. The select lies invisibly on top, so that the phone's own menu opens from an icon. -->
-    <div id="edit-sort" class="sort" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4-4 4 4M7 4v16M21 16l-4 4-4-4M17 20V4"/></svg><span class="sort-now" aria-hidden="true"></span>
+    <!--admin--><!-- Only when editing. The select lies invisibly on top, so that the phone's own menu opens from an icon. -->
+    <div id="edit-sort" class="sort"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4-4 4 4M7 4v16M21 16l-4 4-4-4M17 20V4"/></svg><span class="sort-now" aria-hidden="true"></span>
       <select id="sort" aria-label="{{t.sort.label}}">
         <option value="rating desc">{{t.sort.rating.desc}}</option>
         <option value="rating asc">{{t.sort.rating.asc}}</option>
@@ -97,7 +98,7 @@
         <option value="date asc">{{t.sort.date.asc}}</option>
       </select>
     </div>
-    <label id="status-filter" class="field-inline" hidden>{{t.admin.show}}
+    <label id="status-filter" class="field-inline">{{t.admin.show}}
       <select id="status">
         <option value="">{{t.admin.showAll}}</option>
         <option value="unrated">{{t.admin.showUnrated}}</option>
@@ -109,14 +110,14 @@
         <option value="hidden">{{t.admin.showHidden}}</option>
         <option value="deleted">{{t.admin.showDeleted}}</option>
       </select>
-    </label>
+    </label><!--/admin-->
   </div>
 </div>
 
 <main>
-  <p id="poster-status" class="poster-status" hidden></p>
+  <!--admin--><p id="poster-status" class="poster-status" hidden></p><!--/admin-->
   <p id="status-line" class="sr" role="status"></p>
-  <label id="all-row" class="all-row" hidden><input type="checkbox" id="select-all"> <span>{{t.list.selectAll}}</span></label>
+  <!--admin--><label id="all-row" class="all-row" hidden><input type="checkbox" id="select-all"> <span>{{t.list.selectAll}}</span></label><!--/admin-->
   <details id="summary" class="summary" hidden><summary></summary><div></div></details>
   <ol id="list" class="list"></ol>
   <div id="empty" class="empty" hidden></div>
@@ -124,7 +125,7 @@
 <footer class="credits"><button type="button" id="open-about">{{t.about.title}}</button></footer>
 </div>
 
-<div id="bulk" class="bulk" role="region" aria-label="{{t.bulk.label}}" hidden>
+<!--admin--><div id="bulk" class="bulk" role="region" aria-label="{{t.bulk.label}}" hidden>
   <strong id="bulk-count"></strong>
   <label class="field-inline">{{t.bulk.year}} <input id="bulk-year" type="number" min="1900" max="2100" inputmode="numeric"></label>
   <button type="button" class="btn" id="bulk-move">{{t.bulk.move}}</button>
@@ -137,7 +138,7 @@
   <button type="button" class="btn danger" data-bulk="delete" id="bulk-delete">{{t.action.delete}}</button>
   <button type="button" class="btn" data-bulk="restore" id="bulk-restore">{{t.action.restore}}</button>
   <button type="button" class="btn quiet" id="bulk-clear">{{t.bulk.clear}}</button>
-</div>
+</div><!--/admin-->
 
 <!--matomo--><section id="consent" class="consent" aria-labelledby="consent-h" hidden>
   <h2 id="consent-h" tabindex="-1">{{t.consent.title}}</h2>
@@ -177,7 +178,7 @@
   </form>
 </dialog>
 
-<dialog id="finder" aria-labelledby="finder-h">
+<!--admin--><dialog id="finder" aria-labelledby="finder-h">
   <h2 id="finder-h">{{t.admin.add}}</h2>
   <div id="finder-types" class="themes" role="group" aria-label="{{t.editor.type}}">
     <button type="button" data-find="film">{{t.type.film}}</button>
@@ -361,7 +362,7 @@
   <div id="candidates" class="candidates"></div>
   <form id="poster-url" class="inline"><input name="url" type="url" placeholder="{{t.images.urlPlaceholder}}" aria-label="{{t.images.url}}" pattern="https://.*" title="{{t.images.urlFormat}}" required><button class="btn">{{t.action.use}}</button></form>
   <div class="actions"><button type="button" class="btn quiet" id="poster-none">{{t.images.none}}</button><button type="button" class="btn quiet" id="poster-auto">{{t.images.auto}}</button><span class="spacer"></span><button type="button" class="btn quiet" data-close>{{t.action.close}}</button></div>
-</dialog>
+</dialog><!--/admin-->
 <dialog id="about" class="about" aria-labelledby="about-h">
   <h2 id="about-h">{{t.about.title}}</h2>
   <p>{{t.about.text}}</p>

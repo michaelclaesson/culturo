@@ -119,8 +119,13 @@ test('/edit answers 403 without login and lets in someone who is logged in', asy
   assert.ok((await out.text()).includes('id="login"') && !out.headers.get('content-security-policy').includes('image.tmdb.org'));
   assert.equal((await get('/edit', 'anno=9999999999999.wrong')).status, 403);
   assert.equal((await get('/')).status, 200);
+  // The tools are only sent to the owner, and only on /edit.
+  const hasTools = html => /id="(settings|editor|bulk|admin-tools)"|admin\.css/.test(html);
+  assert.ok(!hasTools(await (await get('/edit')).text()));
   const login = await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'a-long-password' }) });
   const ok = await get('/edit', login.headers.get('set-cookie').split(';')[0]);
   assert.equal(ok.status, 200);
   assert.ok(ok.headers.get('content-security-policy').includes('image.tmdb.org'));
+  assert.ok(hasTools(await ok.text()));
+  assert.ok(!hasTools(await (await get('/', login.headers.get('set-cookie').split(';')[0])).text()));
 });

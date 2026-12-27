@@ -21,7 +21,6 @@ export function drawAdminControls(shownEntries) {
   drawBulkActions(shownEntries);
 }
 
-for (const id of ['#admin-tools', '#logout', '#status-filter', '#edit-sort']) $(id).hidden = false;
 openBelow($('#tools'), $('#open-tools'));
 for (const button of document.querySelectorAll('#tools button')) button.addEventListener('click', () => $('#tools').hidePopover());
 

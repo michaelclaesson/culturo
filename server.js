@@ -326,7 +326,7 @@ export function createApp({ dataDir, password, posterOptions, autoFetch: auto = 
     const stats = page && pathname !== '/edit' ? matomo : null;
     const forbidden = pathname === '/edit' && !admin;
     send(req, res, forbidden ? 403 : 200, page ? fillPage(fs.readFileSync(file, 'utf8'), { ...store.settings, logo: logoFile() && store.settings.logo },
-      { matomo: stats, assets: `/v-${version()}`, language, siteLanguage: languages.get(store.settings.language).code, languages: languages.list(), google: !!googleKey, igdb: igdb.ready, share: preview(req, searchParams.get('year'), language) }) : fs.readFileSync(file), {
+      { admin: pathname === '/edit' && admin, matomo: stats, assets: `/v-${version()}`, language, siteLanguage: languages.get(store.settings.language).code, languages: languages.list(), google: !!googleKey, igdb: igdb.ready, share: preview(req, searchParams.get('year'), language) }) : fs.readFileSync(file), {
       'Content-Type': MIME[ext] ?? 'application/octet-stream',
       ...(stats && { 'Content-Security-Policy': CSP.replace(/(script|img|connect)-src 'self'/g, `$& ${stats.origin}`) }),
       // The image picker shows suggestions straight from the sources, and a chosen logo is loaded as data:. Visitors never load anything from elsewhere.
