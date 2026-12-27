@@ -366,6 +366,16 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; } legend { padding: 0
   .compact .row { grid-template-columns: 2.5rem 1fr auto; gap: 0 .8rem; padding: .4rem 0; }
   .row > .text { grid-column: 2 / -1; align-self: end; }
   .row > .rate, .row > .date { margin-top: .25rem; align-self: start; }
+  /* The rows visitors see: a line for each kind of detail, with the rating and date at the bottom. */
+  .row.lines { grid-template-rows: 1fr auto; gap: 0 .875rem; min-height: 8.4rem; padding: .95rem 0; border-bottom: 1px solid var(--line); }
+  .lines .title { line-height: 1.08; } .lines .type { margin-right: .45rem; }
+  .lines .meta { display: block; margin-top: .25rem; line-height: 1.35; overflow-wrap: anywhere; } .lines .more { color: var(--ink); }
+  .lines .out { gap: .5rem; margin: .4rem 0 .1rem; } .lines .out a { padding: 0 .7rem; line-height: 1.5rem; }
+  .row.lines > .text { align-self: start; }
+  .row.lines > .rate, .row.lines > .date { margin-top: .4rem; align-self: end; }
+  body:not(.one-size) .lines { --size: calc(1.125rem + var(--step, 0) * (min(var(--largest), 8.3vw) - 1.125rem)); --largest: 1.75rem; }
+  .s10 { --step: 1; } .s9-5 { --step: .9; } .s9 { --step: .8; } .s8-5 { --step: .7; } .s8 { --step: .6; }
+  .s7-5 { --step: .5; } .s7 { --step: .4; } .s6-5 { --step: .3; } .s6 { --step: .2; } .s5-5 { --step: .1; }
   .stars { width: 5rem; height: 1rem; }
   .picker .stars { width: 9rem; }
   .admin .row .poster { grid-row: auto; }
