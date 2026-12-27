@@ -201,3 +201,33 @@ test('images from TMDB are only converted when that has been turned on', async t
   assert.deepEqual([isSmall(off.posters, film), isSmall(off.posters, book)], [false, true]);
   assert.equal(off.posters.converter.calls.length, 0);
 });
+
+test('larger originals are only fetched when there will be a small image to show', async t => {
+  const items = [film, { type: 'book', title: 'B', creator: 'C D' }, { type: 'game', title: 'G' }], refs = ['tmdb:/a.jpg', 'ol:1', 'igdb:co1'];
+  const sizes = async options => {
+    const { posters, fetched } = setup(t, { items, ...options });
+    for (const [n, item] of items.entries()) await posters.choose(item, refs[n]);
+    await posters.makingSmall;
+    return fetched.map(url => /w\d+|-[ML](?=\.jpg)|t_\w+/.exec(url)[0]);
+  };
+  const small = ['w185', '-M', 't_cover_big'], large = ['w342', '-L', 't_cover_big_2x'];
+  assert.deepEqual(await sizes({}), large);
+  assert.deepEqual(await sizes({ convertTmdb: false }), ['w185', ...large.slice(1)]);
+  assert.deepEqual(await sizes({ converter: null }), small);
+  assert.deepEqual(await sizes({ converter: { ready: async () => false } }), small);
+});
+
+test('posters already there become larger when they are due, not before, and other covers are left alone', async t => {
+  const book = { type: 'book', title: 'B', creator: 'C D' }, items = [film, book];
+  const before = setup(t, { items, converter: null });
+  await before.posters.choose(film, 'tmdb:/a.jpg');
+  await before.posters.choose(book, 'ol:1');
+  const after = setup(t, { dir: before.dir, items, served: { image: image('b') } });
+  after.posters.start();
+  await after.posters.sync();
+  assert.deepEqual(after.fetched, []);
+  for (const entry of after.posters.entries.values()) entry.at -= 151 * 864e5;
+  await after.posters.sync();
+  assert.deepEqual(after.fetched, ['https://image.tmdb.org/t/p/w342/a.jpg']);
+  assert.equal(after.posters.entries.get('film|heat|1995|').manual, true);
+});

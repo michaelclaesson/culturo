@@ -325,6 +325,8 @@ The list shows covers at most 90 pixels high. Culturo makes WebP images of at mo
 
 This needs the program `cwebp`. It is included in the Docker image. Without Docker, install it with `brew install webp` or `apt install webp` and restart. Everything works without it, but the images are larger.
 
+With `cwebp`, new images are also downloaded in a larger size, so that there is room for larger covers later. Posters from TMDB you already have are replaced when they are fetched again after 150 days, and only if you have turned on `CONVERT_TMDB_IMAGES`. Covers of books and games you already have stay as they are. A poster from TMDB then takes about 60 KB instead of 17, so 2,000 of them take about 115 MB.
+
 Posters from TMDB are not converted unless you set `CONVERT_TMDB_IMAGES=true`. The [terms for its API](https://www.themoviedb.org/api-terms-of-use) say that you must not "make derivatives" of its content, and do not say whether a smaller copy in another format is one. Ask TMDB if you are unsure. If you turn it off again, the small images of its posters are removed at the next start.
 
 ## Development
